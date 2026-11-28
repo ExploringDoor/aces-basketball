@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Spade, schedule, teamLogos, loadLive, nextGame, sponsors } from "./shared";
 import { routes, pathFor, idFromPath, fullTitle, isPrivate, SITE_ORIGIN, SITE_NAME, DEFAULT_DESCRIPTION } from "./routes";
 import { NAVIGATE_EVENT } from "./shared/navigate";
+import ShootathonPopup from "./shared/ShootathonPopup";
 
 
 import HomePage          from "./pages/HomePage";
@@ -611,6 +612,9 @@ export default function App() {
           )}
         </div>
       )}
+
+      {/* Shoot-a-Thon pop-up: public pages only, once a day, off after the event (shared/ShootathonPopup.jsx) */}
+      <ShootathonPopup blocked={!isPage(page) || isPrivate(page)} />
 
       {/* Page transition sweep */}
       {sweep > 0 && (

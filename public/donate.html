@@ -656,9 +656,12 @@ var DEMO_CFG={ open:true, title:'Aces Shoot-a-Thon', booster_name:'the Lower Mer
 document.addEventListener('DOMContentLoaded',function(){
   $('modalBg').addEventListener('click',function(e){ if(e.target===$('modalBg')) closeModal(); });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeModal(); });
-  if(qs('demo')==='1'){ DEMO=true; CFG=DEMO_CFG; route(); return; }
-  fetch('/api/pledge').then(function(r){return r.json();}).then(function(c){ CFG=c||{open:false}; route(); }).catch(function(){ CFG={open:false}; route(); });
+  if(qs('demo')==='1'){ DEMO=true; CFG=DEMO_CFG; route(); jumpToHash(); return; }
+  fetch('/api/pledge').then(function(r){return r.json();}).then(function(c){ CFG=c||{open:false}; route(); jumpToHash(); }).catch(function(){ CFG={open:false}; route(); });
 });
+/* a link to a section (the site's pop-up sends "Find a player" to #players): the page is drawn after the
+   data comes back, so the browser's own jump found nothing; go there now */
+function jumpToHash(){ try{ var id=(location.hash||'').slice(1); if(!/^[a-z-]{1,30}$/.test(id)) return; var t=document.getElementById(id); if(t) setTimeout(function(){ t.scrollIntoView({block:'start'}); },60); }catch(e){} }
 </script>
 </body>
 </html>
