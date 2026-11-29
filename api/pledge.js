@@ -142,7 +142,7 @@ export function buildSnapshot(event, pledges) {
     org: { goal_cents: event.org_goal_cents || 0, raised_cents: orgRaised },
     teams, players,
     supporter_count: supporters,
-    recent: recent.slice(0, 40),
+    recent: recent.slice(0, 250),   // the whole list opens from the supporter count
   };
 }
 
