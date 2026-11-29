@@ -641,7 +641,7 @@ body.assistant .coach-only,body.assistant [data-edit].btn,body.assistant [data-a
         <label class="teamsw hide" id="teamSw"><span>Team</span><select class="inp" id="teamSel" aria-label="Team"></select></label><span class="rolechip hide" id="roleChip">Assistant</span>
         <button class="btn ghost" type="button" id="boardBtn" title="Full screen plays on a loop for the huddle">Board</button>
         <a class="btn ghost" href="/playbook.html" target="_blank" rel="noopener">Player view</a>
-        <a class="btn ghost" href="/attitude/">Attitude Board</a>
+        <a class="btn ghost" href="/attitude/" id="abLink">Attitude Board</a>
         <a class="btn ghost" href="/shootathon.html">Shoot-a-Thon</a>
         <a class="btn ghost" href="/admin.html">Clinic admin</a>
         <button class="btn ghost" type="button" id="logoutBtn">Log out</button>
@@ -783,7 +783,7 @@ body.assistant .coach-only,body.assistant [data-edit].btn,body.assistant [data-a
         <div class="card"><h2>Playbook access</h2><div class="sub">Close it between seasons, or any time you want every player locked out at once.</div>
           <label class="switch"><input type="checkbox" id="openSw"><span class="tr"></span><span class="tx"><b id="openSwT">Open</b><span>Players with a code can sign in and view plays</span></span></label>
           <div class="status" id="openStatus"></div>
-          <div class="fld" style="margin-top:18px"><label for="abShare">Attitude Board share link</label><div style="display:flex;gap:8px;flex-wrap:wrap"><select class="inp" id="abTeam" style="max-width:170px" aria-label="Team"></select><input class="inp" id="abShare" placeholder="Paste the share link or its code" maxlength="200"><button class="btn" type="button" id="abSave">Save</button></div><div class="help">From the Attitude Board: Settings, Share. Players get a Hustle board tab in their playbook that shows the read only board.</div></div>
+          <div class="fld" style="margin-top:18px"><label for="abShare">Attitude Board share link</label><div style="display:flex;gap:8px;flex-wrap:wrap"><select class="inp" id="abTeam" style="max-width:170px" aria-label="Team"></select><input class="inp" id="abShare" placeholder="Paste the share link or its code" maxlength="200"><button class="btn" type="button" id="abSave">Save</button></div><div class="help">Players get a Hustle board tab in their playbook that shows the read only board, only while they're signed in: each time it opens with a pass that runs out within a day. There's no public link to send around. This code only tells the playbook which team's board to open.</div></div>
           <div class="fld" style="margin-top:18px"><label>Team calendar</label><div id="feedRows"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" type="button" id="feedAdd">Add a calendar</button><button class="btn sm primary" type="button" id="feedSave">Save calendars</button></div>
           <label style="display:flex;gap:9px;align-items:flex-start;margin-top:12px;font-size:14.5px;cursor:pointer"><input type="checkbox" id="feedAlerts" style="margin-top:3px"><span>Email schedule changes to the players, parents and coaches who signed up for alerts</span></label>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" id="feedCheck">Check the calendars now</button><div class="status" id="feedCheckStatus"></div></div>
@@ -1150,6 +1150,10 @@ $('asstSave').addEventListener('click',function(){ var v=$('asstCode').value.tri
 $('asstClear').addEventListener('click',function(){ confirmBox('Turn off the assistant code?','Assistants are signed out the next time their page talks to the server.','Turn it off',function(){ api('set_assistant',{code:''}).then(function(d){ if(d.error) return toast(errText(d),true); toast('Assistant code turned off.'); reload(); }); }); });
 function renderAbShare(){ var st=(S.raw&&S.raw.settings)||{}, sel=$('abTeam'), cur=sel.value; sel.innerHTML='<option value="">Everyone</option>'+teamNames().map(function(t){ return '<option value="'+esc(t)+'"'+(t===cur?' selected':'')+'>'+esc(t)+(((st.attitude_shares||{})[t])?' (set)':'')+'</option>'; }).join(''); if(document.activeElement!==$('abShare')) $('abShare').value=(sel.value?(st.attitude_shares||{})[sel.value]:st.attitude_share)||''; }
 $('abTeam').addEventListener('change',renderAbShare);
+/* the Attitude Board button: straight in with a pass, like the players (Adam, 11/28: coaches "should be able
+   to go right into it"); a coach already signed in to the board on this device gets his own full board */
+$('abLink').addEventListener('click',function(e){ e.preventDefault(); var go=function(u){ location.href=u||'/attitude/'; };
+  api('attitude_pass',{group:($('teamSel')&&$('teamSel').value)||''}).then(function(d){ go(d&&d.url); },function(){ go(); }); });
 // a play the way the court library wants it (lineup as names)
 function viewPlay(p){ var v=Object.assign({},p,{lineup:{}}); Object.keys(p.lineup||{}).forEach(function(k){ var pl=playerById(p.lineup[k]); if(pl) v.lineup[k]={id:pl.id,name:pl.name}; }); return v; }
 function viewsFor(id){ return ((S.data&&S.data.views)||[]).filter(function(v){ return v.play_id===id; }); }

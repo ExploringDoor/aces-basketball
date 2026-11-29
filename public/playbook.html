@@ -605,7 +605,7 @@ function fetchPlays(){
     return start(); }
   return api({action:'plays',token:S.token}).then(function(d){
     if(!d.plays){ if(d._status===401||d._status===403){ save(null); S.token=''; } showGate(ERR[d.error]||ERR.server); return; }
-    S.me=d.player; S.plays=d.plays; S.plan=d.plan||null; S.plans=d.plans||[]; S.games=d.games||[]; S.practice=d.practice||null; S.done=d.done||{viewed:[],quiz:{}}; S.attitude=d.attitude_share||''; S.upcoming=d.upcoming||[]; S.notices=d.notices||[]; S.calUrl=d.calendar_url||''; S.terms=d.terms||[]; S.endgame=d.endgame||{}; S.goals=d.goals||[]; S.tonight=d.tonight||null; save({token:S.token,me:S.me}); start();
+    S.me=d.player; S.plays=d.plays; S.plan=d.plan||null; S.plans=d.plans||[]; S.games=d.games||[]; S.practice=d.practice||null; S.done=d.done||{viewed:[],quiz:{}}; S.attitude=!!d.attitude; S.upcoming=d.upcoming||[]; S.notices=d.notices||[]; S.calUrl=d.calendar_url||''; S.terms=d.terms||[]; S.endgame=d.endgame||{}; S.goals=d.goals||[]; S.tonight=d.tonight||null; save({token:S.token,me:S.me}); start();
   }).catch(function(){ showGate('No connection. Try again.'); });
 }
 $('outBtn').addEventListener('click',function(){ save(null); S.token=''; S.me=null; S.plays=[]; history.replaceState(null,'',location.pathname+location.search); showGate(''); });
@@ -1012,13 +1012,26 @@ function kindOf(p){ return p.kind==='scout'?'scout':'ours'; }
 function catOf(p){ return kindOf(p)==='scout'?(p.opponent||'Opponent'):p.category; }
 function inKind(p){ return kindOf(p)===S.kind; }
 function cats(){ var seen={}, out=['All']; S.plays.filter(inKind).forEach(function(p){ var c=catOf(p); if(!seen[c]){ seen[c]=1; out.push(c); } }); return out; }
+/* the Attitude Board tab: the server hands this signed-in player a pass good for hours (no standing link);
+   a new one when the tab is opened again after six hours */
+function openHustle(){
+  var f=$('hustleFrame');
+  if(f.getAttribute('src')&&Date.now()-(S.hustleAt||0)<6*3600e3) return;
+  if(S.hustleBusy) return; S.hustleBusy=true;
+  api({action:'attitude',token:S.token}).then(function(d){
+    S.hustleBusy=false;
+    if(d&&d.url){ S.hustleAt=Date.now(); f.setAttribute('src',d.url); }
+    else if(d&&(d._status===401||d._status===403)){ save(null); showGate(ERR[d.error]||ERR.signed_out); }
+    else f.setAttribute('srcdoc','<p style="font:16px system-ui;padding:24px;color:#444">The board didn\'t open. Try again in a minute.</p>');
+  },function(){ S.hustleBusy=false; });
+}
 function renderSeg(){
   var n={ours:0,scout:0,hustle:0,stats:0}; S.plays.forEach(function(p){ n[kindOf(p)]++; });
   $('segHustle').classList.toggle('hide',!S.attitude); $('segStats').classList.toggle('hide',!S.games.length);
   $('seg').classList.toggle('hide',!n.scout&&!S.attitude&&!S.games.length);
   renderOpps();
   var hustle=S.kind==='hustle', stats=S.kind==='stats', other=hustle||stats; $('hustleView').classList.toggle('hide',!hustle); $('statsView').classList.toggle('hide',!stats); $('grid').classList.toggle('hide',other); $('cats').classList.toggle('hide',other); $('q').classList.toggle('hide',other);
-  if(hustle&&S.attitude&&!$('hustleFrame').getAttribute('src')) $('hustleFrame').setAttribute('src','/attitude/?s='+encodeURIComponent(S.attitude));
+  if(hustle&&S.attitude) openHustle();
   if(stats) renderStats();
   Array.prototype.forEach.call($('seg').querySelectorAll('[data-kind]'),function(b){ var k=b.getAttribute('data-kind'); b.setAttribute('aria-pressed',String(k===S.kind)); if(k==='ours'||k==='scout') b.innerHTML=(k==='ours'?'Our plays':'Scouting')+(n[k]?'<span class="cnt">'+n[k]+'</span>':''); });
 }

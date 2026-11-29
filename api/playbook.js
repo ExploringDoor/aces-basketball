@@ -6,6 +6,7 @@
 //
 // POST { action, ... }
 //   Player:  login { code } · plays { token } · view { token, id }
+//            attitude { token }   (a pass into the Attitude Board, see _attitude.js)
 //            ask { token, id, text } · questions { token, id }   (their own questions + the
 //            team's answered ones on that play) · quiz_result { token, id, score, total }
 //            `plays` also returns the current game plan, today's practice (if shared) and what
@@ -13,7 +14,7 @@
 //   Coach:   admin_list · save_play { play, id? } · set_visible { id, visible }
 //            archive { id } · restore { id } · add_players { players:[{name,group}] }
 //            update_player { id, name?, group?, active? } · new_code { id } · remove_player { id }
-//            set_open { open } · set_attitude { share } · set_feeds { feeds } · test_feed { url }
+//            set_open { open } · set_attitude { share } · attitude_pass { group? } · set_feeds { feeds } · test_feed { url }
 //            set_endgame { leaves } · save_term { id?, term } · delete_term { id }
 //            log_call { call } · delete_call { id } · send_digest {}   (cron: /api/playbook-digest)
 //            set_board { id, step, on }   (players poll `board { token }` and follow it)
@@ -28,6 +29,7 @@
 //            save_game { id?, game } · delete_game { id }   (box scores, typed or from a Hudl export)
 
 import { fbAdminConfigured, fsGet, fsCreate, fsPatch, fsPatchVerified, fsList, fsQuery, fsDelete } from './_firestore.js';
+import { abConfigured, attitudeUrl } from './_attitude.js';
 import { cleanPlay, cleanClip, cleanPlan, cleanPractice, cleanDrill, cleanNote, cleanGame, cleanFeeds, parseIcs, cleanEndgame, cleanTerm, cleanCall, cleanGoals, cleanLineups, canSee, newCode, normCode, cleanName, cleanGroup, signSession, readSession, sessionMatches, LIMITS } from './_playbook.js';
 import { SITE_TAG } from './_site.js';
 import { del as blobDel } from '@vercel/blob';
@@ -85,12 +87,12 @@ export function hideCodes(b) {
   b.codes_hidden = true;
   return b;
 }
-const ASSISTANT_ACTIONS = new Set(['admin_list', 'set_board', 'log_call', 'delete_call', 'add_note', 'save_game', 'answer', 'hide_question', 'unhide_question', 'set_tonight', 'save_practice', 'save_plan', 'scout_report']);
+const ASSISTANT_ACTIONS = new Set(['admin_list', 'attitude_pass', 'set_board', 'log_call', 'delete_call', 'add_note', 'save_game', 'answer', 'hide_question', 'unhide_question', 'set_tonight', 'save_practice', 'save_plan', 'scout_report']);
 function publicSettings(s) { const o = Object.assign({}, s); delete o.assistant_hash; o.assistant_set = !!s.assistant_hash; return o; }
 function safeId(id) { return /^[A-Za-z0-9_-]{1,128}$/.test(String(id || '')); }
 function rid(prefix) { return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 const SETTINGS = 'playbook_meta/settings';
-const PLAYER_ACTIONS = new Set(['login', 'plays', 'view', 'ask', 'questions', 'quiz_result', 'board']);
+const PLAYER_ACTIONS = new Set(['login', 'plays', 'view', 'ask', 'questions', 'quiz_result', 'board', 'attitude']);
 const QUESTION_MAX = 500;
 
 let settingsMemo = null;   // per warm instance, 5 seconds: every player request checks `open`
@@ -196,6 +198,8 @@ function baseUrl(req) {
   const host = req.headers['x-forwarded-host'] || req.headers.host;
   return `${proto}://${host}`;
 }
+// the Attitude Board this player's group sees (its share id says which team; the share link itself stays off)
+const boardShare = (settings, player) => (settings.attitude_shares || {})[player.group || ''] || settings.attitude_share || '';
 async function sessionPlayer(token) {
   const sess = readSession(token);
   if (!sess || !safeId(sess.p)) return { error: 'signed_out' };
@@ -254,7 +258,11 @@ async function playerAction(action, body, req) {
     const visiblePlans = plans.filter((p) => p.visible).map((p) => publicPlan(p, byId)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     games.sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const cal = await upcomingFor(settings.feeds, player.group || '');
-    return { status: 200, body: { player: who(player), plays, plan: plan ? publicPlan(plan, byId) : null, plans: visiblePlans, practice: practice ? publicPractice(practice) : null, games: games.map(publicGame), done, attitude_share: (settings.attitude_shares || {})[player.group || ''] || settings.attitude_share, notices: await recentNotices(), upcoming: cal.events, calendar_url: cal.url, terms, endgame: egLeaves, goals: cleanGoals(goalsRaw && goalsRaw.goals), tonight } };
+    return { status: 200, body: { player: who(player), plays, plan: plan ? publicPlan(plan, byId) : null, plans: visiblePlans, practice: practice ? publicPractice(practice) : null, games: games.map(publicGame), done, attitude: !!boardShare(settings, player) && abConfigured(), notices: await recentNotices(), upcoming: cal.events, calendar_url: cal.url, terms, endgame: egLeaves, goals: cleanGoals(goalsRaw && goalsRaw.goals), tonight } };
+  }
+  if (action === 'attitude') {   // the Attitude Board tab: a pass good for hours, never a standing link (see _attitude.js)
+    const url = await attitudeUrl(boardShare(await loadSettings(), player)).catch(() => '');
+    return url ? { status: 200, body: { url } } : { status: 503, body: { error: 'no_board' } };
   }
   if (action === 'board') {   // what coach has on the Board right now (players' phones follow it)
     let b = boardMemo && Date.now() - boardMemo.at < 3000 ? boardMemo.v : null;
@@ -669,6 +677,12 @@ async function adminAction(action, body) {
       if (group) { const cur = await loadSettingsNow(); const shares = Object.assign({}, cur.attitude_shares); if (v) shares[group] = v; else delete shares[group]; patch = { attitude_shares: shares, updated: now }; }
       const w = await fsPatchVerified(SETTINGS, patch);
       return w.ok ? { status: 200, body: { ok: true } } : { status: 502, body: { error: 'save_failed' } };
+    }
+    case 'attitude_pass': {   // the coach board's Attitude Board button: the same pass a player gets (a coach
+      // already signed in to the board on that device gets his own full board instead, the board decides)
+      const s = await loadSettings(), group = cleanGroup(body.group);
+      const url = await attitudeUrl((group && (s.attitude_shares || {})[group]) || s.attitude_share).catch(() => '');
+      return url ? { status: 200, body: { url } } : { status: 200, body: { url: '/attitude/' } };
     }
     case 'set_assistant': { settingsMemo = null;   // a second code for assistants (bench, scorer, notes; no editing the book). Empty clears it.
       const code = String(body.code || '').trim();

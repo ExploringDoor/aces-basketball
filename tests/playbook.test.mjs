@@ -492,5 +492,67 @@ await test('sign ins, studying and progress reports: admin, Adam, Grugan and Dow
   assert.notEqual((await call({ action: 'admin_list' }, true)).body.players.find((p) => p.id === pid).report_note, 'from a staff coach');
 });
 
+group('attitude board: a pass for a signed-in player, never a standing link');
+{
+  const { _resetForTests } = await import('../api/_attitude.js');
+  const abCalls = [];
+  const fakeFetch = globalThis.fetch;
+  const abFetch = async (url, opts = {}) => {
+    const u = String(url);
+    const body = opts.body ? JSON.parse(opts.body) : null;
+    if (u.includes('accounts:signInWithPassword') && body && body.email === 'site@board.test') {
+      abCalls.push('signin');
+      return new Response(JSON.stringify({ idToken: 'ab-token', expiresIn: '3600' }), { status: 200 });
+    }
+    if (u.includes('/projects/attitude-board/')) {
+      if ((opts.headers || {}).Authorization !== 'Bearer ab-token') return new Response('{}', { status: 403 });
+      if (u.endsWith('/shareLinks/shareaaaaaaaaaaa')) { abCalls.push('team'); return new Response(JSON.stringify({ fields: { teamId: { stringValue: 'teamA' } } }), { status: 200 }); }
+      const m = /\/teams\/teamA\/passes\?documentId=([a-z0-9]+)$/.exec(u);
+      if (m && opts.method === 'POST') {
+        const exp = +body.fields.exp.integerValue;
+        assert.ok(exp > Date.now() + 11 * 3600e3 && exp <= Date.now() + 12 * 3600e3 + 1000, 'good for 12 hours');
+        abCalls.push('pass:' + m[1]); return new Response(JSON.stringify({ name: 'x' }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }
+    return fakeFetch(url, opts);
+  };
+  let tok;
+  await test('the coach points the playbook at the board; a player signs in', async () => {
+    const r = await call({ action: 'add_players', players: [{ name: 'Colin Beck', group: 'Varsity' }] }, true);
+    tok = (await call({ action: 'login', code: r.body.added[0].code })).body.token;
+    assert.equal((await call({ action: 'set_attitude', share: 'shareaaaaaaaaaaa' }, true)).statusCode, 200);
+  });
+  await test('no board login on the server: no tab, and the share id never reaches a player', async () => {
+    _resetForTests();
+    const r = await call({ action: 'plays', token: tok });
+    assert.equal(r.body.attitude, false);
+    assert.ok(!('attitude_share' in r.body), 'no share id in the player payload');
+    assert.ok(!JSON.stringify(r.body).includes('shareaaaaaaaaaaa'));
+    assert.equal((await call({ action: 'attitude', token: tok })).statusCode, 503);
+    assert.equal((await call({ action: 'attitude_pass' }, true)).body.url, '/attitude/', 'the coach button falls back to the plain board');
+  });
+  await test('with the board login: the tab shows, and opening it gets a pass for the right team', async () => {
+    _resetForTests();
+    process.env.AB_SITE_EMAIL = 'site@board.test'; process.env.AB_SITE_PASSWORD = 'x'.repeat(24);
+    globalThis.fetch = abFetch;
+    try {
+      assert.equal((await call({ action: 'plays', token: tok })).body.attitude, true);
+      const a = await call({ action: 'attitude', token: tok });
+      assert.equal(a.statusCode, 200);
+      assert.match(a.body.url, /^\/attitude\/\?pass=teamA\.[a-z0-9]{24}$/);
+      const b = await call({ action: 'attitude', token: tok });
+      assert.equal(b.body.url, a.body.url, 'the same pass while it has hours left');
+      assert.equal(abCalls.filter((c) => c.startsWith('pass:')).length, 1);
+      assert.equal(abCalls.filter((c) => c === 'signin').length, 1, 'one board sign in, reused');
+      assert.equal((await call({ action: 'attitude', token: 'nope' })).statusCode, 401, 'signed out: no pass');
+      assert.equal((await call({ action: 'attitude_pass' }, true)).body.url, a.body.url, 'the coach board button gets the same pass');
+      assert.equal((await call({ action: 'attitude_pass' })).statusCode, 401, 'no coach key, no pass');
+    } finally {
+      globalThis.fetch = fakeFetch; delete process.env.AB_SITE_EMAIL; delete process.env.AB_SITE_PASSWORD; _resetForTests();
+    }
+  });
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
