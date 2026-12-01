@@ -110,7 +110,9 @@ export function buildSnapshot(event, pledges) {
   const teamBySlug = {}; teams.forEach((t) => { teamBySlug[t.slug] = t; });
   const players = (event.players || []).map((p) => ({ slug: p.slug, name: p.name, team: p.team || '', blurb: p.blurb || '', goal_cents: p.goal_cents || 0, raised_cents: 0, makes: p.makes || 0 }));
   const playerBySlug = {}; players.forEach((p) => { playerBySlug[p.slug] = p; });
-  let orgRaised = 0, supporters = 0;
+  // direct: gifts made to the whole program itself, not through a team or a player (the "Entire program"
+  // box under Teams, Adam 11/30)
+  let orgRaised = 0, supporters = 0, directRaised = 0, directGifts = 0;
   const recent = [];
   for (const p of pledges) {
     if (p.status === 'canceled' || p.status === 'refunded' || p.status === 'removed') continue;
@@ -126,6 +128,8 @@ export function buildSnapshot(event, pledges) {
         const pl = playerBySlug[tg.slug]; if (pl) { pl.raised_cents += amt; const tm = teamBySlug[pl.team]; if (tm) tm.raised_cents += amt; }
       } else if (tg.type === 'team') {
         const tm = teamBySlug[tg.slug]; if (tm) tm.raised_cents += amt;
+      } else if (tg.type === 'org') {
+        directRaised += amt; directGifts++;
       }
     }
     recent.push({
@@ -139,7 +143,7 @@ export function buildSnapshot(event, pledges) {
   }
   recent.sort((a, b) => String(b.created).localeCompare(String(a.created)));
   return {
-    org: { goal_cents: event.org_goal_cents || 0, raised_cents: orgRaised },
+    org: { goal_cents: event.org_goal_cents || 0, raised_cents: orgRaised, direct_cents: directRaised, direct_gifts: directGifts },
     teams, players,
     supporter_count: supporters,
     recent: recent.slice(0, 250),   // the whole list opens from the supporter count

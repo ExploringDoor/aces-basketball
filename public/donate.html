@@ -118,6 +118,10 @@ section.block.alt{background:#fff;border-top:1px solid var(--line);border-bottom
 .tcard .sub{color:var(--ink-3);font-size:15px;margin-top:6px}
 .tcard .go{display:inline-flex;align-items:center;gap:6px;margin-top:18px;color:var(--mrn);font-weight:700}
 .tcard .go svg{width:16px;height:16px}
+/* the Entire program box: a button that looks like the team cards; four boxes sit two by two */
+button.tcard{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.tcard.prog .tnums{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.tgrid.four{grid-template-columns:repeat(2,1fr)}
 /* players */
 .ptools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
 .search{position:relative;flex:1;min-width:240px}
@@ -240,7 +244,7 @@ footer a{text-decoration:underline}
 @media(max-width:1060px){.pgrid{grid-template-columns:repeat(3,1fr)}h1{font-size:62px}.goal .raised{font-size:54px}}
 @media(max-width:860px){
   .hero .container,.phero .container{grid-template-columns:1fr;gap:30px;padding-top:36px;padding-bottom:36px}
-  .steps,.tgrid,.two,.trust .container{grid-template-columns:1fr}
+  .steps,.tgrid,.tgrid.four,.two,.trust .container{grid-template-columns:1fr}
   .pgrid{grid-template-columns:repeat(2,1fr)}
   .share{grid-template-columns:1fr}
 }
@@ -330,6 +334,14 @@ function therm(raised,goal,small){
   return '<div class="therm'+(small?' sm':'')+(met?' met':'')+'"><i style="width:'+pct+'%"></i></div>'+
     '<div class="tnums"><span><b>'+money(raised||0)+'</b> raised</span>'+(goal>0?(met?'<span class="met">Goal reached</span>':'<span><span class="pct">'+pct+'%</span> of '+money(goal)+'</span>'):'')+'</div>';
 }
+/* the gifts made to the whole program itself, not through a team or a player (Adam, 11/30: "a box there for
+   entire program so it shows how much that is making") */
+function programCard(){
+  var o=CFG.org||{}, n=o.direct_gifts||0;
+  return '<button class="tcard prog" type="button" onclick="openDonate(\'org\',\'\')"><h3>Entire program</h3><div class="sub">Gifts to the whole program, not one team or player</div>'+
+    '<div class="tnums"><span><b>'+money(o.direct_cents||0)+'</b> raised</span><span>'+n+' gift'+(n===1?'':'s')+'</span></div>'+
+    '<span class="go">Give to the program '+ic('i-arrow')+'</span></button>';
+}
 function goalCard(raised,goal,stats,btnHtml){
   var met=goal>0&&(raised||0)>=goal, pct=goal>0?Math.min(100,Math.round((raised||0)/goal*100)):0;
   return '<div class="goal"><div class="lbl">Raised so far</div><div class="raised">'+money(raised||0)+'</div>'+
@@ -414,8 +426,9 @@ function renderOrg(){
   '</div></section>';
   h+=stepsBlock();
   if(teams.length){
-    h+='<section class="block"><div class="container"><div class="sh"><div><h2>Teams</h2><p>Give to a whole team, or open one to see its players.</p></div></div><div class="tgrid">'+
+    h+='<section class="block"><div class="container"><div class="sh"><div><h2>Teams</h2><p>Give to a whole team, or open one to see its players.</p></div></div><div class="tgrid'+(teams.length===3?' four':'')+'">'+
       teams.map(function(t){ var n=playersOf(t.slug).length; return '<a class="tcard" href="?team='+encodeURIComponent(t.slug)+'"><h3>'+esc(t.name)+'</h3><div class="sub">'+n+' player'+(n===1?'':'s')+'</div>'+therm(t.raised_cents,t.goal_cents)+'<span class="go">See the team '+ic('i-arrow')+'</span></a>'; }).join('')+
+      programCard()+
     '</div></div></section>';
   }
   if(players.length){
@@ -662,7 +675,7 @@ function route(){
 }
 
 var DEMO_CFG={ open:true, title:'Aces Shoot-a-Thon', booster_name:'the Lower Merion Boys Basketball team', booster_ein:'', match_text:'All gifts matched up to $5,000 through Friday!', blurb:"Sponsor an Aces player for every free throw they make, or make a one time donation. Every gift counts toward their goal, their team's and the whole program's.", event_date:'2026-12-15', about:"Lower Merion Boys Basketball will host its team-wide Shoot-a-Thon on December 15th! During the event every athlete will shoot 100 free throws. We're looking for sponsors for every MADE free throw. Pledge anything from $0.25 to $10 per made free throw, or make a one-time donation. Funds raised help cover staffing and supplemental training for our younger Aces on the freshman and JV teams.", supporter_count:34,
-  org:{goal_cents:3000000,raised_cents:1284000},
+  org:{goal_cents:3000000,raised_cents:1284000,direct_cents:25000,direct_gifts:1},
   teams:[{slug:'varsity',name:'Varsity',goal_cents:1000000,raised_cents:742000},{slug:'jv',name:'JV',goal_cents:1000000,raised_cents:310000},{slug:'freshman',name:'Freshman',goal_cents:1000000,raised_cents:232000}],
   players:[{slug:'jimmy-d',name:'Jimmy Daniels',team:'varsity',goal_cents:100000,raised_cents:68000,blurb:"Senior guard. Help me hit my $1,000 goal. I'll be draining free throws all day!"},{slug:'marcus-l',name:'Marcus Lee',team:'varsity',goal_cents:100000,raised_cents:52000,blurb:''},{slug:'sara-k',name:'Sam Kim',team:'jv',goal_cents:100000,raised_cents:41000,blurb:''},{slug:'andre-w',name:'Andre White',team:'freshman',goal_cents:100000,raised_cents:12000,blurb:''},{slug:'tj-r',name:'TJ Roberts',team:'freshman',goal_cents:100000,raised_cents:0,blurb:''}],
   recent:[{name:'Dana R.',message:'Good luck, Jimmy!',backs:'Jimmy Daniels',target_type:'player',target_slug:'jimmy-d'},{name:'Eric S.',message:'Keep raising the bar',backs:'Marcus Lee',target_type:'player',target_slug:'marcus-l'},{name:'Anonymous',message:'',backs:'Varsity',target_type:'team',target_slug:'varsity'},{name:'Lee P.',message:'Let\'s go boys',backs:'the whole program',target_type:'org',target_slug:''},{name:'Jill F.',message:'',backs:'Sam Kim',target_type:'player',target_slug:'sara-k'}] };

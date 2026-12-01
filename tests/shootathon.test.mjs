@@ -124,6 +124,7 @@ await test('flat gift to a player: checkout now, webhook finalizes, totals roll 
   assert.equal(snap.teams.find((t) => t.slug === 'varsity').raised_cents, 5000);
   assert.equal(snap.teams.find((t) => t.slug === 'jv').raised_cents, 0);
   assert.equal(snap.org.raised_cents, 5000);
+  assert.equal(snap.org.direct_cents, 0, "a player's gift isn't in the Entire program box");
 });
 await test('flat gift to the org: counts for the org only', async () => {
   fake.reset(); seedEvent();
@@ -133,6 +134,8 @@ await test('flat gift to the org: counts for the org only', async () => {
   const snap = (await call(pledge, {})).body;
   assert.equal(snap.org.raised_cents, 10000);
   assert.equal(snap.teams.find((t) => t.slug === 'varsity').raised_cents, 0);
+  assert.equal(snap.org.direct_cents, 10000, 'the Entire program box under Teams');
+  assert.equal(snap.org.direct_gifts, 1);
 });
 await test('unknown player rejected; unknown team rejected', async () => {
   fake.reset(); seedEvent();
