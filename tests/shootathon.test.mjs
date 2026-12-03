@@ -152,11 +152,22 @@ await test('pledge now (no charge) → makes → pay-link → pay → paid → r
   const id = pr.body.id;
   assert.equal(fake.doc('pledges/' + id).status, 'pledged');
   assert.ok(fake.mailsTo('pat@x.com').some((m) => /pledge/i.test(m.subject)), 'pledge email');
+  // before the event: nothing raised yet, but the per make line shows on the player, the team and the program
+  let pre = (await call(pledge, {})).body;
+  const perMake = fake.doc('pledges/' + id).per_shot_cents;
+  assert.ok(perMake > 0);
+  assert.equal(pre.players.find((p) => p.slug === 'jimmy-d').raised_cents, 0);
+  assert.equal(pre.players.find((p) => p.slug === 'jimmy-d').per_make_cents, perMake);
+  assert.equal(pre.teams.find((t) => t.slug === 'varsity').per_make_cents, perMake);
+  assert.equal(pre.teams.find((t) => t.slug === 'jv').per_make_cents, 0);
+  assert.equal(pre.org.per_make_cents, perMake);
   // enter makes + send links
   await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 84 } } });
   const sl = await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'send_links' } });
   assert.equal(sl.body.invoiced, 1); assert.equal(sl.body.emailed, 1);
   assert.equal(fake.doc('pledges/' + id).amount_cents, 4200);
+  pre = (await call(pledge, {})).body;
+  assert.equal(pre.org.per_make_cents, 0, 'once the pay link is out it is a real amount, not a per make pledge');
   // donor pays
   await call(pledge, { query: { pay: id } });
   const sessionId = fake.doc('pledges/' + id).stripe_session_id;

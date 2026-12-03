@@ -96,6 +96,9 @@ button.chip .dn{transform:rotate(90deg);width:14px;height:14px}
 .tnums b{font-family:'Oswald',sans-serif;font-weight:600;color:var(--ink);font-size:19px}
 .tnums .pct{font-family:'Oswald',sans-serif;font-weight:600;color:var(--mrn);font-size:17px}
 .tnums .met{font-family:'Oswald',sans-serif;font-weight:600;color:var(--ok);font-size:17px}
+.permake{margin-top:8px;font-size:14px;color:var(--ink-2)}
+.permake b{font-family:'Oswald',sans-serif;font-weight:600;color:var(--mrn);font-size:16px}
+.goal .permake{margin-top:12px;font-size:15px}.goal .permake b{font-size:18px}
 /* sections */
 section.block{padding:64px 0}
 section.block.alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -328,11 +331,14 @@ function teamBy(slug){ return (CFG.teams||[]).find(function(x){return x.slug===s
 function playerBy(slug){ return (CFG.players||[]).find(function(x){return x.slug===slug;})||null; }
 function playersOf(teamSlug){ return (CFG.players||[]).filter(function(p){return p.team===teamSlug;}); }
 
-function therm(raised,goal,small){
+/* per made free throw pledges aren't money yet (they're billed after the event), so they stay out of the
+   bar and show as their own line under it (Adam, 12/3) */
+function perMakeLine(c){ return c>0?'<div class="permake">Plus <b>'+money(c)+'</b> pledged per made free throw</div>':''; }
+function therm(raised,goal,small,perMake){
   var met=goal>0&&(raised||0)>=goal;
   var pct=goal>0?Math.min(100,Math.round((raised||0)/goal*100)):0;
   return '<div class="therm'+(small?' sm':'')+(met?' met':'')+'"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="tnums"><span><b>'+money(raised||0)+'</b> raised</span>'+(goal>0?(met?'<span class="met">Goal reached</span>':'<span><span class="pct">'+pct+'%</span> of '+money(goal)+'</span>'):'')+'</div>';
+    '<div class="tnums"><span><b>'+money(raised||0)+'</b> raised</span>'+(goal>0?(met?'<span class="met">Goal reached</span>':'<span><span class="pct">'+pct+'%</span> of '+money(goal)+'</span>'):'')+'</div>'+perMakeLine(perMake);
 }
 /* the gifts made to the whole program itself, not through a team or a player (Adam, 11/30: "a box there for
    entire program so it shows how much that is making") */
@@ -342,11 +348,11 @@ function programCard(){
     '<div class="tnums"><span><b>'+money(o.direct_cents||0)+'</b> raised</span><span>'+n+' gift'+(n===1?'':'s')+'</span></div>'+
     '<span class="go">Give to the program '+ic('i-arrow')+'</span></button>';
 }
-function goalCard(raised,goal,stats,btnHtml){
+function goalCard(raised,goal,stats,btnHtml,perMake){
   var met=goal>0&&(raised||0)>=goal, pct=goal>0?Math.min(100,Math.round((raised||0)/goal*100)):0;
   return '<div class="goal"><div class="lbl">Raised so far</div><div class="raised">'+money(raised||0)+'</div>'+
     '<div class="of">'+(goal>0?(met?'<b>Goal reached!</b> The goal was '+money(goal)+'.':'<b>'+pct+'%</b> of the <b>'+money(goal)+'</b> goal'):'Every gift counts')+'</div>'+
-    '<div class="therm'+(met?' met':'')+'"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="therm'+(met?' met':'')+'"><i style="width:'+pct+'%"></i></div>'+perMakeLine(perMake)+
     (stats&&stats.length?'<div class="stats">'+stats.map(function(s){ return s[2]?'<button type="button" onclick="'+s[2]+'"><b>'+s[0]+'</b><span>'+s[1]+'</span></button>':'<div><b>'+s[0]+'</b><span>'+s[1]+'</span></div>'; }).join('')+'</div>':'<div style="height:22px"></div>')+
     btnHtml+'</div>';
 }
@@ -383,7 +389,7 @@ function leaderPanel(players,title){
   return '<div class="panel"><h3>'+(title||'Top fundraisers')+'</h3><div class="ps">The players leading the way.</div>'+(rows||'<div class="empty-note">No gifts yet. Yours could put a player on top.</div>')+'</div>';
 }
 function playerCard(p){
-  return '<a class="pcard" href="?player='+encodeURIComponent(p.slug)+'"><div class="top"><div class="av">'+esc(initials(p.name))+'</div><div><div class="nm">'+esc(p.name)+'</div><div class="tm">'+esc(teamName(p.team)||'Aces')+'</div></div></div><div class="grow">'+therm(p.raised_cents,p.goal_cents,true)+'</div><span class="go">Sponsor '+esc(String(p.name).split(' ')[0])+'</span></a>';
+  return '<a class="pcard" href="?player='+encodeURIComponent(p.slug)+'"><div class="top"><div class="av">'+esc(initials(p.name))+'</div><div><div class="nm">'+esc(p.name)+'</div><div class="tm">'+esc(teamName(p.team)||'Aces')+'</div></div></div><div class="grow">'+therm(p.raised_cents,p.goal_cents,true,p.per_make_cents)+'</div><span class="go">Sponsor '+esc(String(p.name).split(' ')[0])+'</span></a>';
 }
 function stepsBlock(){
   return '<section class="block alt"><div class="container"><div class="sh"><div><h2>How it works</h2><p>Two easy ways to give. Both count toward the player, their team and the whole program.</p></div></div>'+
@@ -422,12 +428,12 @@ function renderOrg(){
       '<div class="chips">'+countdownChip()+supporterChip()+'</div>'+
       '<div class="cta">'+(players.length?'<a class="btn" href="#players">Sponsor a player '+ic('i-arrow')+'</a>':'')+'<button class="btn outline" type="button" onclick="openDonate(\'org\',\'\')">Give to the program</button></div>'+
     '</div>'+
-    goalCard(o.raised_cents,o.goal_cents,[[String(CFG.supporter_count||0),'Supporters',CFG.supporter_count?'showSupporters()':''],[String(teams.length),'Teams'],[String(players.length),'Players']],'<button class="btn full" type="button" onclick="openDonate(\'org\',\'\')">Donate now</button>')+
+    goalCard(o.raised_cents,o.goal_cents,[[String(CFG.supporter_count||0),'Supporters',CFG.supporter_count?'showSupporters()':''],[String(teams.length),'Teams'],[String(players.length),'Players']],'<button class="btn full" type="button" onclick="openDonate(\'org\',\'\')">Donate now</button>',o.per_make_cents)+
   '</div></section>';
   h+=stepsBlock();
   if(teams.length){
     h+='<section class="block"><div class="container"><div class="sh"><div><h2>Teams</h2><p>Give to a whole team, or open one to see its players.</p></div></div><div class="tgrid'+(teams.length===3?' four':'')+'">'+
-      teams.map(function(t){ var n=playersOf(t.slug).length; return '<a class="tcard" href="?team='+encodeURIComponent(t.slug)+'"><h3>'+esc(t.name)+'</h3><div class="sub">'+n+' player'+(n===1?'':'s')+'</div>'+therm(t.raised_cents,t.goal_cents)+'<span class="go">See the team '+ic('i-arrow')+'</span></a>'; }).join('')+
+      teams.map(function(t){ var n=playersOf(t.slug).length; return '<a class="tcard" href="?team='+encodeURIComponent(t.slug)+'"><h3>'+esc(t.name)+'</h3><div class="sub">'+n+' player'+(n===1?'':'s')+'</div>'+therm(t.raised_cents,t.goal_cents,false,t.per_make_cents)+'<span class="go">See the team '+ic('i-arrow')+'</span></a>'; }).join('')+
       programCard()+
     '</div></div></section>';
   }
@@ -485,7 +491,7 @@ function renderTeam(slug){
       '<p class="lead">Give to the whole '+esc(t.name)+' team, or pick a player below to sponsor them per made free throw.</p>'+
       '<div class="chips">'+countdownChip()+'<span class="chip">'+ic('i-users')+'<b>'+players.length+'</b> player'+(players.length===1?'':'s')+'</span></div>'+
     '</div>'+
-    goalCard(t.raised_cents,t.goal_cents,null,'<button class="btn full" type="button" onclick="openDonate(\'team\',\''+esc(t.slug)+'\')">Donate to '+esc(t.name)+'</button>')+
+    goalCard(t.raised_cents,t.goal_cents,null,'<button class="btn full" type="button" onclick="openDonate(\'team\',\''+esc(t.slug)+'\')">Donate to '+esc(t.name)+'</button>',t.per_make_cents)+
   '</div></section>';
   h+='<section class="block"><div class="container"><div class="sh"><div><h2>Players</h2><p>Tap a player to sponsor them.</p></div></div><div class="pgrid">'+(players.length?players.map(playerCard).join(''):'<div class="none">Players will show up here soon.</div>')+'</div></div></section>';
   var tlink=location.origin+location.pathname+'?team='+encodeURIComponent(slug);
@@ -506,7 +512,7 @@ function renderPlayer(slug){
       (p.blurb?'<div class="quote">&ldquo;'+esc(p.blurb)+'&rdquo;</div>':'<p class="lead" style="margin-top:14px">Sponsor '+esc(first)+' for every free throw made at the Shoot-a-Thon, or give once right now.</p>')+
       '<div class="chips">'+countdownChip()+'</div>'+
     '</div>'+
-    goalCard(p.raised_cents,p.goal_cents,null,'<button class="btn full" type="button" onclick="openDonate(\'player\',\''+esc(p.slug)+'\')">Sponsor '+esc(first)+' '+ic('i-arrow')+'</button><p class="muted" style="font-size:14px;margin-top:12px;text-align:center">Pledge per made free throw (paid after the event), or give once now.</p>')+
+    goalCard(p.raised_cents,p.goal_cents,null,'<button class="btn full" type="button" onclick="openDonate(\'player\',\''+esc(p.slug)+'\')">Sponsor '+esc(first)+' '+ic('i-arrow')+'</button><p class="muted" style="font-size:14px;margin-top:12px;text-align:center">Pledge per made free throw (paid after the event), or give once now.</p>',p.per_make_cents)+
   '</div></section>';
   var link=location.origin+location.pathname+'?player='+encodeURIComponent(p.slug);
   var tmpl={
@@ -675,9 +681,9 @@ function route(){
 }
 
 var DEMO_CFG={ open:true, title:'Aces Shoot-a-Thon', booster_name:'the Lower Merion Boys Basketball team', booster_ein:'', match_text:'All gifts matched up to $5,000 through Friday!', blurb:"Sponsor an Aces player for every free throw they make, or make a one time donation. Every gift counts toward their goal, their team's and the whole program's.", event_date:'2026-12-15', about:"Lower Merion Boys Basketball will host its team-wide Shoot-a-Thon on December 15th! During the event every athlete will shoot 100 free throws. We're looking for sponsors for every MADE free throw. Pledge anything from $0.25 to $10 per made free throw, or make a one-time donation. Funds raised help cover staffing and supplemental training for our younger Aces on the freshman and JV teams.", supporter_count:34,
-  org:{goal_cents:3000000,raised_cents:1284000,direct_cents:25000,direct_gifts:1},
-  teams:[{slug:'varsity',name:'Varsity',goal_cents:1000000,raised_cents:742000},{slug:'jv',name:'JV',goal_cents:1000000,raised_cents:310000},{slug:'freshman',name:'Freshman',goal_cents:1000000,raised_cents:232000}],
-  players:[{slug:'jimmy-d',name:'Jimmy Daniels',team:'varsity',goal_cents:100000,raised_cents:68000,blurb:"Senior guard. Help me hit my $1,000 goal. I'll be draining free throws all day!"},{slug:'marcus-l',name:'Marcus Lee',team:'varsity',goal_cents:100000,raised_cents:52000,blurb:''},{slug:'sara-k',name:'Sam Kim',team:'jv',goal_cents:100000,raised_cents:41000,blurb:''},{slug:'andre-w',name:'Andre White',team:'freshman',goal_cents:100000,raised_cents:12000,blurb:''},{slug:'tj-r',name:'TJ Roberts',team:'freshman',goal_cents:100000,raised_cents:0,blurb:''}],
+  org:{goal_cents:3000000,raised_cents:1284000,per_make_cents:1475,direct_cents:25000,direct_gifts:1},
+  teams:[{slug:'varsity',name:'Varsity',goal_cents:1000000,raised_cents:742000,per_make_cents:1025},{slug:'jv',name:'JV',goal_cents:1000000,raised_cents:310000,per_make_cents:450},{slug:'freshman',name:'Freshman',goal_cents:1000000,raised_cents:232000}],
+  players:[{slug:'jimmy-d',name:'Jimmy Daniels',team:'varsity',goal_cents:100000,raised_cents:68000,per_make_cents:450,blurb:"Senior guard. Help me hit my $1,000 goal. I'll be draining free throws all day!"},{slug:'marcus-l',name:'Marcus Lee',team:'varsity',goal_cents:100000,raised_cents:52000,blurb:''},{slug:'sara-k',name:'Sam Kim',team:'jv',goal_cents:100000,raised_cents:41000,blurb:''},{slug:'andre-w',name:'Andre White',team:'freshman',goal_cents:100000,raised_cents:12000,blurb:''},{slug:'tj-r',name:'TJ Roberts',team:'freshman',goal_cents:100000,raised_cents:0,blurb:''}],
   recent:[{name:'Dana R.',message:'Good luck, Jimmy!',backs:'Jimmy Daniels',target_type:'player',target_slug:'jimmy-d'},{name:'Eric S.',message:'Keep raising the bar',backs:'Marcus Lee',target_type:'player',target_slug:'marcus-l'},{name:'Anonymous',message:'',backs:'Varsity',target_type:'team',target_slug:'varsity'},{name:'Lee P.',message:'Let\'s go boys',backs:'the whole program',target_type:'org',target_slug:''},{name:'Jill F.',message:'',backs:'Sam Kim',target_type:'player',target_slug:'sara-k'}] };
 
 document.addEventListener('DOMContentLoaded',function(){

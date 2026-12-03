@@ -13,7 +13,7 @@
 
 import { SITE_TAG, STATEMENT_SUFFIX } from './_site.js';
 import { fbConfigured, fbAdminConfigured, fsGet, fsCreate, fsQuery, fsPatch, fsPatchVerified } from './_firestore.js';
-import { SHOOTATHON, normalizePledge, pledgeDescription, computePledgeCents, coverFeeCents } from './_shootathon.js';
+import { SHOOTATHON, LIMITS, intOrNull, normalizePledge, pledgeDescription, computePledgeCents, coverFeeCents } from './_shootathon.js';
 import { sendMail, buildPledgeEmail, emailConfigured } from './_email.js';
 import { clientIp, emailKey, firstBlocked, HOUR, DAY } from './_ratelimit.js';
 
@@ -106,13 +106,13 @@ async function createDonationCheckout({ pledgeId, amountCents, label, donorEmail
 
 // ── Build the public snapshot with rolled-up raised totals ─────────────────
 export function buildSnapshot(event, pledges) {
-  const teams = (event.teams || []).map((t) => ({ slug: t.slug, name: t.name, goal_cents: t.goal_cents || 0, raised_cents: 0 }));
+  const teams = (event.teams || []).map((t) => ({ slug: t.slug, name: t.name, goal_cents: t.goal_cents || 0, raised_cents: 0, per_make_cents: 0 }));
   const teamBySlug = {}; teams.forEach((t) => { teamBySlug[t.slug] = t; });
-  const players = (event.players || []).map((p) => ({ slug: p.slug, name: p.name, team: p.team || '', blurb: p.blurb || '', goal_cents: p.goal_cents || 0, raised_cents: 0, makes: p.makes || 0 }));
+  const players = (event.players || []).map((p) => ({ slug: p.slug, name: p.name, team: p.team || '', blurb: p.blurb || '', goal_cents: p.goal_cents || 0, raised_cents: 0, per_make_cents: 0, makes: p.makes || 0 }));
   const playerBySlug = {}; players.forEach((p) => { playerBySlug[p.slug] = p; });
   // direct: gifts made to the whole program itself, not through a team or a player (the "Entire program"
   // box under Teams, Adam 11/30)
-  let orgRaised = 0, supporters = 0, directRaised = 0, directGifts = 0;
+  let orgRaised = 0, supporters = 0, directRaised = 0, directGifts = 0, orgPerMake = 0;
   const recent = [];
   for (const p of pledges) {
     if (p.status === 'canceled' || p.status === 'refunded' || p.status === 'removed') continue;
@@ -122,6 +122,14 @@ export function buildSnapshot(event, pledges) {
     // The thermometer reflects the DONATION value (net of any fee the donor chose to cover —
     // that extra just offsets Stripe, it isn't a bigger gift to the cause).
     const amt = paid ? Math.max(0, (p.amount_paid_cents || p.amount_cents || 0) - (p.fee_cents || 0)) : 0;
+    // Per made free throw pledges aren't money yet (billed after the event), so they never touch the
+    // thermometer. Until their pay links go out they show as "Plus $X pledged per made free throw"
+    // on the player, their team and the program (Adam, 12/3).
+    if (p.kind === 'per_shot' && p.status === 'pledged' && tg.type === 'player') {
+      const per = Math.min(Math.max(0, intOrNull(p.per_shot_cents) || 0), LIMITS.maxPerShotCents);
+      const pl = playerBySlug[tg.slug];
+      if (per > 0 && pl) { pl.per_make_cents += per; orgPerMake += per; const tm = teamBySlug[pl.team]; if (tm) tm.per_make_cents += per; }
+    }
     if (amt > 0) {
       orgRaised += amt;
       if (tg.type === 'player') {
@@ -143,7 +151,7 @@ export function buildSnapshot(event, pledges) {
   }
   recent.sort((a, b) => String(b.created).localeCompare(String(a.created)));
   return {
-    org: { goal_cents: event.org_goal_cents || 0, raised_cents: orgRaised, direct_cents: directRaised, direct_gifts: directGifts },
+    org: { goal_cents: event.org_goal_cents || 0, raised_cents: orgRaised, per_make_cents: orgPerMake, direct_cents: directRaised, direct_gifts: directGifts },
     teams, players,
     supporter_count: supporters,
     recent: recent.slice(0, 250),   // the whole list opens from the supporter count
