@@ -423,6 +423,14 @@ await test('quiz results, game plan, practice and progress reach the player', as
   assert.deepEqual(sr.body.report.keys, ['Next game']);
   sr = await call({ action: 'scout_report', opponent: 'Radnor', date: '2099-12-20' }, true);
   assert.deepEqual(sr.body.report.keys, ['Later game']);
+  // the Scouting tab lists every report, oldest game first, coaches only
+  fake.state.docs.set('scouting_reports/othersite_radnor-20991202', { fields: toFirestore({ site: 'othersite', opp: 'Radnor', keys: ['Not ours'] }), createTime: 'x', updateTime: 'x' });
+  const all = await call({ action: 'scout_reports' }, true);
+  assert.equal(all.statusCode, 200);
+  assert.deepEqual(all.body.reports.map((r) => r.key), ['radnor-20200110', 'radnor-20991201', 'radnor-20991220']);
+  assert.equal(all.body.reports[1].day, '20991201'); assert.equal(all.body.reports[1].personnel[0].name, 'Smith');
+  assert.equal((await call({ action: 'scout_reports' })).statusCode, 401);
+  assert.equal((await call({ action: 'scout_reports', token: tok })).statusCode, 401);
 });
 await test('a removed player can no longer sign in', async () => {
   await call({ action: 'remove_player', id: codes[1].id }, true);

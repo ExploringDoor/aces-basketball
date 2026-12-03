@@ -25,6 +25,7 @@
 //            save_plan { id?, plan } · delete_plan { id } · save_practice { id?, practice }
 //            delete_practice { id } · add_note { player_id, note } · delete_note { id }
 //            scout_report { opponent }   (reads the coaches' scouting report for the handoff)
+//            scout_reports {}   (every coaches' scouting report, read only, for the Scouting tab)
 //            save_drill { id?, drill } · delete_drill { id }   (the coach's own drills)
 //            save_game { id?, game } · delete_game { id }   (box scores, typed or from a Hudl export)
 
@@ -36,7 +37,7 @@ import { del as blobDel } from '@vercel/blob';
 import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { staffCodeName, isOwner } from './_staffauth.js';
 import { clip, stripTags } from './_clinic.js';
-import { slugOf as scoutSlug } from './_scouting.js';
+import { slugOf as scoutSlug, completeness as scoutPct } from './_scouting.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -87,7 +88,7 @@ export function hideCodes(b) {
   b.codes_hidden = true;
   return b;
 }
-const ASSISTANT_ACTIONS = new Set(['admin_list', 'attitude_pass', 'set_board', 'log_call', 'delete_call', 'add_note', 'save_game', 'answer', 'hide_question', 'unhide_question', 'set_tonight', 'save_practice', 'save_plan', 'scout_report']);
+const ASSISTANT_ACTIONS = new Set(['admin_list', 'attitude_pass', 'set_board', 'log_call', 'delete_call', 'add_note', 'save_game', 'answer', 'hide_question', 'unhide_question', 'set_tonight', 'save_practice', 'save_plan', 'scout_report', 'scout_reports']);
 function publicSettings(s) { const o = Object.assign({}, s); delete o.assistant_hash; o.assistant_set = !!s.assistant_hash; return o; }
 function safeId(id) { return /^[A-Za-z0-9_-]{1,128}$/.test(String(id || '')); }
 function rid(prefix) { return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -646,6 +647,20 @@ async function adminAction(action, body) {
         || mine.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
       if (!r) return { status: 404, body: { error: 'no_report' } };
       return { status: 200, body: { report: { opp: r.opp || body.opponent, keys: r.keys || [], matchups: r.matchups || [], personnel: r.personnel || [], plan: r.plan || '', overview: r.overview || '', updated_at: r.updated_at || '', updated_by: r.updated_by || '' } } };
+    }
+    case 'scout_reports': {
+      // Every coaches' scouting report (api/scouting.js, written on /scouting), read only, so the
+      // coach board's Scouting tab can show them (Adam, 12/3: "Scouting needs to be an option when
+      // in playbook"). Coaches and assistants only; players never see these.
+      const pre = `${SITE_TAG}_`;
+      const s = (v) => (typeof v === 'string' ? v : '');
+      const arr = (v) => (Array.isArray(v) ? v : []);
+      const reports = (await fsList('scouting_reports'))
+        .filter((d) => d.site === SITE_TAG && typeof d.id === 'string' && d.id.startsWith(pre) && /-\d{8}$/.test(d.id))
+        .map((d) => { const key = d.id.slice(pre.length); return { key, day: key.slice(-8), opp: s(d.opp), overview: s(d.overview), offense: s(d.offense), defense: s(d.defense), special: s(d.special), plan: s(d.plan),
+          personnel: arr(d.personnel), keys: arr(d.keys), matchups: arr(d.matchups), links: arr(d.links).filter((l) => /^https?:\/\//i.test(s(l))), updated_at: s(d.updated_at), updated_by: s(d.updated_by), pct: scoutPct(d) }; })
+        .sort((a, b) => a.day.localeCompare(b.day)).slice(0, 80);
+      return { status: 200, body: { reports } };
     }
     case 'set_feeds': {   // calendar feeds per group, see cleanFeeds
       const feeds = cleanFeeds(body.feeds);

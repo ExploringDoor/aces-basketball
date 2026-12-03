@@ -115,6 +115,20 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
 .seg button[aria-pressed="true"]{background:#fff;color:var(--mrn);box-shadow:var(--sh)}
 .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
+/* the coaches' scouting reports, read only, on the Scouting tab */
+.srep #srepChips{margin-bottom:14px}
+.srep-lbl{align-self:center;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-3);font-weight:700;margin:0 2px 0 6px}
+.srep-meta{font-size:13px;color:var(--ink-3);margin-bottom:4px}
+.srep-sec{margin-top:16px}
+.srep-sec h3{font-size:13px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mrn);margin-bottom:6px}
+.srep-sec p{white-space:pre-wrap;font-size:15px;color:var(--ink)}
+.srep-keys{padding-left:22px}.srep-keys li{margin:4px 0;font-size:15.5px;font-weight:600}
+.srep-guys{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.srep-guy{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafafb}
+.srep-guy .nm{font-weight:700;font-size:15.5px}.srep-guy .nm span{color:var(--mrn);margin-right:6px}
+.srep-guy .mt{font-size:13px;color:var(--ink-3);margin:1px 0 4px}
+.srep-guy .ln{font-size:14px;color:var(--ink-2);margin-top:3px}.srep-guy .ln b{color:var(--ink)}
+.srep-none{color:var(--ink-3);font-size:14.5px}
 .fchip{border:1px solid var(--line-2);background:#fff;border-radius:999px;padding:6px 13px;font-weight:600;font-size:13.5px;cursor:pointer;color:var(--ink-2)}
 .fchip[aria-pressed="true"]{background:var(--mrn);border-color:var(--mrn);color:#fff}
 .search{min-width:200px;border:1px solid var(--line-2);border-radius:10px;padding:8px 12px;font:inherit;outline:none;background:#fff;margin-left:auto}
@@ -642,6 +656,7 @@ body.assistant .coach-only,body.assistant [data-edit].btn,body.assistant [data-a
         <button class="btn ghost" type="button" id="boardBtn" title="Full screen plays on a loop for the huddle">Board</button>
         <a class="btn ghost" href="/playbook.html" target="_blank" rel="noopener">Player view</a>
         <a class="btn ghost" href="/attitude/" id="abLink">Attitude Board</a>
+        <a class="btn ghost" href="/scouting" target="_blank" rel="noopener">Scouting reports</a>
         <a class="btn ghost" href="/shootathon.html">Shoot-a-Thon</a>
         <a class="btn ghost" href="/admin.html">Clinic admin</a>
         <button class="btn ghost" type="button" id="logoutBtn">Log out</button>
@@ -679,6 +694,12 @@ body.assistant .coach-only,body.assistant [data-edit].btn,body.assistant [data-a
         <div><div class="k" style="color:#c9c9d2">Scouting</div><div class="big" id="scoutN">0 opponent plays</div><div class="of" style="color:#c9c9d2">Draw up what the other team runs. Players study it before the game.</div></div>
         <button class="btn lg coach-only" type="button" id="slibBtn">Add from the library</button><button class="btn gold lg coach-only" type="button" id="newScoutBtn">Draw an opponent play</button>
       </div></div>
+      <div class="card srep" id="srepCard">
+        <div class="card-head"><div><h2>Scouting reports</h2><div class="sub">What the coaches wrote for each game, next game first. Write and edit them in Scouting.</div></div><a class="btn sm" href="/scouting" target="_blank" rel="noopener">Edit in Scouting</a></div>
+        <div class="chips" id="srepChips"></div>
+        <div id="srepBody"></div>
+      </div>
+      <div class="sec" style="margin-top:4px">Their plays</div>
       <div class="filters"><div class="chips" id="scoutCats"></div><input class="search" id="scoutQ" type="search" placeholder="Search" aria-label="Search scouting plays"><div class="vtog" role="group" aria-label="How to show the plays"><button type="button" data-view="grid">Cards</button><button type="button" data-view="list">List</button></div></div>
       <div class="pgrid" id="scoutGrid"></div>
       <div id="scoutArchWrap" class="hide" style="margin-top:28px"><div class="sec">Archived</div><div class="pgrid" id="scoutArchGrid"></div></div>
@@ -1105,6 +1126,9 @@ function demoApi(action,b){
   else if(action==='delete_plan'||action==='delete_practice'||action==='delete_note'||action==='delete_drill'){ var c2=action==='delete_plan'?'plans':action==='delete_practice'?'practices':action==='delete_drill'?'drills':'notes'; demo[c2]=demo[c2].filter(function(x){return x.id!==b.id;}); }
   else if(action==='save_drill'){ var dd=Object.assign({},b.drill,{points:typeof b.drill.points==='string'?b.drill.points.split('\n').map(function(x){return x.trim();}).filter(Boolean):b.drill.points}); if(b.id){ var di=demo.drills.findIndex(function(x){return x.id===b.id;}); demo.drills[di]=Object.assign({},demo.drills[di],dd); r.id=b.id; } else { r.id='dm'+Date.now(); demo.drills.push(Object.assign({id:r.id},dd)); } }
   else if(action==='add_note'){ var pp=demo.players.find(function(x){return x.id===b.player_id;}); demo.notes.unshift(Object.assign({id:'n'+Date.now(),player_id:pp.id,player_name:pp.name,created:new Date().toISOString()},b.note)); }
+  else if(action==='scout_reports'){ var dd=function(n){ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(Date.now()+n*864e5)).replace(/-/g,''); };
+    return Promise.resolve({reports:[{key:'lincoln-'+dd(-6),day:dd(-6),opp:'Lincoln',overview:'Played them close last year.',offense:'',defense:'',special:'',plan:'',personnel:[],keys:['Box out'],matchups:[],links:[],updated_by:'Matt',updated_at:new Date(Date.now()-7*864e5).toISOString(),pct:29},
+      {key:'ridgeview-'+dd(2),day:dd(2),opp:'Ridgeview',overview:'Ridgeview Rams. Fast, guard heavy, 18-7 last year.',offense:'Dribble drive. Love to penetrate and kick to the corners.',defense:'Man to man, picks up full court.\n1-2-2 press after makes.',special:'',plan:'Be strong with the ball. Wall up, take charges.',personnel:[{num:'4',name:'Rivera',pos:'G',ht:'6-1',yr:'Sr',role:'No. 1 option',hand:'L',notes:'Lefty, gets downhill',guard:'Force right'},{num:'22',name:'Okafor',pos:'F',ht:'6-5',yr:'Jr',role:'Rebounder',hand:'',notes:'Crashes every shot',guard:'Hit him first'}],keys:['Rebound the ball','Sprint back on every miss','Make Rivera go right'],matchups:[{ours:'Chris Lee',theirs:'#4 Rivera',note:'Force right'}],links:[],updated_by:'Adam',updated_at:new Date().toISOString(),pct:86}]}); }
   else if(action==='scout_report'){ return Promise.resolve({report:{opp:b.opponent,keys:['Rebound the ball','Sprint back on every miss'],personnel:[{num:'4',name:'Rivera',pos:'G',notes:'Lefty',guard:'Force right'}],matchups:[{ours:'Chris Lee',theirs:'#4 Rivera',note:'Force right'}],plan:'',updated_by:'Matt',updated_at:new Date().toISOString()}}); }
   else if(action==='answer'||action==='hide_question'||action==='unhide_question'){ var qq=demo.questions.find(function(x){return x.id===b.id;}); if(action==='answer'){ qq.answer=b.answer; qq.answered_at=new Date().toISOString(); qq.hidden=false; } else qq.hidden=action==='hide_question'; }
   return Promise.resolve(r);
@@ -1154,6 +1178,41 @@ $('abTeam').addEventListener('change',renderAbShare);
    to go right into it"); a coach already signed in to the board on this device gets his own full board */
 $('abLink').addEventListener('click',function(e){ e.preventDefault(); var go=function(u){ location.href=u||'/attitude/'; };
   api('attitude_pass',{group:($('teamSel')&&$('teamSel').value)||''}).then(function(d){ go(d&&d.url); },function(){ go(); }); });
+/* the coaches' scouting reports (written on /scouting), read only on the Scouting tab, next game first
+   (Adam, 12/3: "Scouting needs to be an option when in playbook") */
+var SREP={list:null,sel:'',loading:false,err:''};
+function srepToday(){ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date()).replace(/-/g,''); }
+function srepDay(d){ var t=new Date(Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8))); return isNaN(t)?'':t.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}); }
+function srepLoad(){ if(SREP.loading) return; SREP.loading=true; if(!SREP.list) renderSrep();
+  api('scout_reports',{}).then(function(d){ SREP.loading=false; if(d&&d.error){ SREP.err=errText(d); SREP.list=SREP.list||[]; } else { SREP.err=''; SREP.list=(d&&d.reports)||[]; } renderSrep(); },
+    function(){ SREP.loading=false; SREP.err='Couldn\'t load the scouting reports.'; SREP.list=SREP.list||[]; renderSrep(); }); }
+function renderSrep(){
+  var chips=$('srepChips'), body=$('srepBody'); if(!chips||!body) return;
+  if(!SREP.list){ chips.innerHTML=''; body.innerHTML='<div class="srep-none">Loading the scouting reports...</div>'; return; }
+  var L=SREP.list, today=srepToday();
+  if(!L.length){ chips.innerHTML=''; body.innerHTML='<div class="srep-none">'+esc(SREP.err||'No scouting reports yet. The coaches write them in Scouting.')+'</div>'; return; }
+  var up=L.filter(function(r){ return r.day>=today; }), past=L.filter(function(r){ return r.day<today; }).reverse();
+  if(!L.some(function(r){ return r.key===SREP.sel; })) SREP.sel=(up[0]||past[0]).key;
+  var chip=function(r){ return '<button class="fchip" type="button" data-srep="'+esc(r.key)+'" aria-pressed="'+(r.key===SREP.sel)+'">'+esc(srepDay(r.day)+' '+r.opp)+'</button>'; };
+  chips.innerHTML=up.map(chip).join('')+(past.length?'<span class="srep-lbl">Played</span>'+past.map(chip).join(''):'');
+  var r=L.filter(function(x){ return x.key===SREP.sel; })[0], h='';
+  var when=r.updated_at?new Date(r.updated_at):null;
+  h+='<div class="srep-meta">'+esc([srepDay(r.day)+' vs '+r.opp, when&&!isNaN(when)?'Updated '+when.toLocaleDateString('en-US',{month:'short',day:'numeric'})+(r.updated_by?' by '+r.updated_by:''):'', r.pct+'% filled in'].filter(Boolean).join(' · '))+'</div>';
+  var keys=(r.keys||[]).filter(Boolean);
+  if(keys.length) h+='<div class="srep-sec"><h3>Keys to the game</h3><ol class="srep-keys">'+keys.map(function(k){ return '<li>'+esc(k)+'</li>'; }).join('')+'</ol></div>';
+  var guys=(r.personnel||[]).filter(function(p){ return p&&(p.name||p.num); });
+  if(guys.length) h+='<div class="srep-sec"><h3>Their guys</h3><div class="srep-guys">'+guys.map(function(p){
+    var mt=[p.pos,p.ht,p.yr,p.role,p.hand?p.hand+' hand':''].filter(Boolean).join(' · ');
+    return '<div class="srep-guy"><div class="nm">'+(p.num?'<span>#'+esc(p.num)+'</span>':'')+esc(p.name||'')+'</div>'+(mt?'<div class="mt">'+esc(mt)+'</div>':'')+(p.notes?'<div class="ln">'+esc(p.notes)+'</div>':'')+(p.guard?'<div class="ln"><b>Guard him:</b> '+esc(p.guard)+'</div>':'')+'</div>'; }).join('')+'</div></div>';
+  [['overview','Team overview'],['offense','Offense'],['defense','Defense'],['special','Special situations'],['plan','Our game plan']].forEach(function(x){
+    var t=String(r[x[0]]||'').trim(); if(t) h+='<div class="srep-sec"><h3>'+x[1]+'</h3><p>'+esc(t)+'</p></div>'; });
+  var mu=(r.matchups||[]).filter(function(m){ return m&&(m.ours||m.theirs); });
+  if(mu.length) h+='<div class="srep-sec"><h3>Matchups</h3>'+mu.map(function(m){ return '<div class="ln" style="font-size:15px;margin:3px 0"><b>'+esc(m.ours||'?')+'</b> on '+esc(m.theirs||'?')+(m.note?'<span class="muted"> · '+esc(m.note)+'</span>':'')+'</div>'; }).join('')+'</div>';
+  var links=(r.links||[]).filter(function(l){ return /^https?:\/\//i.test(l); });
+  if(links.length) h+='<div class="srep-sec"><h3>Film</h3><div class="chips">'+links.map(function(l,i){ return '<a class="btn sm" href="'+esc(l)+'" target="_blank" rel="noopener noreferrer">Film '+(i+1)+'</a>'; }).join('')+'</div></div>';
+  body.innerHTML=h;
+}
+document.addEventListener('click',function(e){ var b=e.target.closest('[data-srep]'); if(!b) return; SREP.sel=b.getAttribute('data-srep'); renderSrep(); });
 // a play the way the court library wants it (lineup as names)
 function viewPlay(p){ var v=Object.assign({},p,{lineup:{}}); Object.keys(p.lineup||{}).forEach(function(k){ var pl=playerById(p.lineup[k]); if(pl) v.lineup[k]={id:pl.id,name:pl.name}; }); return v; }
 function viewsFor(id){ return ((S.data&&S.data.views)||[]).filter(function(v){ return v.play_id===id; }); }
@@ -1163,6 +1222,7 @@ function go(tab){
   if(tab==='board') tab=S.tab||'plays';
   if(!$('p-'+tab)) tab='plays';
   S.tab=tab;
+  if(tab==='scout') srepLoad();
   Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){ b.setAttribute('aria-selected',String(b.getAttribute('data-tab')===tab)); });
   Array.prototype.forEach.call(document.querySelectorAll('.panel'),function(p){ p.classList.toggle('on',p.id==='p-'+tab); });
   if(location.hash!=='#'+tab) history.replaceState(null,'',location.pathname+location.search+'#'+tab);
