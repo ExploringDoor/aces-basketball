@@ -38,7 +38,7 @@ function sign(raw, t = Math.floor(Date.now() / 1000)) {
 function hook(obj) { const raw = JSON.stringify({ id: 'evt_x', object: 'event', type: 'checkout.session.completed', data: { object: obj } }); return call(webhook, { method: 'POST', headers: { 'stripe-signature': sign(raw), 'content-type': 'application/json' }, body: raw }); }
 const CRON = { authorization: `Bearer ${process.env.CRON_SECRET}` };
 function seedEvent() {
-  fake.seed(`shootathon/${SHOOTATHON.eventId}`, { title: 'Aces Free Throw Night', open: true, org_goal_cents: 3000000,
+  fake.seed(`shootathon/${SHOOTATHON.eventId}`, { title: 'LM Aces Free Throw Fundraiser', open: true, org_goal_cents: 3000000,
     teams: [{ slug: 'varsity', name: 'Varsity', goal_cents: 1000000 }],
     players: [{ slug: 'jimmy-d', name: 'Jimmy D', team: 'varsity', goal_cents: 100000, makes: 0 }] });
 }

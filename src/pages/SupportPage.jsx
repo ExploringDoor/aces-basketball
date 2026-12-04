@@ -95,7 +95,7 @@ export default function SupportPage() {
               color:"#1a0010", textDecoration:"none", fontWeight:600,
               textTransform:"uppercase",
             }}>
-              Donate to Free Throw Night
+              Donate to the Free Throw Fundraiser
             </a>
           </div>
         </FadeIn>

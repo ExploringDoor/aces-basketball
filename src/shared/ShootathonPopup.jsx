@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-/* Free Throw Night pop-up (Adam, 11/28/26: "When you go to the website, I want there to be a pop-up that
-   shows that we are doing the Free Throw Night and that they can donate now").
+/* Free Throw Fundraiser pop-up (Adam, 11/28/26: "When you go to the website, I want there to be a pop-up that
+   shows that we are doing the Free Throw Fundraiser and that they can donate now").
    - Shows on the public pages of the main site, a moment after it opens. Coach tools never get it.
    - Closed (X, Not now, the dark area, Esc) or Donate tapped: it stays away until tomorrow, so a
      parent checking the schedule every day sees it once a day, not on every visit.
@@ -78,7 +78,7 @@ export default function ShootathonPopup({ blocked }) {
         </div>
         <div className="satp-body">
           <p className="satp-kick">Aces Basketball</p>
-          <h2 id="satp-title">Free Throw Night</h2>
+          <h2 id="satp-title">Free Throw Fundraiser</h2>
           <p className="satp-when">Sunday, Dec 13 &middot; 1 to 3 PM<br />Kobe Bryant Gymnasium</p>
           <p className="satp-lead">Every Aces player on Varsity, JV and Freshman is shooting free throws to raise money for the program. Sponsor a player for each free throw he makes, or give once today.</p>
           <div className="satp-ways">
@@ -107,7 +107,7 @@ const CSS = `
   color:#fff;font-size:28px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0 0 3px}
 .satp-body{padding:12px 20px 18px}
 .satp-kick{font-family:'Oswald',sans-serif;font-weight:600;font-size:13px;letter-spacing:3px;text-transform:uppercase;color:#c9a44a}
-.satp-body h2{font-family:'Anton','Oswald',sans-serif;font-weight:400;font-size:clamp(30px,9.2vw,50px);line-height:.95;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;color:#fff;margin:4px 0 8px}
+.satp-body h2{font-family:'Anton','Oswald',sans-serif;font-weight:400;font-size:clamp(36px,11vw,54px);line-height:.95;letter-spacing:1px;text-transform:uppercase;white-space:normal;color:#fff;margin:4px 0 8px}
 .satp-when{font-family:'Oswald',sans-serif;font-size:16px;letter-spacing:1px;text-transform:uppercase;color:#f1dfb0;line-height:1.4;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,.12)}
 .satp-lead{font-family:'Source Sans 3',sans-serif;font-size:16px;line-height:1.5;color:rgba(255,255,255,.86)}
 .satp-ways{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 16px}

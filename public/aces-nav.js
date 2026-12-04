@@ -1,4 +1,4 @@
-/* Aces site menu bar for the standalone pages (Free Throw Night, Team Playbook,
+/* Aces site menu bar for the standalone pages (Free Throw Fundraiser, Team Playbook,
    Attitude Board). Same look and same menu as the main site's top bar in
    src/App.jsx. Keep NAV below in step with NAV there.
 
@@ -48,7 +48,7 @@
       { id: "photos", label: "Photos" },
       { id: "videos", label: "Videos" },
       { id: "social", label: "Follow Us" },
-      { id: "shootathon", label: "Free Throw Night" },
+      { id: "shootathon", label: "Free Throw Fundraiser" },
       { id: "playbook", label: "Team Playbook" },
       { id: "attitude", label: "Attitude Board" },
       { id: "support", label: "Support the Aces" },

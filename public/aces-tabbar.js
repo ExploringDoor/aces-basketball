@@ -2,7 +2,7 @@
    the home screen app opens to the main site). Home, Schedule, Roster, Stats (the Attitude Board),
    More. Same look as the bar the Attitude Board draws for itself (that page skips this script).
    Shown ONLY in the home screen app; a normal browser keeps the site's own menu. Loaded by index.html (the main site) and by aces-nav.js (the standalone
-   pages: Free Throw Night, Team Playbook). Inside the main site the links are plain links: the app's own
+   pages: Free Throw Fundraiser, Team Playbook). Inside the main site the links are plain links: the app's own
    click handler turns them into page changes without a reload. */
 (function () {
   if (window.__acesTabbar) return;
@@ -26,7 +26,7 @@
     ["History", [["Program History", "/history"], ["Championships", "/championships"], ["The Rafters", "/banners"], ["Every Season", "/seasons"],
       ["Aces vs. Chester", "/rivalry"], ["Head to Head", "/headtohead"], ["Central League", "/league"]]],
     ["People", [["1,000 Club", "/thousand"], ["Alumni", "/alumni"], ["Next Level", "/nextlevel"], ["Who Wore It", "/numbers"], ["Coaching Staff", "/coaching"], ["Hall of Fame", "/hof"]]],
-    ["More", [["Attitude Board", "/attitude/"], ["Free Throw Night", "/donate.html"], ["Team Playbook", "/playbook.html"], ["Clinics", "/clinics"], ["Photos", "/photos"], ["Videos", "/videos"],
+    ["More", [["Attitude Board", "/attitude/"], ["Free Throw Fundraiser", "/donate.html"], ["Team Playbook", "/playbook.html"], ["Clinics", "/clinics"], ["Photos", "/photos"], ["Videos", "/videos"],
       ["Follow Us", "/social"], ["Support the Aces", "/support"], ["Sponsors", "/sponsors"], ["Team Store", "/store"]]]
   ];
 

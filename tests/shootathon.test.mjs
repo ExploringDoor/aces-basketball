@@ -1,4 +1,4 @@
-// Offline tests for the Free Throw Night (free-throw fundraiser). Pure-logic checks for the
+// Offline tests for the Free Throw Fundraiser (free-throw fundraiser). Pure-logic checks for the
 // authoritative amount computation + target validation + emails, then the REAL handlers run
 // end-to-end against the in-memory Firestore / Stripe / SendGrid fakes: one-time donation paid
 // NOW, per-throw pledge billed AFTER, and the org/team/player roll-up totals. Zero network.
@@ -50,7 +50,7 @@ async function deliverWebhook(pledgeId, sessionId) {
 }
 function seedEvent(over = {}) {
   fake.seed(EVENT_PATH, Object.assign({
-    title: 'Aces Free Throw Night', open: true, org_goal_cents: 3000000,
+    title: 'LM Aces Free Throw Fundraiser', open: true, org_goal_cents: 3000000,
     teams: [{ slug: 'varsity', name: 'Varsity', goal_cents: 1000000 }, { slug: 'jv', name: 'JV', goal_cents: 1000000 }],
     players: [
       { slug: 'jimmy-d', name: 'Jimmy D', team: 'varsity', goal_cents: 100000, makes: 0 },
@@ -190,7 +190,7 @@ await test('player with 0 makes saved → the pledge WAITS (stays pledged), bill
   assert.equal(fake.doc('pledges/' + id).status, 'invoiced');
 });
 
-group('who can run the Free Throw Night admin (audit 12/3)');
+group('who can run the Free Throw Fundraiser admin (audit 12/3)');
 await test("Adam's own coach password opens it; another coach's does not; guesses lock the connection", async () => {
   fake.reset(); seedEvent();
   fake.seed('scouting_meta/aces_staff', { site: SITE_TAG, staff: [{ name: 'Adam', code: 'Adam4821!' }, { name: 'Gallman', code: 'Gallman3307!' }] });
@@ -304,7 +304,7 @@ await test('config returns teams, players, totals', async () => {
 });
 await test('set_event creates teams + players with goals; makes preserved on edit', async () => {
   fake.reset();
-  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_event', title: 'Aces Free Throw Night', open: true, org_goal_cents: 3000000, teams: [{ name: 'Varsity', goal_cents: 1000000 }], players: [{ name: 'Jimmy D', team: 'varsity', goal_cents: 100000 }] } });
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_event', title: 'LM Aces Free Throw Fundraiser', open: true, org_goal_cents: 3000000, teams: [{ name: 'Varsity', goal_cents: 1000000 }], players: [{ name: 'Jimmy D', team: 'varsity', goal_cents: 100000 }] } });
   let ev = fake.doc(EVENT_PATH);
   assert.equal(ev.teams[0].slug, 'varsity');
   assert.equal(ev.players[0].goal_cents, 100000);

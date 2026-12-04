@@ -1,5 +1,5 @@
 // Vercel Serverless Function — /api/pledge   (public, same-origin)
-// The supporter-facing side of the Free Throw Night. No admin auth.
+// The supporter-facing side of the Free Throw Fundraiser. No admin auth.
 //
 //   GET  /api/pledge              → full fundraiser snapshot (org/team/player goals + raised + recent)
 //   GET  /api/pledge?info=<id>    → a SAFE summary of one PLEDGE for the after-event pay page
@@ -79,7 +79,7 @@ export async function settlePreviousCheckout(sessionId) {
 }
 
 async function createDonationCheckout({ pledgeId, amountCents, label, donorEmail, base }) {
-  const name = ('Free Throw Night donation' + (label ? ' — ' + label : '')).slice(0, 240);
+  const name = ('Free Throw Fundraiser donation' + (label ? ' — ' + label : '')).slice(0, 240);
   if (PROVIDER === 'square') {
     const ENV = (process.env.SQUARE_ENVIRONMENT || 'sandbox').toLowerCase();
     const API = ENV === 'production' ? 'https://connect.squareup.com' : 'https://connect.squareupsandbox.com';

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="theme-color" content="#840036">
 <link rel="icon" href="/LM_Logo.png">
-<title>Thank You · Aces Free Throw Night</title>
+<title>Thank You · LM Aces Free Throw Fundraiser</title>
 <meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Oswald:wght@400;500;600;700;900&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
@@ -58,7 +58,7 @@ footer a{color:var(--ink-3)!important}
 <body>
 <nav class="nav">
   <a href="donate.html" class="brand"><img src="/LM_Logo.png" alt="Lower Merion Aces"><div><div class="logo-main">ACES</div><div class="logo-sub">Basketball</div></div></a>
-  <a href="donate.html" class="back">Back to Free Throw Night</a>
+  <a href="donate.html" class="back">Back to the Free Throw Fundraiser</a>
 </nav>
 
 <div class="wrap">
@@ -70,7 +70,7 @@ footer a{color:var(--ink-3)!important}
       <p style="color:var(--txt-m);font-size:16px;margin-bottom:12px" id="shareLead">Double your impact. Ask a friend to chip in!</p>
       <div class="sbtns" id="sbtns"></div>
     </div>
-    <a href="donate.html" class="btn" style="margin-top:22px">Back to Free Throw Night</a>
+    <a href="donate.html" class="btn" style="margin-top:22px">Back to the Free Throw Fundraiser</a>
     <p class="muted">Your contribution supports the Lower Merion Boys Basketball team. Payments are collected by Always Competing Sports LLC on its behalf and remitted in full.<br>Questions? Email <a href="mailto:aceshoops@gmail.com" style="color:var(--txt-m);text-decoration:underline">aceshoops@gmail.com</a></p>
   </div>
 </div>
@@ -82,7 +82,7 @@ function showShare(d){
   var base=location.origin+'/donate.html';
   var link = d.target_type==='player'? base+'?player='+encodeURIComponent(d.target_slug) : d.target_type==='team'? base+'?team='+encodeURIComponent(d.target_slug) : base;
   var who = d.target_type==='org' ? 'the Aces' : (d.target_name||'the Aces');
-  var text = "I just donated to "+who+" at the Lower Merion Aces Free Throw Night. Join me: "+link;
+  var text = "I just donated to "+who+" in the LM Aces Free Throw Fundraiser. Join me: "+link;
   document.getElementById('shareLead').innerHTML='Double your impact. Ask a friend to chip in for <b>'+esc(who)+'</b>!';
   document.getElementById('sbtns').innerHTML=
     '<a href="https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(link)+'" target="_blank" rel="noopener">Facebook</a>'+

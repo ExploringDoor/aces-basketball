@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="theme-color" content="#840036">
 <link rel="icon" href="/LM_Logo.png">
-<title>Free Throw Night | Lower Merion Aces Basketball</title>
-<meta name="description" content="Sponsor an Aces player per made free throw, or make a one-time donation, at our Free Throw Night.">
-<meta property="og:title" content="Aces Free Throw Night | Lower Merion Aces Basketball">
+<title>Free Throw Fundraiser | Lower Merion Aces Basketball</title>
+<meta name="description" content="Sponsor an Aces player per made free throw, or make a one-time donation, in our Free Throw Fundraiser.">
+<meta property="og:title" content="LM Aces Free Throw Fundraiser | Lower Merion Aces Basketball">
 <meta property="og:description" content="Sponsor an Aces player per made free throw, or make a one-time donation.">
 <meta property="og:image" content="https://www.aceshoops.com/og-image.png">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -34,7 +34,7 @@ img{max-width:100%}
 .nav .container{display:flex;align-items:center;justify-content:space-between;gap:16px;height:84px}
 .brand{display:flex;align-items:center;gap:14px}
 .brand img{height:64px;width:auto}
-.brand .t1{font-family:'Anton',sans-serif;font-size:28px;letter-spacing:3px;color:var(--mrn);line-height:1}
+.brand .t1{font-family:'Anton',sans-serif;font-size:28px;letter-spacing:3px;color:var(--mrn);line-height:1;white-space:nowrap}
 .brand .t2{font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:5px;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
 .nav .right{display:flex;align-items:center;gap:10px}
 .navlink{font-weight:600;color:var(--ink-2);padding:10px 12px;border-radius:10px}
@@ -253,7 +253,7 @@ footer a{text-decoration:underline}
 }
 @media(max-width:560px){
   .container{padding:0 16px}
-  .nav .container{height:70px}.brand img{height:50px}.brand .t1{font-size:22px}.brand .t2{font-size:10px;letter-spacing:3px}
+  .nav .container{height:70px}.brand img{height:50px}.brand .t1{font-size:clamp(15px,5vw,22px);letter-spacing:1.5px}.brand .t2{font-size:10px;letter-spacing:3px}
   .navlink{display:none}
   h1{font-size:48px}.pbig h1{font-size:44px}.pbig .av{width:76px;height:76px;font-size:30px}
   .lead{font-size:18px}
@@ -293,8 +293,8 @@ footer a{text-decoration:underline}
 
 <nav class="nav">
   <div class="container">
-    <a class="brand" href="?" aria-label="Free Throw Night home">
-      <div><div class="t1">FREE THROW NIGHT</div><div class="t2">Lower Merion Aces</div></div>
+    <a class="brand" href="?" aria-label="Free Throw Fundraiser home">
+      <div><div class="t1">FREE THROW FUNDRAISER</div><div class="t2">Lower Merion Aces</div></div>
     </a>
     <div class="right">
       <button class="btn sm" type="button" id="navDonate">Donate</button>
@@ -303,7 +303,7 @@ footer a{text-decoration:underline}
 </nav>
 <div id="top"></div>
 <main id="wrap">
-  <div class="closed"><img src="/LM_Logo.png" alt=""><div class="kicker">Free Throw Night</div><h1>Loading</h1></div>
+  <div class="closed"><img src="/LM_Logo.png" alt=""><div class="kicker">Free Throw Fundraiser</div><h1>Loading</h1></div>
 </main>
 
 <!-- DONATE MODAL -->
@@ -430,7 +430,7 @@ function renderOrg(){
   var o=CFG.org||{}, teams=(CFG.teams||[]).slice(), players=CFG.players||[];
   var h='<section class="hero"><div class="container"><div>'+
       '<div class="kicker">Lower Merion Aces Basketball</div>'+
-      '<h1>'+nowrapWords(CFG.title||'Free Throw Night')+'</h1>'+
+      '<h1>'+nowrapWords(CFG.title||'Free Throw Fundraiser')+'</h1>'+
       '<p class="lead">'+esc(CFG.blurb||"Sponsor an Aces player for every free throw they make, or make a one time donation. Every gift counts toward their goal, their team's and the whole program's.")+'</p>'+
       '<div class="chips">'+countdownChip()+supporterChip()+'</div>'+
       '<div class="cta">'+(players.length?'<a class="btn" href="#players">Sponsor a player '+ic('i-arrow')+'</a>':'')+'<button class="btn outline" type="button" onclick="openDonate(\'org\',\'\')">Give to the program</button></div>'+
@@ -493,7 +493,7 @@ function renderTeam(slug){
   var t=teamBy(slug); if(!t){ renderOrg(); return; }
   var players=playersOf(slug);
   var h='<section class="hero"><div class="container"><div>'+
-      '<div class="crumb"><a href="?">Free Throw Night</a><span>/</span><span>'+esc(t.name)+'</span></div>'+
+      '<div class="crumb"><a href="?">Free Throw Fundraiser</a><span>/</span><span>'+esc(t.name)+'</span></div>'+
       '<div class="kicker">Aces team</div><h1>'+esc(t.name)+'</h1>'+
       '<p class="lead">Give to the whole '+esc(t.name)+' team, or pick a player below to sponsor them per made free throw.</p>'+
       '<div class="chips">'+countdownChip()+'<span class="chip">'+ic('i-users')+'<b>'+players.length+'</b> player'+(players.length===1?'':'s')+'</span></div>'+
@@ -502,11 +502,11 @@ function renderTeam(slug){
   '</div></section>';
   h+='<section class="block"><div class="container"><div class="sh"><div><h2>Players</h2><p>Tap a player to sponsor them.</p></div></div><div class="pgrid">'+(players.length?players.map(playerCard).join(''):'<div class="none">Players will show up here soon.</div>')+'</div></div></section>';
   var tlink=location.origin+location.pathname+'?team='+encodeURIComponent(slug);
-  var ttext='Help the Lower Merion Aces '+t.name+' at our Free Throw Night. Give here: '+tlink;
+  var ttext='Help the Lower Merion Aces '+t.name+' in our Free Throw Fundraiser. Give here: '+tlink;
   h+=shareBlock(t.name,tlink,ttext,false);
   h+='<section class="block"><div class="container"><div class="two">'+leaderPanel(players,'Top '+esc(t.name)+' fundraisers')+recentPanel({type:'team',slug:slug})+'</div></div></section>';
   $('wrap').innerHTML=h;
-  wireShare({url:tlink,text:ttext},t.name+' | Aces Free Throw Night',slugText(t.name));
+  wireShare({url:tlink,text:ttext},t.name+' | LM Aces Free Throw Fundraiser',slugText(t.name));
 }
 function slugText(s){ return String(s).replace(/\s+/g,'-').toLowerCase(); }
 
@@ -514,9 +514,9 @@ function renderPlayer(slug){
   var p=playerBy(slug); if(!p){ renderOrg(); return; }
   var tn=teamName(p.team), first=String(p.name).split(' ')[0];
   var h='<section class="hero phero"><div class="container"><div>'+
-      '<div class="crumb"><a href="?">Free Throw Night</a>'+(tn?'<span>/</span><a href="?team='+encodeURIComponent(p.team)+'">'+esc(tn)+'</a>':'')+'<span>/</span><span>'+esc(p.name)+'</span></div>'+
-      '<div class="pbig"><div class="av">'+esc(initials(p.name))+'</div><div><div class="kicker">'+(tn?esc(tn):'Free Throw Night')+'</div><h1>'+esc(p.name)+'</h1></div></div>'+
-      (p.blurb?'<div class="quote">&ldquo;'+esc(p.blurb)+'&rdquo;</div>':'<p class="lead" style="margin-top:14px">Sponsor '+esc(first)+' for every free throw made at Free Throw Night, or give once right now.</p>')+
+      '<div class="crumb"><a href="?">Free Throw Fundraiser</a>'+(tn?'<span>/</span><a href="?team='+encodeURIComponent(p.team)+'">'+esc(tn)+'</a>':'')+'<span>/</span><span>'+esc(p.name)+'</span></div>'+
+      '<div class="pbig"><div class="av">'+esc(initials(p.name))+'</div><div><div class="kicker">'+(tn?esc(tn):'Free Throw Fundraiser')+'</div><h1>'+esc(p.name)+'</h1></div></div>'+
+      (p.blurb?'<div class="quote">&ldquo;'+esc(p.blurb)+'&rdquo;</div>':'<p class="lead" style="margin-top:14px">Sponsor '+esc(first)+' for every free throw made at the Free Throw Fundraiser, or give once right now.</p>')+
       '<div class="chips">'+countdownChip()+'</div>'+
     '</div>'+
     goalCard(p.raised_cents,p.goal_cents,null,'<button class="btn full" type="button" onclick="openDonate(\'player\',\''+esc(p.slug)+'\')">Sponsor '+esc(first)+' '+ic('i-arrow')+'</button><p class="muted" style="font-size:14px;margin-top:12px;text-align:center">Pledge per made free throw (paid after the event), or give once now.</p>',p.per_make_cents)+
@@ -524,8 +524,8 @@ function renderPlayer(slug){
   var link=location.origin+location.pathname+'?player='+encodeURIComponent(p.slug);
   var tmpl={
     url:link,
-    email:"Hey everyone,\n\n"+(eventDay()?"On "+eventDay()+" ":"This season ")+"I'm stepping to the line for Aces basketball at our Free Throw Night, and I'm hoping you'll back me.\n\nHere's how it works:\n1. Pick an amount for each free throw I make, anywhere from $0.25 to $10. Nothing is charged until after the event, and you only pay for the shots I hit.\n2. Or give a one time gift right now.\n\nMy page: "+link+"\n\nThanks for supporting me and the team. Go Aces!\n\n"+p.name,
-    text:"Hey! I'm shooting free throws for Aces basketball at our Free Throw Night"+(eventDay()?" on "+eventDay(true):"")+". Back me for each one I make, or give once here: "+link
+    email:"Hey everyone,\n\n"+(eventDay()?"On "+eventDay()+" ":"This season ")+"I'm stepping to the line for Aces basketball in our Free Throw Fundraiser, and I'm hoping you'll back me.\n\nHere's how it works:\n1. Pick an amount for each free throw I make, anywhere from $0.25 to $10. Nothing is charged until after the event, and you only pay for the shots I hit.\n2. Or give a one time gift right now.\n\nMy page: "+link+"\n\nThanks for supporting me and the team. Go Aces!\n\n"+p.name,
+    text:"Hey! I'm shooting free throws for Aces basketball in our Free Throw Fundraiser"+(eventDay()?" on "+eventDay(true):"")+". Back me for each one I make, or give once here: "+link
   };
   h+=shareBlock(first+"'s page",link,tmpl.text,true);
   h+='<section class="block"><div class="container"><div class="two">'+recentPanel({type:'player',slug:slug},esc(first)+'\'s supporters')+
@@ -535,7 +535,7 @@ function renderPlayer(slug){
       '<button class="btn full" type="button" style="margin-top:16px" onclick="openDonate(\'player\',\''+esc(p.slug)+'\')">Sponsor '+esc(first)+'</button>'+
     '</div></div></div></section>';
   $('wrap').innerHTML=h;
-  wireShare(tmpl,p.name+' | Aces Free Throw Night',slugText(p.name));
+  wireShare(tmpl,p.name+' | LM Aces Free Throw Fundraiser',slugText(p.name));
 }
 
 function copyText(txt,btn){
@@ -561,7 +561,7 @@ function setMKind(k){ MODAL.kind=k; renderModalFields(); }
 
 function renderModal(){
   var isPlayer=MODAL.type==='player';
-  var h=CLOSE+'<div class="kicker">Aces Free Throw Night</div>'+
+  var h=CLOSE+'<div class="kicker">LM Aces Free Throw Fundraiser</div>'+
     '<h2>Support '+esc(MODAL.name)+'</h2>'+
     '<p class="msub">'+(isPlayer?'Sponsor per made free throw, or give a one time donation.':'Make a one time donation. It counts toward '+esc(MODAL.name)+(MODAL.type==='team'?" and the program's":"")+' goal.')+'</p>';
   if(isPlayer){
@@ -676,7 +676,7 @@ function route(){
   var nd=$('navDonate');
   if(!CFG||!CFG.open){
     nd.style.display='none';
-    $('wrap').innerHTML='<div class="closed"><img src="/LM_Logo.png" alt=""><div class="kicker">Free Throw Night</div><h1>Coming soon</h1><p class="lead" style="margin:0 auto">Free Throw Night isn\'t open just yet. Check back soon. Questions? <a href="mailto:aceshoops@gmail.com" style="color:var(--mrn);font-weight:600">aceshoops@gmail.com</a></p></div>';
+    $('wrap').innerHTML='<div class="closed"><img src="/LM_Logo.png" alt=""><div class="kicker">Free Throw Fundraiser</div><h1>Coming soon</h1><p class="lead" style="margin:0 auto">The Free Throw Fundraiser isn\'t open just yet. Check back soon. Questions? <a href="mailto:aceshoops@gmail.com" style="color:var(--mrn);font-weight:600">aceshoops@gmail.com</a></p></div>';
     return;
   }
   var player=qs('player'), team=qs('team');
@@ -689,7 +689,7 @@ function route(){
   $('wrap').insertAdjacentHTML('beforeend',trustBlock());
 }
 
-var DEMO_CFG={ open:true, title:'Aces Free Throw Night', booster_name:'the Lower Merion Boys Basketball team', booster_ein:'', match_text:'All gifts matched up to $5,000 through Friday!', blurb:"Sponsor an Aces player for every free throw they make, or make a one time donation. Every gift counts toward their goal, their team's and the whole program's.", event_date:'2026-12-15', about:"Lower Merion Boys Basketball will host its team-wide Free Throw Night on December 15th! During the event every athlete will shoot 100 free throws. We're looking for sponsors for every MADE free throw. Pledge anything from $0.25 to $10 per made free throw, or make a one-time donation. Funds raised help cover staffing and supplemental training for our younger Aces on the freshman and JV teams.", supporter_count:34,
+var DEMO_CFG={ open:true, title:'LM Aces Free Throw Fundraiser', booster_name:'the Lower Merion Boys Basketball team', booster_ein:'', match_text:'All gifts matched up to $5,000 through Friday!', blurb:"Sponsor an Aces player for every free throw they make, or make a one time donation. Every gift counts toward their goal, their team's and the whole program's.", event_date:'2026-12-15', about:"Lower Merion Boys Basketball will host its team-wide Free Throw Fundraiser on December 15th! During the event every athlete will shoot 100 free throws. We're looking for sponsors for every MADE free throw. Pledge anything from $0.25 to $10 per made free throw, or make a one-time donation. Funds raised help cover staffing and supplemental training for our younger Aces on the freshman and JV teams.", supporter_count:34,
   org:{goal_cents:3000000,raised_cents:1284000,per_make_cents:1475,direct_cents:25000,direct_gifts:1},
   teams:[{slug:'varsity',name:'Varsity',goal_cents:1000000,raised_cents:742000,per_make_cents:1025},{slug:'jv',name:'JV',goal_cents:1000000,raised_cents:310000,per_make_cents:450},{slug:'freshman',name:'Freshman',goal_cents:1000000,raised_cents:232000}],
   players:[{slug:'jimmy-d',name:'Jimmy Daniels',team:'varsity',goal_cents:100000,raised_cents:68000,per_make_cents:450,blurb:"Senior guard. Help me hit my $1,000 goal. I'll be draining free throws all day!"},{slug:'marcus-l',name:'Marcus Lee',team:'varsity',goal_cents:100000,raised_cents:52000,blurb:''},{slug:'sara-k',name:'Sam Kim',team:'jv',goal_cents:100000,raised_cents:41000,blurb:''},{slug:'andre-w',name:'Andre White',team:'freshman',goal_cents:100000,raised_cents:12000,blurb:''},{slug:'tj-r',name:'TJ Roberts',team:'freshman',goal_cents:100000,raised_cents:0,blurb:''}],

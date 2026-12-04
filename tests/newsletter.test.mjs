@@ -48,7 +48,7 @@ const full = {
 
 await test('the builder renders every section, table based, with absolute images and the unsubscribe placeholder', () => {
   const h = buildNewsletterHtml(full);
-  for (const s of ['Aces Newsletter', 'Dec 1 to Dec 7, 2026', 'What a week.<br>See you Tuesday.', 'Results', 'Coming up', 'Player of the game', 'Free Throw Night', 'From the team store']) assert.ok(h.includes(s), 'missing ' + s);
+  for (const s of ['Aces Newsletter', 'Dec 1 to Dec 7, 2026', 'What a week.<br>See you Tuesday.', 'Results', 'Coming up', 'Player of the game', 'Free Throw Fundraiser', 'From the team store']) assert.ok(h.includes(s), 'missing ' + s);
   assert.ok(h.includes(`${ORIGIN}/LM_Logo.png`) && h.includes(`${ORIGIN}/Bulldog.png`) && h.includes(`${ORIGIN}/logos/chester.png`) && h.includes(`${ORIGIN}/players/jimmy-d.jpg`));
   assert.ok(!/src="\/(?!\/)/.test(h), 'a relative image slipped through');
   // The win shows the Aces score in gold; the loss does not.
@@ -57,7 +57,7 @@ await test('the builder renders every section, table based, with absolute images
   assert.ok(h.includes('Fri, Dec 4 at Kobe Bryant Gymnasium'));
   assert.ok(h.includes('at Haverford') && h.includes('6:00 PM, Haverford HS'));
   assert.ok(h.includes('$12,345') && h.includes('of $30,000 raised') && h.includes('41% of the way there') && h.includes('412 free throws made'));
-  assert.ok(h.includes('Give to Free Throw Night') && h.includes(`${ORIGIN}/store`) && h.includes('$45'));
+  assert.ok(h.includes('Give to the Free Throw Fundraiser') && h.includes(`${ORIGIN}/store`) && h.includes('$45'));
   assert.ok(h.includes(UNSUB_TAG) && h.includes('www.aceshoops.com'));
   assert.ok(!/<div[^>]*class=/.test(h) && h.includes('role="presentation"'));
   assert.ok(Buffer.byteLength(h, 'utf8') < 100 * 1024, 'over 100KB');
@@ -70,11 +70,11 @@ await test('the builder renders every section, table based, with absolute images
 
 await test('empty sections are left out and the subject follows the week', () => {
   const h = buildNewsletterHtml({ origin: ORIGIN, weekLabel: 'Dec 1 to Dec 7, 2026', intro: 'Just a note.' });
-  for (const s of ['Results', 'Coming up', 'Player of the game', 'Free Throw Night', 'From the team store']) assert.ok(!h.includes(`>${s}<`), 'should omit ' + s);
+  for (const s of ['Results', 'Coming up', 'Player of the game', 'Free Throw Fundraiser', 'From the team store']) assert.ok(!h.includes(`>${s}<`), 'should omit ' + s);
   assert.ok(h.includes('Just a note.'));
   // A player card without a name, a fundraiser with no numbers, a store with no items: all omitted.
   const h2 = buildNewsletterHtml({ origin: ORIGIN, playerOfGame: { name: '', line: 'x' }, fundraiser: { raisedCents: 0, goalCents: 0 }, store: { items: [] }, upcoming: [games[2]] });
-  assert.ok(!h2.includes('Player of the game') && !h2.includes('Free Throw Night') && !h2.includes('From the team store') && h2.includes('Coming up'));
+  assert.ok(!h2.includes('Player of the game') && !h2.includes('Free Throw Fundraiser') && !h2.includes('From the team store') && h2.includes('Coming up'));
   assert.equal(subjectFor({ weekLabel: 'Dec 1 to Dec 7, 2026', results: [games[0]] }), 'Aces Newsletter, Dec 1 to Dec 7, 2026: Aces beat Chester 61 to 55');
   assert.equal(subjectFor({ weekLabel: 'Dec 1 to Dec 7, 2026', results: games.slice(0, 2) }), 'Aces Newsletter, Dec 1 to Dec 7, 2026: 1 and 1 on the week');
   assert.equal(subjectFor({ weekLabel: '', upcoming: [games[2]] }), 'Aces Newsletter: at Haverford Tuesday');
@@ -198,21 +198,21 @@ await test('admin: pasted text becomes subscribers, the list reads back, remove 
 
 await test('preview: the fundraiser bar comes from the live pledges and the store from the catalog', async () => {
   fake.reset();
-  fake.seed(`shootathon/${SHOOTATHON.eventId}`, { title: 'Aces Free Throw Night', open: true, org_goal_cents: 3000000, teams: [], players: [{ slug: 'jimmy-d', name: 'Jimmy D', team: '', goal_cents: 100000, makes: 40 }] });
+  fake.seed(`shootathon/${SHOOTATHON.eventId}`, { title: 'LM Aces Free Throw Fundraiser', open: true, org_goal_cents: 3000000, teams: [], players: [{ slug: 'jimmy-d', name: 'Jimmy D', team: '', goal_cents: 100000, makes: 40 }] });
   fake.seed('pledges/p1', { event_id: SHOOTATHON.eventId, site: SITE_TAG, kind: 'flat', target_type: 'org', status: 'paid', amount_cents: 10000, amount_paid_cents: 10000, fee_cents: 0, donor_name: 'Sam D', created: '2026-11-01T00:00:00Z' });
   fake.seed('pledges/p2', { event_id: SHOOTATHON.eventId, site: SITE_TAG, kind: 'flat', target_type: 'org', status: 'canceled', amount_cents: 99900, donor_name: 'No', created: '2026-11-01T00:00:00Z' });
   let r = await call({ body: { action: 'preview', from: '2026-12-01', to: '2026-12-07', intro: 'Hi all', games, playerOfGame: { name: 'Jimmy D', line: 'Big night' }, sections: { store: true } } });
   assert.equal(r.status, 200);
   assert.equal(r.body.subject, 'Aces Newsletter, Dec 1 to Dec 7, 2026: 1 and 1 on the week');
   const h = r.body.html;
-  assert.ok(h.includes('Free Throw Night') && h.includes('$100') && h.includes('of $30,000 raised') && h.includes('40 free throws made') && h.includes(`${ORIGIN}/donate.html`));
+  assert.ok(h.includes('Free Throw Fundraiser') && h.includes('$100') && h.includes('of $30,000 raised') && h.includes('40 free throws made') && h.includes(`${ORIGIN}/donate.html`));
   assert.ok(h.includes('From the team store') && h.includes('Aces Hoodie') && h.includes('$45') && h.includes(`${ORIGIN}/store`));
   assert.ok(!h.includes(UNSUB_TAG) && h.includes('/api/newsletter?u=family%40example.com&amp;t='));
   assert.ok(h.includes('Jimmy D') && h.includes('Results') && h.includes('Coming up'));
   // Event closed: the fundraiser section goes away on its own.
   fake.seed(`shootathon/${SHOOTATHON.eventId}`, { open: false, org_goal_cents: 3000000, players: [] });
   r = await call({ body: { action: 'preview', intro: 'Hi all', games } });
-  assert.ok(!r.body.html.includes('Free Throw Night'));
+  assert.ok(!r.body.html.includes('Free Throw Fundraiser'));
   assert.ok(!r.body.html.includes('From the team store'));
 });
 

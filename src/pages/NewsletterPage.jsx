@@ -195,12 +195,12 @@ function Composer({ keyCode, data, setData, onAuthFail }) {
 
       <div style={card}>
         <div style={label}>Sections</div>
-        <div style={hint}>The Free Throw Night bar uses the live totals and only shows while the event is open. The store tiles link to the shop page.</div>
+        <div style={hint}>The Free Throw Fundraiser bar uses the live totals and only shows while the event is open. The store tiles link to the shop page.</div>
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
           {toggleRow("results", "Results")}
           {toggleRow("upcoming", "Coming up")}
           {toggleRow("player", "Player of the game")}
-          {toggleRow("fundraiser", "Free Throw Night")}
+          {toggleRow("fundraiser", "Free Throw Fundraiser")}
           {toggleRow("store", "Team store")}
         </div>
       </div>
