@@ -72,7 +72,7 @@ export default async function handler(req, res) {
   // Shared Stripe account: the other site's checkouts are its own webhook's job (see _site.js).
   if (!ownsSession(session)) return res.status(200).json({ ok: true, ignored: 'other_site' });
 
-  // Shoot-a-Thon donation? Pledges live in their own collection and finalize via their own
+  // Free Throw Night donation? Pledges live in their own collection and finalize via their own
   // path (checkout metadata.kind === 'donation'). Handle them before the registration logic.
   if (session.metadata && session.metadata.kind === 'donation') {
     const pid = (session.metadata && session.metadata.pledge_id) || session.client_reference_id || '';

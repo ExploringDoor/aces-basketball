@@ -1,5 +1,5 @@
 // Vercel Serverless Function — /api/donation-digest   (nightly cron, see vercel.json)
-// ONE Shoot-a-Thon email a night to ADMIN_EMAIL instead of a copy of every donor's email (Adam,
+// ONE Free Throw Night email a night to ADMIN_EMAIL instead of a copy of every donor's email (Adam,
 // 11/27: "i dont want emails for every donation ... at the end of every night i'll take 1 email
 // saying how much has been donated"). It reports what happened since the last summary: gifts paid
 // (card, cash, check, per throw pledges paid off), new per throw pledges, refunds, any change to

@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────
-// Lower Merion Aces Basketball — Shoot-a-Thon (free-throw fundraiser).
+// Lower Merion Aces Basketball — Free Throw Night (free-throw fundraiser).
 // Config, validation, and the AUTHORITATIVE amount computation.
 //
 // Model (locked with Adam, GivingZone-style):
@@ -28,7 +28,7 @@ import { clip, stripTags, validEmail } from './_clinic.js';
 
 export const SHOOTATHON = {
   eventId: process.env.SHOOTATHON_EVENT_ID || 'fall-2026',
-  title: 'Aces Shoot-a-Thon',
+  title: 'Aces Free Throw Night',
   boosterName: process.env.BOOSTER_NAME || 'the Lower Merion Boys Basketball team',
   boosterEin: process.env.BOOSTER_EIN || '',
   // Default goals (the admin can override any of these in the event doc).

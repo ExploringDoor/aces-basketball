@@ -221,7 +221,7 @@ function fundraiserBlock(f) {
       <div style="font-family:${FONT};font-size:13px;color:${MUTED};padding-top:8px">${goal > 0 ? `${pct}% of the way there` : 'Every gift goes to the players'}</div>
       ${makes}
     </td></tr>
-    ${f.url ? `<tr><td style="padding:16px 18px 18px 18px">${button(f.url, 'Give to the Shoot-a-Thon')}</td></tr>` : '<tr><td style="padding:0 0 18px 0"></td></tr>'}
+    ${f.url ? `<tr><td style="padding:16px 18px 18px 18px">${button(f.url, 'Give to Free Throw Night')}</td></tr>` : '<tr><td style="padding:0 0 18px 0"></td></tr>'}
   </table>`;
 }
 function storeTiles(items) {
@@ -271,7 +271,7 @@ export function buildNewsletterHtml(o) {
   if (results.length) parts.push(section('Results', results.map((g) => resultCard(origin, g)).join('')));
   if (upcoming.length) parts.push(section('Coming up', upcoming.map((g) => upcomingRow(origin, g)).join('')));
   if (pog) parts.push(section('Player of the game', playerCard(origin, pog)));
-  if (fund) parts.push(section('Shoot-a-Thon', fundraiserBlock(fund)));
+  if (fund) parts.push(section('Free Throw Night', fundraiserBlock(fund)));
   if (storeItems.length) parts.push(section('From the team store', storeTiles(storeItems)));
 
   const preheader = intro ? esc(intro.slice(0, 140)) : (results.length ? `Results, upcoming games and more from the Aces` : 'News from the Aces');

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#840036">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<title>Shoot-a-Thon Admin | Lower Merion Aces Basketball</title>
+<title>Free Throw Night Admin | Lower Merion Aces Basketball</title>
 <meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -301,7 +301,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
 <!-- LOGIN -->
 <div class="login" id="loginWrap">
   <img src="/LM_Logo.png" alt="Lower Merion Aces">
-  <h1>Shoot-a-Thon Admin</h1>
+  <h1>Free Throw Night Admin</h1>
   <p>Sign in with the admin passcode (the same one as the clinic admin).</p>
   <form id="loginForm">
     <label class="lbl" for="pw">Your coach password</label>
@@ -317,7 +317,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
     <div class="top-in">
       <a class="brand" href="#overview" data-go="overview">
         <img src="/LM_Logo.png" alt="Lower Merion Aces">
-        <div><div class="t1">SHOOT-A-THON</div><div class="t2">Aces Basketball Admin</div></div>
+        <div><div class="t1">FREE THROW NIGHT</div><div class="t2">Aces Basketball Admin</div></div>
       </a>
       <div class="sp"></div>
       <div class="links">
@@ -341,7 +341,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
       <div class="hero">
         <div class="row">
           <div>
-            <div class="k" id="hTitle">Aces Shoot-a-Thon</div>
+            <div class="k" id="hTitle">Aces Free Throw Night</div>
             <div class="big" id="hRaised">$0</div>
             <div class="of" id="hOf">raised</div>
           </div>
@@ -449,7 +449,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
         <label class="switch" style="margin-bottom:18px"><input type="checkbox" id="evOpen"><span class="tr"></span><span class="tx"><b>Open for donations</b><span>When this is on, the public page takes donations and pledges.</span></span></label>
 
         <div class="row">
-          <div class="fld"><label for="evTitle">Event title</label><input class="inp" id="evTitle" placeholder="Aces Shoot-a-Thon"></div>
+          <div class="fld"><label for="evTitle">Event title</label><input class="inp" id="evTitle" placeholder="Aces Free Throw Night"></div>
           <div class="fld" style="max-width:220px"><label for="evGoal">Program goal</label><div class="pre"><span>$</span><input class="inp" id="evGoal" inputmode="decimal" placeholder="30000"></div></div>
           <div class="fld" style="max-width:220px"><label for="evDate">Event date</label><input class="inp" id="evDate" type="date"></div>
         </div>
@@ -614,7 +614,7 @@ function render(){
 }
 function renderOverview(ev,D){
   var goal=ev.org_goal_cents||0;
-  $('hTitle').textContent=ev.title||'Aces Shoot-a-Thon';
+  $('hTitle').textContent=ev.title||'Aces Free Throw Night';
   $('hRaised').textContent=money(D.raised);
   $('hOf').innerHTML=goal?('raised of the <b>'+money(goal)+'</b> goal &middot; <b>'+pct(D.raised,goal)+'%</b>'):'raised';
   $('hBar').style.width=pct(D.raised,goal)+'%';
@@ -1021,7 +1021,7 @@ $('logoutBtn').addEventListener('click',function(){ if(setupDirty&&!window.confi
 function demoData(){
   var d=function(n,h){ var x=new Date(); x.setDate(x.getDate()-n); x.setHours(h||12,0,0,0); return x.toISOString(); };
   return { ok:true,
-    event:{ event_id:'fall-2026', title:'Aces Shoot-a-Thon', blurb:'Sponsor an Aces player per made free throw!', about:'During the event every athlete shoots 100 free throws. Sponsors pledge per made shot.', event_date:'2026-12-15', match_text:'All gifts matched up to $5,000 through Friday!', open:true, org_goal_cents:3000000,
+    event:{ event_id:'fall-2026', title:'Aces Free Throw Night', blurb:'Sponsor an Aces player per made free throw!', about:'During the event every athlete shoots 100 free throws. Sponsors pledge per made shot.', event_date:'2026-12-15', match_text:'All gifts matched up to $5,000 through Friday!', open:true, org_goal_cents:3000000,
       teams:[{slug:'varsity',name:'Varsity',goal_cents:1000000},{slug:'jv',name:'JV',goal_cents:1000000},{slug:'freshman',name:'Freshman',goal_cents:1000000}],
       players:[{slug:'jimmy-d',name:'Jimmy Daniels',team:'varsity',goal_cents:100000,makes:84},{slug:'marcus-l',name:'Marcus Lee',team:'varsity',goal_cents:100000,makes:0},{slug:'sara-k',name:'Sam Kim',team:'jv',goal_cents:100000,makes:71},{slug:'tj-r',name:'TJ Roberts',team:'freshman',goal_cents:100000,makes:0}] },
     pledges:[

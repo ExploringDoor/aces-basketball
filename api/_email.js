@@ -4,7 +4,7 @@
 //
 // Env: SENDGRID_API_KEY, MAIL_FROM (a domain-authenticated sender, e.g. noreply@aces-basketball.vercel.app),
 //      MAIL_FROM_NAME (optional), ADMIN_EMAIL (optional: BCC'd a copy of clinic and store receipts; gets
-//      the nightly Shoot-a-Thon summary instead of a copy of every donation email),
+//      the nightly Free Throw Night summary instead of a copy of every donation email),
 //      MAIL_REPLY_TO (optional — where "reply to this email" actually goes; defaults to aceshoops@gmail.com).
 
 import { priceBreakdown, sessionLabels } from './_clinic.js';
@@ -205,7 +205,7 @@ export function buildRefundEmail(reg, refundedNowCents, fullyRefunded) {
   return { subject, html };
 }
 
-// ── Shoot-a-Thon donation emails ────────────────────────────────────────────
+// ── Free Throw Night donation emails ────────────────────────────────────────────
 // Shared helpers for the three donation emails below.
 function donEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])); }
 function donShell(kicker, inner) {
@@ -224,7 +224,7 @@ function donShell(kicker, inner) {
 function donTaxFooter(paid) {
   const booster = donEsc(SHOOTATHON.boosterName);
   const line = paid ? 'This email is your record of the donation.' : '';
-  return `<p style="color:#999;font-size:12px;line-height:1.6;margin:16px 0 0">Your gift supports <strong>${booster}</strong> through the Aces Shoot-a-Thon. Payments are collected by Always Competing Sports LLC on its behalf and remitted in full. ${line} Questions? Reply to this email or contact aceshoops@gmail.com.</p>`;
+  return `<p style="color:#999;font-size:12px;line-height:1.6;margin:16px 0 0">Your gift supports <strong>${booster}</strong> through the Aces Free Throw Night. Payments are collected by Always Competing Sports LLC on its behalf and remitted in full. ${line} Questions? Reply to this email or contact aceshoops@gmail.com.</p>`;
 }
 const donRow = (k, v, strong) => `<tr><td style="padding:9px 14px;color:#777;border-top:1px solid #eee;vertical-align:top;white-space:nowrap">${k}</td><td style="padding:9px 14px;border-top:1px solid #eee;text-align:right${strong ? ';font-weight:700' : ''}">${v}</td></tr>`;
 
@@ -235,13 +235,13 @@ export function buildPledgeEmail(pledge, targetName) {
   const desc = donEsc(pledgeDescription(pledge));
   const inner = `
     <h2 style="margin:0 0 6px">Thanks for your pledge! &#127936;</h2>
-    <p style="color:#555;line-height:1.6;margin:0 0 16px">You've pledged <strong>${desc}</strong> to sponsor <strong>${who}</strong> in the ${donEsc(SHOOTATHON.title)}. After the Shoot-a-Thon we'll count every made free throw, then email you a secure link for your exact total — you only pay for throws actually made. <strong>Nothing has been charged yet.</strong></p>
+    <p style="color:#555;line-height:1.6;margin:0 0 16px">You've pledged <strong>${desc}</strong> to sponsor <strong>${who}</strong> for the ${donEsc(SHOOTATHON.title)}. After Free Throw Night we'll count every made free throw, then email you a secure link for your exact total — you only pay for throws actually made. <strong>Nothing has been charged yet.</strong></p>
     <table style="width:100%;border-collapse:collapse;border:1px solid #eee;border-radius:8px;overflow:hidden;font-size:14px">
       <tr><td style="padding:9px 14px;color:#777;white-space:nowrap">Your pledge</td><td style="padding:9px 14px;text-align:right">${desc}</td></tr>
       ${donRow('Sponsoring', who)}
     </table>
     ${donTaxFooter(false)}`;
-  return { subject: 'Your Shoot-a-Thon pledge is in — thank you!', html: donShell('PLEDGE CONFIRMATION', inner) };
+  return { subject: 'Your Free Throw Night pledge is in — thank you!', html: donShell('PLEDGE CONFIRMATION', inner) };
 }
 
 // 2) Sent after makes are counted: the exact total + a button to pay. `link` is a durable URL
@@ -252,7 +252,7 @@ export function buildPayLinkEmail(pledge, targetName, link, makes) {
   const who = donEsc(targetName || 'your player');
   const href = donEsc(link);
   const inner = `
-    <h2 style="margin:0 0 6px">Your Shoot-a-Thon total is ready</h2>
+    <h2 style="margin:0 0 6px">Your Free Throw Night total is ready</h2>
     <p style="color:#555;line-height:1.6;margin:0 0 16px"><strong>${who}</strong> made <strong>${parseInt(makes, 10) || 0}</strong> free throws! Your pledge of ${donEsc(pledgeDescription(pledge))} comes to <strong>${amount}</strong>.</p>
     <table style="width:100%;border-collapse:collapse;border:1px solid #eee;border-radius:8px;overflow:hidden;font-size:14px;margin:0 0 20px">
       ${donRow('Sponsoring', who)}${donRow('Made free throws', String(parseInt(makes, 10) || 0))}${donRow('Your pledge', donEsc(pledgeDescription(pledge)))}
@@ -261,7 +261,7 @@ export function buildPayLinkEmail(pledge, targetName, link, makes) {
     <div style="text-align:center;margin:0 0 6px"><a href="${href}" style="display:inline-block;background:#840036;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 34px;border-radius:999px">Complete your ${amount} donation &rarr;</a></div>
     <p style="color:#888;font-size:12px;text-align:center;margin:10px 0 0">Or paste this link into your browser:<br><span style="color:#840036;word-break:break-all">${href}</span></p>
     ${donTaxFooter(false)}`;
-  return { subject: `Your Shoot-a-Thon total: ${amount} — ready to complete`, html: donShell('COMPLETE YOUR DONATION', inner) };
+  return { subject: `Your Free Throw Night total: ${amount} — ready to complete`, html: donShell('COMPLETE YOUR DONATION', inner) };
 }
 
 // 3) Sent once the donation is PAID — the donor's receipt.
@@ -273,7 +273,7 @@ export function buildDonationReceiptEmail(pledge) {
   const date = donEsc(fmtDate(pledge.paid_at || pledge.created));
   const inner = `
     <h2 style="margin:0 0 6px">Thank you for your donation! &#127936;</h2>
-    <p style="color:#555;line-height:1.6;margin:0 0 18px">Your Shoot-a-Thon donation has been received. Thank you for supporting the Lower Merion Boys Basketball team.</p>
+    <p style="color:#555;line-height:1.6;margin:0 0 18px">Your Free Throw Night donation has been received. Thank you for supporting the Lower Merion Boys Basketball team.</p>
     <table style="width:100%;border-collapse:collapse;border:1px solid #eee;border-radius:8px;overflow:hidden;font-size:14px">
       <tr><td style="padding:9px 14px;color:#777;white-space:nowrap">Receipt #</td><td style="padding:9px 14px;text-align:right;font-family:monospace">${id}</td></tr>
       ${date ? donRow('Date', date) : ''}
@@ -284,14 +284,14 @@ export function buildDonationReceiptEmail(pledge) {
   return { subject: `Donation received — thank you! (${amount})`, html: donShell('DONATION RECEIPT', inner) };
 }
 
-// Sent when the admin refunds a Shoot-a-Thon donation from /shootathon.html.
+// Sent when the admin refunds a Free Throw Night donation from /shootathon.html.
 export function buildDonationRefundEmail(pledge, refundedCents) {
   const amount = dollars(refundedCents);
   const id = donEsc(pledge.id || '');
   const last4 = donEsc(pledge.card_last4 || '');
   const inner = `
     <h2 style="margin:0 0 6px">Your donation has been refunded</h2>
-    <p style="color:#555;line-height:1.6;margin:0 0 18px">We've refunded your Shoot-a-Thon donation. It should appear on your original payment method within <strong>5&ndash;10 business days</strong>.</p>
+    <p style="color:#555;line-height:1.6;margin:0 0 18px">We've refunded your Free Throw Night donation. It should appear on your original payment method within <strong>5&ndash;10 business days</strong>.</p>
     <table style="width:100%;border-collapse:collapse;border:1px solid #eee;border-radius:8px;overflow:hidden;font-size:14px">
       <tr><td style="padding:9px 14px;color:#777;white-space:nowrap">Receipt #</td><td style="padding:9px 14px;text-align:right;font-family:monospace">${id}</td></tr>
       ${donRow('Refunded', amount, true)}
@@ -301,7 +301,7 @@ export function buildDonationRefundEmail(pledge, refundedCents) {
   return { subject: `Donation refunded (${amount})`, html: donShell('REFUND RECEIPT', inner) };
 }
 
-// The ONE nightly Shoot-a-Thon email to the admin (api/donation-digest.js), in place of a copy of
+// The ONE nightly Free Throw Night email to the admin (api/donation-digest.js), in place of a copy of
 // every donor's email. `d` comes from digestFor(). Amounts are the gifts themselves (a card fee a
 // donor chose to cover is left out), the same numbers the thermometers on the donate page show.
 // Built for a phone: two columns (who and what on the left, the amount on the right), totals first
@@ -318,7 +318,7 @@ export function buildDonationDigestEmail(d) {
   const list = (items, draw) => {
     const shown = items.slice(0, DIGEST_LIST_MAX).map(draw).join('');
     const more = items.length - DIGEST_LIST_MAX;
-    return shown + (more > 0 ? row(`<span style="color:#888">and ${more} more on the Shoot-a-Thon admin page</span>`, '', '') : '');
+    return shown + (more > 0 ? row(`<span style="color:#888">and ${more} more on the Free Throw Night admin page</span>`, '', '') : '');
   };
 
   let totals = '';
@@ -354,10 +354,10 @@ export function buildDonationDigestEmail(d) {
     ${notes.length ? `<p style="color:#555;font-size:13px;line-height:1.6;margin:14px 0 0">${notes.map(donEsc).join('<br>')}</p>` : ''}
     <table style="width:100%;border-collapse:collapse;font-size:14px">${lists}</table>
     ${d.fee_cents > 0 ? `<p style="color:#999;font-size:12px;line-height:1.6;margin:12px 0 0">Donors also covered ${usd(d.fee_cents)} in card fees ${donEsc(when)}, not counted above.</p>` : ''}
-    <p style="color:#999;font-size:12px;line-height:1.6;margin:16px 0 0">One summary a night, only on nights something changed. Every donation is on the Shoot-a-Thon admin page.</p>`;
-  const subject = d.gift_cents > 0 ? `Shoot-a-Thon: ${usd(d.gift_cents)} raised ${when}, ${usd(d.raised_cents)} total`
-    : `Shoot-a-Thon: ${headline}, ${usd(d.raised_cents)} raised so far`;
-  return { subject, html: donShell('SHOOT-A-THON NIGHTLY SUMMARY', inner) };
+    <p style="color:#999;font-size:12px;line-height:1.6;margin:16px 0 0">One summary a night, only on nights something changed. Every donation is on the Free Throw Night admin page.</p>`;
+  const subject = d.gift_cents > 0 ? `Free Throw Night: ${usd(d.gift_cents)} raised ${when}, ${usd(d.raised_cents)} total`
+    : `Free Throw Night: ${headline}, ${usd(d.raised_cents)} raised so far`;
+  return { subject, html: donShell('FREE THROW NIGHT DAILY SUMMARY', inner) };
 }
 
 // Branded "see you tomorrow" reminder for ONE clinic session (sent by api/remind.js

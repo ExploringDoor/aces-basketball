@@ -1,5 +1,5 @@
 // Vercel Serverless Function — /api/shootathon   (ADMIN only)
-// The organizer's side of the Shoot-a-Thon. Gated by ADMIN_PASSWORD in the x-admin-key header.
+// The organizer's side of the Free Throw Night. Gated by ADMIN_PASSWORD in the x-admin-key header.
 //
 // POST { action, ... }:
 //   config      → event config (org goal + teams + players) + every pledge + totals   [dashboard]
@@ -37,7 +37,7 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-// Who may run the Shoot-a-Thon: the ADMIN_PASSWORD, or Adam's own coach password (Adam doesn't
+// Who may run the Free Throw Night: the ADMIN_PASSWORD, or Adam's own coach password (Adam doesn't
 // know the admin one; his phone was turned away here 11/28, and he runs event day). Wrong guesses
 // count against the same shared per-IP lock as the coach tools (audit 12/3).
 async function authed(req) {

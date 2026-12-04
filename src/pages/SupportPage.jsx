@@ -95,7 +95,7 @@ export default function SupportPage() {
               color:"#1a0010", textDecoration:"none", fontWeight:600,
               textTransform:"uppercase",
             }}>
-              Donate to the Shoot-a-Thon
+              Donate to Free Throw Night
             </a>
           </div>
         </FadeIn>

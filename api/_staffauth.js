@@ -29,7 +29,7 @@ export function ctEq(a, b) {
 // Six digits (Grugan447218!) since the 12/3 audit: still easy to read out, 900,000 guesses per
 // coach behind the shared wrong-password lock below (10 misses per 15 minutes per connection).
 export const newCode = (name) => codeFor(name, String(randomInt(100000, 999999)));
-// Adam's password opens everything (every coach's password, player codes, the Shoot-a-Thon
+// Adam's password opens everything (every coach's password, player codes, the Free Throw Night
 // admin), so a typed-in one for him must be at least this long. Audit 12/3: his was 7 characters.
 export const OWNER_CODE_MIN = 10;
 
@@ -124,7 +124,7 @@ const SIGNIN_GAP = 20 * 60000;
 const noted = new Map();
 const pageOf = (req) => {
   const u = String((req && req.url) || '');
-  return u.includes('/api/practice') ? 'Practice plans' : u.includes('/api/playbook') ? 'Team Playbook' : u.includes('/api/scouting') ? 'Scouting' : u.includes('/api/shootathon') ? 'Shoot-a-Thon admin' : 'Coach tools';
+  return u.includes('/api/practice') ? 'Practice plans' : u.includes('/api/playbook') ? 'Team Playbook' : u.includes('/api/scouting') ? 'Scouting' : u.includes('/api/shootathon') ? 'Free Throw Night admin' : 'Coach tools';
 };
 const deviceOf = (req) => {
   const ua = String((req && req.headers && req.headers['user-agent']) || '');

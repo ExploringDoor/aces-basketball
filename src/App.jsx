@@ -97,7 +97,7 @@ const NAV = [
     { id:"photos", label:"Photos" },
     { id:"videos", label:"Videos" },
     { id:"social",   label:"Follow Us" },
-    { id:"shootathon", label:"Shoot-a-Thon" },
+    { id:"shootathon", label:"Free Throw Night" },
     { id:"playbook", label:"Team Playbook" },
     { id:"attitude", label:"Attitude Board" },
     { id:"support",  label:"Support the Aces" },
@@ -613,7 +613,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Shoot-a-Thon pop-up: public pages only, once a day, off after the event (shared/ShootathonPopup.jsx) */}
+      {/* Free Throw Night pop-up: public pages only, once a day, off after the event (shared/ShootathonPopup.jsx) */}
       <ShootathonPopup blocked={!isPage(page) || isPrivate(page)} />
 
       {/* Page transition sweep */}

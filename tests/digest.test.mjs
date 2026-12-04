@@ -1,4 +1,4 @@
-// Offline tests for the nightly Shoot-a-Thon summary (api/donation-digest.js) and for the donor
+// Offline tests for the nightly Free Throw Night summary (api/donation-digest.js) and for the donor
 // emails no longer copying the admin. The REAL handlers run against the in-memory Firestore /
 // Stripe / SendGrid fakes, with the clock pinned. Zero network.
 // Run: node tests/digest.test.mjs
@@ -46,7 +46,7 @@ const at = (hoursBeforeNight) => new Date(Date.parse(NIGHT) - hoursBeforeNight *
 
 function seedEvent() {
   fake.seed(`shootathon/${EV}`, {
-    title: 'Aces Shoot-a-Thon', open: true, org_goal_cents: 3900000,
+    title: 'Aces Free Throw Night', open: true, org_goal_cents: 3900000,
     teams: [{ slug: 'varsity', name: 'Varsity', goal_cents: 1600000 }, { slug: 'jv', name: 'JV', goal_cents: 1100000 }],
     players: [
       { slug: 'nile-r', name: 'Nile R', team: 'varsity', goal_cents: 100000, makes: 0 },
@@ -125,7 +125,7 @@ await test('a normal night: ONE email to the admin, no BCC, everything since the
   assert.equal(res.body.adjust_cents, 0, 'nothing unexplained');
   // total as of the run = last week's $300 + today's $195 (the $15 from 36 s ago waits for tomorrow)
   assert.equal(res.body.raised_cents, 49500);
-  assert.equal(m[0].subject, 'Shoot-a-Thon: $195 raised today, $495 total');
+  assert.equal(m[0].subject, 'Free Throw Night: $195 raised today, $495 total');
   const h = m[0].html;
   for (const x of ['Mary Smith', 'Joe Fan', '(shows as Anonymous)', 'Grandma G', 'Cash Dad', 'check #1042', 'Uncle Bob', '$1.00 a throw', 'for Nile R, up to $50.00', 'Oops Person', 'Varsity', 'JV', 'Whole program', 'Thursday, December 3', '$1.81 in card fees', 'from 5 donors']) assert.ok(h.includes(x), 'email should mention ' + x);
   for (const x of ['Last Week', 'Aunt Sue', 'Never Paid', 'Test Entry', 'Other Event', 'Just Now', 'went up', 'went down']) assert.ok(!h.includes(x), 'email must NOT show ' + x);
@@ -172,7 +172,7 @@ await test('next night: only what is new, and the totals add up night to night',
   assert.ok(!m.html.includes('Mary Smith'), 'last night\'s gifts are not repeated');
   assert.equal(res.body.gift_cents, 4500);
   assert.equal(res.body.adjust_cents, 0);
-  assert.equal(m.subject, 'Shoot-a-Thon: $45 raised today, $540 total', '$495 + $45');
+  assert.equal(m.subject, 'Free Throw Night: $45 raised today, $540 total', '$495 + $45');
 });
 await test('a quiet night sends nothing but still moves the marker', async () => {
   seedNight();
@@ -189,7 +189,7 @@ await test('only new pledges (no money yet): subject says so', async () => {
   seedPledge({ donor_name: 'Uncle Bob', kind: 'per_shot', status: 'pledged', per_shot_cents: 200, cap_cents: 0, flat_cents: 0, amount_cents: 0, amount_paid_cents: 0, created: at(4) });
   const res = await send();
   assert.equal(res.body.sent, true);
-  assert.equal(fake.mails()[0].subject, 'Shoot-a-Thon: 1 new pledge today, $0 raised so far');
+  assert.equal(fake.mails()[0].subject, 'Free Throw Night: 1 new pledge today, $0 raised so far');
 });
 await test('the very first summary starts when the per gift copies stopped, not 24 hours back', async () => {
   fake.reset(); seedEvent();
@@ -199,7 +199,7 @@ await test('the very first summary starts when the per gift copies stopped, not 
   assert.equal(res.body.sent, true, JSON.stringify(res.body));
   const m = fake.mails()[0];
   assert.ok(m.html.includes('After Cutover') && !m.html.includes('Before Cutover'));
-  assert.equal(m.subject, 'Shoot-a-Thon: $20 raised today, $30 total');
+  assert.equal(m.subject, 'Free Throw Night: $20 raised today, $30 total');
 });
 
 group('3. Nothing gets lost when something fails');
@@ -294,7 +294,7 @@ await test('an edited earlier gift is explained, even on a night with nothing el
   assert.equal(res.body.adjust_cents, 18000);
   const m = fake.mails()[1];
   assert.ok(m.html.includes('went up $180 from changes to earlier gifts'), m.html);
-  assert.equal(m.subject, 'Shoot-a-Thon: $15 raised today, $690 total', '$495 + $15 just now + $180 fix');
+  assert.equal(m.subject, 'Free Throw Night: $15 raised today, $690 total', '$495 + $15 just now + $180 fix');
 });
 await test('a removed earlier gift is explained', async () => {
   seedNight();
@@ -306,14 +306,14 @@ await test('a removed earlier gift is explained', async () => {
   assert.equal(res.body.adjust_cents, -10000);
   const m = fake.mails()[1];
   assert.ok(m.html.includes('went down $100 from changes to earlier gifts'));
-  assert.equal(m.subject, 'Shoot-a-Thon: $15 raised today, $410 total', '$495 + $15 just now, minus the removed $100');
+  assert.equal(m.subject, 'Free Throw Night: $15 raised today, $410 total', '$495 + $15 just now, minus the removed $100');
 });
 await test('a night with only a change to an earlier gift still sends, and says so', async () => {
   fake.reset(); seedEvent(); seedMarker(at(24), 0);
   seedPledge({ donor_name: 'Put Back', status: 'paid', offline: true, paid_via: 'Cash', flat_cents: 10000, amount_cents: 10000, amount_paid_cents: 10000, created: at(50), paid_at: at(50), recorded_at: at(50) });
   const res = await send();
   assert.equal(res.body.sent, true, JSON.stringify(res.body));
-  assert.equal(fake.mails()[0].subject, 'Shoot-a-Thon: Total changed today, $100 raised so far');
+  assert.equal(fake.mails()[0].subject, 'Free Throw Night: Total changed today, $100 raised so far');
   assert.ok(fake.mails()[0].html.includes('went up $100'));
 });
 await test('a gift paid and refunded the same day is not an unexplained change', async () => {
@@ -368,7 +368,7 @@ await test('a very long night stays under Gmail\'s clipping size and keeps the t
   await send();
   const h = fake.mails()[0].html;
   assert.ok(h.length < 60000, 'html ' + h.length + ' bytes');
-  assert.ok(h.includes('and 240 more on the Shoot-a-Thon admin page'));
+  assert.ok(h.includes('and 240 more on the Free Throw Night admin page'));
   assert.ok(h.indexOf('By team') < h.indexOf('Came in today'));
 });
 

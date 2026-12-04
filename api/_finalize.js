@@ -123,7 +123,7 @@ export async function finalizePaid(rid, reg, verifyPatch) {
   return merged;
 }
 
-// ── Shoot-a-Thon donations ────────────────────────────────────────────────
+// ── Free Throw Night donations ────────────────────────────────────────────────
 // A pledge lives in the `pledges` collection and is paid through its own hosted checkout
 // (metadata.kind === 'donation'). These mirror the registration finalize/confirm above so the
 // webhook and the admin "sync" backup can never disagree about what "paid" means, and the
