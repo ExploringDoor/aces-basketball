@@ -35,7 +35,7 @@ import { cleanPlay, cleanClip, cleanPlan, cleanPractice, cleanDrill, cleanNote, 
 import { SITE_TAG } from './_site.js';
 import { del as blobDel } from '@vercel/blob';
 import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
-import { staffCodeName, isOwner } from './_staffauth.js';
+import { staffCodeName, isOwner, lockedOut, noteMiss } from './_staffauth.js';
 import { clip, stripTags } from './_clinic.js';
 import { slugOf as scoutSlug, completeness as scoutPct } from './_scouting.js';
 
@@ -53,9 +53,12 @@ const assistantHash = (code) => _fwHash('sha256').update('aces-playbook-assistan
 async function roleOf(req) { return (await whoOf(req)).role; }
 // Who is on the coach board: { role: 'coach' | 'assistant' | '', head: admin password, name: staff name }
 async function whoOf(req) {
-  if (authed(req)) return { role: 'coach', head: true, name: 'Admin' };
   const key = String(req.headers['x-admin-key'] || '');
   if (!key) return { role: '' };
+  // Locked out after too many wrong passwords: refuse every key, the admin one included, so the
+  // lock can't be stepped around by guessing a different kind of password (audit 12/3).
+  if (await lockedOut(req)) return { role: '' };
+  if (authed(req)) return { role: 'coach', head: true, name: 'Admin' };
   const s = await loadSettings();
   if (s.assistant_hash && ctEq(assistantHash(key), s.assistant_hash)) return { role: 'assistant', head: false, name: '' };
   // A coach's own password from the staff list (the one they use on scouting and practice plans)
@@ -181,7 +184,17 @@ function cleanTonight(t) {
 }
 function sortPlays(a, b) { return String(a.kind || 'ours').localeCompare(String(b.kind || 'ours')) || String(a.opponent || '').localeCompare(String(b.opponent || '')) || String(a.category).localeCompare(String(b.category)) || String(a.name).localeCompare(String(b.name)); }
 
-async function dropClip(c) { try { if (c && c.url && process.env.BLOB_READ_WRITE_TOKEN) await blobDel(c.url); } catch (e) { /* best effort: the play no longer points at it */ } }
+// Delete a play's old video / voice note / signal photo from storage, unless another play still
+// uses the same file (Duplicate copies the file addresses, audit 12/3: changing the copy's video
+// deleted the original's). `exceptId` = the play being changed.
+async function dropClip(c, exceptId) {
+  try {
+    if (!(c && c.url && process.env.BLOB_READ_WRITE_TOKEN)) return;
+    const uses = (p) => [p.clip && p.clip.url, p.audio && p.audio.url, p.signal && p.signal.photo].includes(c.url);
+    if ((await loadPlays()).some((p) => p.id !== exceptId && uses(p))) return;
+    await blobDel(c.url);
+  } catch (e) { /* best effort: the play no longer points at it */ }
+}
 
 async function uniqueCode() {
   for (let i = 0; i < 6; i++) {
@@ -216,8 +229,11 @@ async function playerAction(action, body, req) {
   if (action === 'login') {
     const code = normCode(body.code);
     if (code.length < 4) return { status: 400, body: { error: 'bad_code' } };
+    // Same shared wrong-code lock as the coach passwords (audit 12/3: player codes had only a delay).
+    if (await lockedOut(req)) return { status: 429, body: { error: 'too_many' } };
     const hits = (await fsQuery('playbook_players', 'code', 'EQUAL', code)).filter((p) => p.site === SITE_TAG && !p.removed);
-    if (!hits.length) { await new Promise((r) => setTimeout(r, 400)); return { status: 401, body: { error: 'bad_code' } }; }
+    if (!hits.length) { await noteMiss(req); return { status: 401, body: { error: 'bad_code' } }; }
+    if (await lockedOut(req)) return { status: 429, body: { error: 'too_many' } };
     const player = hits[0];
     if (!player.active) return { status: 403, body: { error: 'access_off' } };
     if (!(await loadSettings()).open) return { status: 403, body: { error: 'closed' } };
@@ -426,9 +442,9 @@ async function adminAction(action, body) {
         const w = await fsPatchVerified(`playbook_plays/${body.id}`, Object.assign({}, r.play, { updated: now }));
         if (!w.ok) return { status: 502, body: { error: 'save_failed' } };
         // A replaced or dropped clip is deleted from storage so it can't linger at its old address.
-        if (cur.clip && cur.clip.url && (!r.play.clip || r.play.clip.url !== cur.clip.url)) await dropClip(cur.clip);
-        if (cur.audio && cur.audio.url && (!r.play.audio || r.play.audio.url !== cur.audio.url)) await dropClip(cur.audio);
-        if (cur.signal && cur.signal.photo && (!r.play.signal || r.play.signal.photo !== cur.signal.photo)) await dropClip({ url: cur.signal.photo });
+        if (cur.clip && cur.clip.url && (!r.play.clip || r.play.clip.url !== cur.clip.url)) await dropClip(cur.clip, body.id);
+        if (cur.audio && cur.audio.url && (!r.play.audio || r.play.audio.url !== cur.audio.url)) await dropClip(cur.audio, body.id);
+        if (cur.signal && cur.signal.photo && (!r.play.signal || r.play.signal.photo !== cur.signal.photo)) await dropClip({ url: cur.signal.photo }, body.id);
         return { status: 200, body: { ok: true, id: body.id } };
       }
       const id = rid('play');
@@ -482,7 +498,7 @@ async function adminAction(action, body) {
       if (!safeId(body.id)) return { status: 400, body: { error: 'bad_id' } };
       const cur = await fsGet(`playbook_plays/${body.id}`);
       if (!cur || cur.site !== SITE_TAG) return { status: 404, body: { error: 'not_found' } };
-      if (cur.clip) await dropClip(cur.clip);
+      if (cur.clip) await dropClip(cur.clip, body.id);
       const w = await fsPatchVerified(`playbook_plays/${body.id}`, { clip: null, updated: now });
       return w.ok ? { status: 200, body: { ok: true } } : { status: 502, body: { error: 'save_failed' } };
     }

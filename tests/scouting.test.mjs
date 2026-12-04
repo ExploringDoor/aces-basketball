@@ -193,17 +193,27 @@ await test('report: save, read back, summary on the board, and a stale save is r
   assert.equal(r.status, 400);
 });
 
-await test('wrong passwords from one connection are slowed, then locked out for ten minutes', async () => {
-  const from = (key) => {
-    const req = { method: 'POST', url: '/api/scouting', headers: { 'x-scouting-key': key, 'x-forwarded-for': '203.0.113.9' }, body: { action: 'check' } };
-    const out = { status: 0, body: null };
-    const res = { set statusCode(c) { out.status = c; }, get statusCode() { return out.status; }, setHeader() {}, end(b) { out.body = JSON.parse(b); } };
-    return handler(req, res).then(() => out);
-  };
-  for (let i = 0; i < 8; i++) assert.equal((await from(`Guess${1000 + i}!`)).status, 401);
-  const r = await from('admin-pass');
+const fromIp = (ip) => (key) => {
+  const req = { method: 'POST', url: '/api/scouting', headers: { 'x-scouting-key': key, 'x-real-ip': ip }, body: { action: 'check' } };
+  const out = { status: 0, body: null };
+  const res = { set statusCode(c) { out.status = c; }, get statusCode() { return out.status; }, setHeader() {}, end(b) { out.body = JSON.parse(b); } };
+  return handler(req, res).then(() => out);
+};
+await test('wrong passwords from one connection are slowed, then locked out, even for the right password', async () => {
+  const from = fromIp('203.0.113.9');
+  for (let i = 0; i < 10; i++) assert.equal((await from(`Guess${1000 + i}!`)).status, 401);
+  const r = await from(process.env.ADMIN_PASSWORD);
   assert.equal(r.status, 429);
   assert.equal(r.body.error, 'too_many_tries');
+});
+await test('a burst of parallel guesses is counted in the shared store, so the lock holds after it', async () => {
+  const from = fromIp('198.51.100.77');
+  const burst = await Promise.all(Array.from({ length: 25 }, (_, i) => from(`Adam${2000 + i}!`)));
+  assert.ok(burst.every((r) => r.status === 401 || r.status === 429));
+  const docs = fake.docs('ratelimits').filter((d) => d.id.startsWith('authmiss-ip_'));
+  assert.ok(docs.some((d) => d.count >= 10), 'misses reach the shared counter');
+  const r = await from(process.env.ADMIN_PASSWORD);
+  assert.equal(r.status, 429);
 });
 
 await test('coach sign ins: noted once per 20 minutes per tool, readable by the admin and Adam only', async () => {

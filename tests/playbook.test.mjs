@@ -252,6 +252,12 @@ await test('coach adds players and saves plays', async () => {
   jvPlayId = b.body.id;
   await call({ action: 'save_play', play: Object.assign({}, PLAY, { name: 'Draft', visible: false }) }, true);
 });
+await test('player codes: ten wrong codes from one connection lock it, even for a right code', async () => {
+  const from = async (code) => { const res = mockRes(); await playbook({ method: 'POST', headers: { 'x-real-ip': '192.0.2.44' }, body: { action: 'login', code } }, res); return res; };
+  for (let i = 0; i < 10; i++) assert.equal((await from('ZZZZZ' + 'ABCDEFGHJK'[i])).statusCode, 401);
+  const r = await from(codes[0].code);
+  assert.equal(r.statusCode, 429); assert.equal(r.body.error, 'too_many');
+});
 await test('a wrong code is refused, the right code signs in', async () => {
   assert.equal((await call({ action: 'login', code: 'QQQQQQ' })).statusCode, 401);
   const r = await call({ action: 'login', code: codes[0].code.toLowerCase() });

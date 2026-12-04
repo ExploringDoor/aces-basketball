@@ -11,6 +11,7 @@
 // a removed code stops working at once.
 import { randomInt } from 'node:crypto';
 import { fsGet, fsPatch } from './_firestore.js';
+import { clientIp, hit, peek } from './_ratelimit.js';
 import { SITE_TAG } from './_site.js';
 import { DEFAULT_STAFF, cleanStaffList, normCode, codeKey, codeFor } from './_scouting.js';
 
@@ -29,22 +30,33 @@ export function ctEq(a, b) {
 // instead of 900, behind the throttle below.
 export const newCode = (name) => codeFor(name, String(randomInt(1000, 9999)));
 
-// Wrong-password throttle, per IP, in warm-instance memory. Review 11/6: the code shape and the
-// coach names are visible in the public bundle, so without this a loop could try every code in a
-// minute. Eight misses in ten minutes locks that IP out for ten minutes; every miss also waits
-// 400 ms so a loop crawls rather than runs.
+// Wrong-password throttle, per IP. Review 11/6: the code shape and the coach names are visible in
+// the public bundle, so without this a loop could try every code in a minute. Audit 12/3: the old
+// memory-only counter lived in one server copy and was checked before the miss was recorded, so a
+// burst of parallel guesses all got through. Now every miss is also counted in Firestore
+// (ratelimits/authmiss-ip_*, shared by every server copy), the lock is checked before AND after a
+// guess, and a locked-out IP is refused even when the guess is right. Ten misses in fifteen minutes
+// locks that IP for the rest of the window; every miss also waits 400 ms so a loop crawls.
+export const MISS_LIMIT = 10;
+export const MISS_WINDOW = 15 * 60000;
 const misses = new Map();
-const ipOf = (req) => String((req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || 'local').split(',')[0].trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function throttled(req) {
-  const m = misses.get(ipOf(req));
-  return !!(m && m.count >= 8 && Date.now() - m.first < 600000);
+  const m = misses.get(clientIp(req) || 'local');
+  return !!(m && m.count >= MISS_LIMIT && Date.now() - m.first < MISS_WINDOW);
 }
-async function noteMiss(req) {
-  const ip = ipOf(req), now = Date.now();
+/** Is this caller locked out? Memory first (free), then the shared count. */
+export async function lockedOut(req) {
+  if (throttled(req)) return true;
+  const r = await peek('authmiss-ip', clientIp(req), MISS_LIMIT, MISS_WINDOW).catch(() => null);
+  return !!(r && r.over);
+}
+export async function noteMiss(req) {
+  const ip = clientIp(req) || 'local', now = Date.now();
   const m = misses.get(ip);
-  if (!m || now - m.first >= 600000) misses.set(ip, { first: now, count: 1 }); else m.count++;
+  if (!m || now - m.first >= MISS_WINDOW) misses.set(ip, { first: now, count: 1 }); else m.count++;
   if (misses.size > 5000) misses.clear();
+  await hit('authmiss-ip', clientIp(req), MISS_LIMIT, MISS_WINDOW).catch(() => null);
   await sleep(400);
 }
 export const isAdminKey = (k) => ctEq(k, process.env.ADMIN_PASSWORD);
@@ -74,7 +86,7 @@ const SIGNIN_GAP = 20 * 60000;
 const noted = new Map();
 const pageOf = (req) => {
   const u = String((req && req.url) || '');
-  return u.includes('/api/practice') ? 'Practice plans' : u.includes('/api/playbook') ? 'Team Playbook' : u.includes('/api/scouting') ? 'Scouting' : 'Coach tools';
+  return u.includes('/api/practice') ? 'Practice plans' : u.includes('/api/playbook') ? 'Team Playbook' : u.includes('/api/scouting') ? 'Scouting' : u.includes('/api/shootathon') ? 'Shoot-a-Thon admin' : 'Coach tools';
 };
 const deviceOf = (req) => {
   const ua = String((req && req.headers && req.headers['user-agent']) || '');
@@ -106,14 +118,18 @@ export async function loadSignIns() {
 /** Who is calling: the admin, a coach by their own code, or null for nobody.
  *  { role: 'admin' | 'coach', name, staff } */
 export async function resolveAuth(req) {
-  if (throttled(req)) return { role: 'blocked' };
+  if (await lockedOut(req)) return { role: 'blocked' };
   const k = String((req.headers && req.headers['x-scouting-key']) || '');
   if (isAdminKey(k)) return { role: 'admin', name: 'Admin', staff: await loadStaff() };
   const code = normCode(k);
-  if (!code) return null;
+  if (!code) { if (k) await noteMiss(req); return null; }
   const staff = await loadStaff();
-  const hit = staff.find((c) => c.code && ctEq(codeKey(c.code), codeKey(code)));
-  if (hit) { await noteSignIn(req, hit.name); return { role: isOwner(hit.name) ? 'admin' : 'coach', name: hit.name, staff }; }
+  const found = staff.find((c) => c.code && ctEq(codeKey(c.code), codeKey(code)));
+  if (found) {
+    if (await lockedOut(req)) return { role: 'blocked' };   // misses landed while we looked: a burst, not a coach
+    await noteSignIn(req, found.name);
+    return { role: isOwner(found.name) ? 'admin' : 'coach', name: found.name, staff };
+  }
   await noteMiss(req);
   return null;
 }
@@ -124,12 +140,16 @@ export const staffFor = (auth) => auth.staff.map((c) => (auth.role === 'admin' ?
 /** A coach's own staff code used somewhere other than scouting (the Team Playbook coach page).
  *  Returns the coach's name, or '' (counting the miss against the same per-IP throttle). */
 export async function staffCodeName(req, key) {
-  if (throttled(req)) return '';
+  if (await lockedOut(req)) return '';
   const code = normCode(key);
-  if (!code) return '';
+  if (!code) { if (key) await noteMiss(req); return ''; }
   const staff = await loadStaff().catch(() => []);
-  const hit = staff.find((c) => c.code && ctEq(codeKey(c.code), codeKey(code)));
-  if (hit) { await noteSignIn(req, hit.name); return hit.name; }
+  const found = staff.find((c) => c.code && ctEq(codeKey(c.code), codeKey(code)));
+  if (found) {
+    if (await lockedOut(req)) return '';
+    await noteSignIn(req, found.name);
+    return found.name;
+  }
   await noteMiss(req);
   return '';
 }

@@ -304,7 +304,7 @@ select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns
   <h1>Shoot-a-Thon Admin</h1>
   <p>Sign in with the admin passcode (the same one as the clinic admin).</p>
   <form id="loginForm">
-    <label class="lbl" for="pw">Admin passcode</label>
+    <label class="lbl" for="pw">Your coach password</label>
     <input class="inp" id="pw" type="password" autocomplete="current-password">
     <button class="btn primary lg" style="width:100%;margin-top:14px" type="submit">Sign in</button>
     <div class="err" id="loginErr"></div>
@@ -829,16 +829,21 @@ function renderAfter(ev,D){
 }
 $('saveMakes').addEventListener('click',function(){
   if(blockDemo()) return;
-  var makes={}; state.players.forEach(function(p){ if(p.slug) makes[p.slug]=parseInt(p.makes,10)||0; });
+  // Send ONLY the rows changed on this screen, so two people entering makes at once (one per team)
+  // can't put each other's players back to what their own screen loaded (audit 12/3).
+  var saved={}; (((state.cfg||{}).event||{}).players||[]).forEach(function(p){ saved[p.slug]=parseInt(p.makes,10)||0; });
+  var makes={}, n=0; state.players.forEach(function(p){ if(!p.slug) return; var m=parseInt(p.makes,10)||0; if(m!==saved[p.slug]){ makes[p.slug]=m; n++; } });
+  if(!n){ setStatus($('makesStatus'),'Nothing changed since the last save.','ok'); return; }
   var btn=this; btn.disabled=true; setStatus($('makesStatus'),'Saving...');
-  api('set_makes',{makes:makes}).then(function(d){ if(!d||!d.ok) throw d; return loadConfig(); }).then(function(){ setStatus($('makesStatus'),'Made throws saved.','ok'); toast('Made throws saved'); })
-  .catch(function(){ setStatus($('makesStatus'),'Save failed. If you just added players, save Event Setup first.','err'); }).then(function(){ btn.disabled=false; });
+  var relinked=0;
+  api('set_makes',{makes:makes}).then(function(d){ if(!d||!d.ok) throw d; relinked=d.relinked||0; return loadConfig(); }).then(function(){ setStatus($('makesStatus'),'Made throws saved for '+n+' player'+(n===1?'':'s')+'.'+(relinked?' '+relinked+' pay link'+(relinked===1?' that was':'s that were')+' already sent now show the corrected total. Use Resend on '+(relinked===1?'it':'each')+' to email it.':''),'ok'); toast('Made throws saved'); })
+  .catch(function(d){ setStatus($('makesStatus'),(d&&d.error==='too_many_makes')?(d.name+': '+d.max+' made throws is the most. Check that number.'):'Save failed. If you just added players, save Event Setup first.','err'); }).then(function(){ btn.disabled=false; });
 });
 $('sendLinks').addEventListener('click',function(){
   if(blockDemo()) return;
   confirmBox('Send pay links?','Every per throw pledge that hasn\'t gotten a link yet gets an email with its total, based on the made throws you saved. One time donations are already paid and get nothing.','Send pay links',false,function(){
     setStatus($('sendStatus'),'Sending...');
-    return api('send_links',{}).then(function(d){ if(!d||!d.ok) throw d; return loadConfig().then(function(){ setStatus($('sendStatus'),(d.emailed||0)+' emailed, '+(d.invoiced||0)+' billed, '+(d.zero||0)+' had 0 made, '+(d.skipped||0)+' skipped'+(d.remaining?'. '+d.remaining+' left, click again.':'.'),'ok'); }); })
+    return api('send_links',{}).then(function(d){ if(!d||!d.ok) throw d; return loadConfig().then(function(){ setStatus($('sendStatus'),(d.emailed||0)+' emailed, '+(d.invoiced||0)+' billed, '+(d.zero||0)+' under the minimum, '+(d.skipped||0)+' skipped'+(d.waiting?'. '+d.waiting+' waiting: their player has 0 made throws saved. Save those makes, then send again (cancel them if the player truly made none)':'')+(d.remaining?'. '+d.remaining+' left, click again.':'.'),'ok'); }); })
     .catch(function(d){ setStatus($('sendStatus'),errText(d,'Send failed'),'err'); });
   });
 });
@@ -860,7 +865,7 @@ $('hToggle').addEventListener('click',function(){
     return api('set_event',{open:to}).then(function(d){ if(!d||!d.ok) throw d; return loadConfig(); }).then(function(){ toast(to?'Donations are open':'Donations are closed'); }).catch(function(d){ toast(errText(d,'Couldn\'t change it'),true); });
   });
 });
-function csvCell(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+function csvCell(v){ v=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(v)) v="'"+v; return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }   // a donor name starting with = must not run as a spreadsheet formula
 function csv(rows,name){
   if(!rows.length){ toast('No donations to download yet.',true); return; }
   var head=['Supporter','Email','Supporting','Type','Pledge','Made','Amount','Status','Paid with','Check number','Date','Message','Private note','Anonymous','Receipt'];

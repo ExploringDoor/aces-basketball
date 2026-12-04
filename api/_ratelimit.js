@@ -97,6 +97,27 @@ export async function hit(bucket, id, limit, windowMs) {
   return memHit(key, limit, windowMs);
 }
 
+/** Read a key's count WITHOUT counting a hit. { over, count }: over = the window already holds
+ *  `limit` or more hits. Used by the password throttle, which counts only misses but must refuse a
+ *  locked-out caller before it even checks a guess. Empty id or an unreadable store = not over. */
+export async function peek(bucket, id, limit, windowMs) {
+  const who = String(id || '').trim().toLowerCase();
+  if (!who) return { over: false, count: 0 };
+  const key = keyFor(bucket, who);
+  const now = Date.now();
+  if (fbAdminConfigured()) {
+    try {
+      const m = await fsGetMeta(`${COLL}/${key}`);
+      const live = !!(m && m.doc && m.doc.start_ms) && now - m.doc.start_ms < windowMs;
+      const count = live ? (m.doc.count || 0) : 0;
+      return { over: count >= limit, count };
+    } catch (e) { /* fall through to memory */ }
+  }
+  const m = mem.get(key);
+  const count = m && now - m.start < windowMs ? m.count : 0;
+  return { over: count >= limit, count };
+}
+
 /** Count one hit on each [bucket, id, limit, windowMs]; returns the first one that is over, or null. */
 export async function firstBlocked(checks) {
   const out = await Promise.all(checks.map((c) => hit(c[0], c[1], c[2], c[3])));

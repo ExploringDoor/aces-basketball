@@ -15,7 +15,7 @@
 
 import { ownsSession } from './_site.js';
 import crypto from 'node:crypto';
-import { fsGet, fsPatchVerified } from './_firestore.js';
+import { fsGet, fsPatch, fsPatchVerified } from './_firestore.js';
 import { verifyPayment, finalizePaid, finalizeDonationPaid, verifyStoreOrder, finalizeStoreOrderPaid } from './_finalize.js';
 
 export const config = { api: { bodyParser: false } }; // signature must be computed over the raw bytes
@@ -79,7 +79,14 @@ export default async function handler(req, res) {
     if (!safeId(pid)) return res.status(200).json({ ok: true, ignored: 'no_pledge' });
     let pledge = await fsGet(`pledges/${pid}`);
     if (!pledge) return res.status(200).json({ ok: true, ignored: 'pledge_not_found' });
-    if (pledge.status === 'paid') return res.status(200).json({ ok: true, already: 'paid' });
+    if (pledge.status === 'paid') {
+      // Paid again on a DIFFERENT checkout (two tabs open at once): money is held, so flag it on the
+      // record for a refund instead of dropping it silently (audit 12/3).
+      if (session.id && pledge.stripe_session_id && session.id !== pledge.stripe_session_id && session.payment_status === 'paid' && pledge.extra_payment_session !== session.id) {
+        try { await fsPatch(`pledges/${pid}`, { extra_payment_session: session.id, extra_payment_cents: typeof session.amount_total === 'number' ? session.amount_total : null, extra_payment_at: new Date().toISOString() }); } catch (e) { return res.status(503).json({ error: 'save_failed' }); }
+      }
+      return res.status(200).json({ ok: true, already: 'paid' });
+    }
     if (pledge.status === 'refunded') return res.status(200).json({ ok: true, already: 'refunded' });
     try {
       // A donor may have opened the pay-link more than once (several sessions). Verify the ONE
@@ -87,8 +94,12 @@ export default async function handler(req, res) {
       const sid = session.id || pledge.stripe_session_id;
       if (sid && pledge.stripe_session_id !== sid) pledge = Object.assign({}, pledge, { stripe_session_id: sid });
       const v = await verifyPayment(pledge);
-      if (!v.paid) return res.status(200).json({ ok: true, pending: true });
-      await finalizeDonationPaid(pid, pledge, Object.assign({ stripe_session_id: sid }, v.patch));
+      // Couldn't reach Stripe to confirm: answer non-2xx so Stripe sends it again (audit 12/3: this
+      // used to answer 200, and nothing else re-checks one-time gifts, so a paid gift stayed pending).
+      if (!v.paid) return v.determinate === false ? res.status(503).json({ error: 'verify_unavailable' }) : res.status(200).json({ ok: true, pending: true });
+      const done = await finalizeDonationPaid(pid, pledge, Object.assign({ stripe_session_id: sid }, v.patch));
+      // The "paid" write didn't land: same, let Stripe retry rather than lose the gift.
+      if (!done || done.status !== 'paid') return res.status(503).json({ error: 'save_failed' });
       return res.status(200).json({ ok: true, donation_finalized: true });
     } catch (e) {
       return res.status(500).json({ error: 'finalize_failed' }); // non-2xx → Stripe retries
@@ -107,7 +118,7 @@ export default async function handler(req, res) {
       const sid = session.id || order.stripe_session_id;
       if (sid && order.stripe_session_id !== sid) order = Object.assign({}, order, { stripe_session_id: sid });
       const v = await verifyStoreOrder(order);
-      if (!v.paid) return res.status(200).json({ ok: true, pending: true });
+      if (!v.paid) return v.determinate === false ? res.status(503).json({ error: 'verify_unavailable' }) : res.status(200).json({ ok: true, pending: true });
       await finalizeStoreOrderPaid(oid, order, Object.assign({ stripe_session_id: sid }, v.patch));
       return res.status(200).json({ ok: true, store_finalized: true });
     } catch (e) {

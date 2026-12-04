@@ -324,6 +324,13 @@ function stripeApi(e, u) {
     return ch ? reply(200, { ...ch }) : serr(404, `No such charge: '${decodeURIComponent(m[1])}'`, { param: 'charge' });
   }
   if (e.method === 'POST' && p === '/v1/refunds') return createRefund(e);
+  if (e.method === 'POST' && (m = p.match(/^\/v1\/checkout\/sessions\/([^/]+)\/expire$/))) {
+    const s = state.stripe.sessions.get(decodeURIComponent(m[1]));
+    if (!s) return serr(404, `No such checkout.session: '${decodeURIComponent(m[1])}'`, { param: 'session' });
+    if (s.status !== 'open') return serr(400, 'Only Checkout Sessions with a status in [\'open\'] can be expired.');
+    s.status = 'expired';
+    return reply(200, { ...s });
+  }
   state.unexpected.push(`${e.method} ${e.url}: no Stripe route`);
   return serr(404, `Unrecognized request URL (${e.method}: ${p})`);
 }

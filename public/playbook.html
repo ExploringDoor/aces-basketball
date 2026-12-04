@@ -568,7 +568,7 @@ function api(body){
   return fetch('/api/playbook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(function(r){ return r.json().catch(function(){ return {error:'server'}; }).then(function(d){ d._status=r.status; return d; }); });
 }
-var ERR={ bad_code:'That code didn\'t work. Player codes are the 6 characters your coach gave you. Coaches, use the coach sign in link below.', access_off:'Your playbook access is turned off. Talk to your coach.', closed:'The playbook is closed right now. Your coach will open it again.', signed_out:'You were signed out. Enter your code again.', not_configured:'The playbook isn\'t set up yet.', server:'Something went wrong. Try again.' };
+var ERR={ bad_code:'That code didn\'t work. Player codes are the 6 characters your coach gave you. Coaches, use the coach sign in link below.', access_off:'Your playbook access is turned off. Talk to your coach.', closed:'The playbook is closed right now. Your coach will open it again.', signed_out:'You were signed out. Enter your code again.', too_many:'Too many wrong codes from this connection. Wait 15 minutes and try again.', not_configured:'The playbook isn\'t set up yet.', server:'Something went wrong. Try again.' };
 
 /* ── watermark text ── */
 function lsGetSafe(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }

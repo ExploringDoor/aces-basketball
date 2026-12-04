@@ -28,6 +28,7 @@ import { verifyPayment, finalizeDonationPaid } from './_finalize.js';
 import { sendMail, buildPayLinkEmail, buildDonationRefundEmail, buildDonationReceiptEmail, emailConfigured } from './_email.js';
 import { SITE_TAG } from './_site.js';
 import { refundStripe, refundSquare } from './_refund.js';
+import { lockedOut, staffCodeName, isOwner } from './_staffauth.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -36,7 +37,17 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-function authed(req) { const want = process.env.ADMIN_PASSWORD || ''; return !!want && ctEq(req.headers['x-admin-key'] || '', want); }
+// Who may run the Shoot-a-Thon: the ADMIN_PASSWORD, or Adam's own coach password (Adam doesn't
+// know the admin one; his phone was turned away here 11/28, and he runs event day). Wrong guesses
+// count against the same shared per-IP lock as the coach tools (audit 12/3).
+async function authed(req) {
+  const key = String(req.headers['x-admin-key'] || '');
+  if (!key) return false;
+  if (await lockedOut(req)) return false;
+  const want = process.env.ADMIN_PASSWORD || '';
+  if (want && ctEq(key, want)) return true;
+  return isOwner(await staffCodeName(req, key));
+}
 function safeId(id) { return /^[A-Za-z0-9_-]{1,128}$/.test(String(id || '')); }
 
 const EVENT_PATH = `shootathon/${SHOOTATHON.eventId}`;
@@ -129,7 +140,7 @@ async function actionSetEvent(b) {
 
   if (Array.isArray(b.players)) {
     if (b.players.length > 300) return { status: 400, body: { error: 'too_many_players' } };
-    const prevMakes = {}; ((prev && prev.players) || []).forEach((p) => { prevMakes[p.slug] = p.makes || 0; });
+    const prevMakes = {}, prevBlurb = {}; ((prev && prev.players) || []).forEach((p) => { prevMakes[p.slug] = p.makes || 0; prevBlurb[p.slug] = p.blurb || ''; });
     const seen = new Set();
     const players = [];
     for (const raw of b.players) {
@@ -144,9 +155,12 @@ async function actionSetEvent(b) {
       if (team && !isTeam(team)) team = ''; // drop a ref to a team that doesn't exist
       const g = intOrNull(raw && raw.goal_cents);
       const goal_cents = g == null ? SHOOTATHON.defaultPlayerGoalCents : Math.min(g, LIMITS.maxGoalCents);
-      const makes = (raw && intOrNull(raw.makes) != null) ? Math.min(intOrNull(raw.makes), LIMITS.maxMakes)
-        : (prevMakes[unique] != null ? prevMakes[unique] : (prevMakes[slug] || 0));
-      players.push({ slug: unique, name, team, goal_cents, makes, blurb: stripTags(clip(raw && raw.blurb, 300)).trim() });
+      // Made throws are entered ONLY on the After the event tab (set_makes). Setup keeps what is saved:
+      // an older setup tab saved on event day must not put anyone's makes back to 0 (audit 12/3).
+      const makes = prevMakes[unique] != null ? prevMakes[unique] : (prevMakes[slug] || 0);
+      // Setup doesn't send blurbs; keep each player's saved one unless one is sent.
+      const blurb = (raw && raw.blurb != null) ? stripTags(clip(raw.blurb, 300)).trim() : (prevBlurb[unique] || prevBlurb[slug] || '');
+      players.push({ slug: unique, name, team, goal_cents, makes, blurb });
     }
     patch.players = players;
   }
@@ -156,20 +170,61 @@ async function actionSetEvent(b) {
   return { status: 200, body: { ok: true } };
 }
 
+// What a per throw pledge costs for a number of makes: the pledge, plus the card fee if the donor
+// chose to cover it. One place, so send_links, a resend and a makes correction always agree.
+function chargeFor(p, makes) {
+  const computed = computePledgeCents(p, makes);
+  const fee = computed > 0 && p.cover_fee ? coverFeeCents(computed) : 0;
+  return { computed, fee, amount: computed + fee };
+}
+
 async function actionSetMakes(b) {
   const event = await loadEvent();
   if (!event) return { status: 400, body: { error: 'no_event' } };
   const makes = (b && b.makes && typeof b.makes === 'object') ? b.makes : {};
+  // A typo like 500 for 50 used to be cut to 150 without a word and billed. Refuse it instead.
+  for (const p of (event.players || [])) {
+    if (!Object.prototype.hasOwnProperty.call(makes, p.slug)) continue;
+    const n = intOrNull(makes[p.slug]);
+    if (n != null && n > LIMITS.maxMakes) return { status: 400, body: { error: 'too_many_makes', name: p.name, max: LIMITS.maxMakes } };
+  }
+  const changed = new Set();
   const players = (event.players || []).map((p) => {
     if (Object.prototype.hasOwnProperty.call(makes, p.slug)) {
       const n = intOrNull(makes[p.slug]);
-      return Object.assign({}, p, { makes: n == null ? (p.makes || 0) : Math.min(n, LIMITS.maxMakes) });
+      const m = n == null ? (p.makes || 0) : n;
+      if (m !== (p.makes || 0)) changed.add(p.slug);
+      return Object.assign({}, p, { makes: m });
     }
     return p;
   });
   const w = await fsPatchVerified(EVENT_PATH, { players, updated_at: new Date().toISOString() });
   if (!w.ok) return { status: 502, body: { error: 'save_failed' } };
-  return { status: 200, body: { ok: true, players: players.map((p) => ({ slug: p.slug, name: p.name, makes: p.makes })) } };
+  // Links already sent for a player whose makes just changed: fix the amount on the link now, so
+  // the pay page charges the corrected total (Resend emails it). Paid pledges are never touched.
+  let relinked = 0;
+  if (changed.size) {
+    const mm = makesMap({ players });
+    for (const p of await loadPledges()) {
+      if (p.status !== 'invoiced' || p.kind !== 'per_shot') continue;
+      const tg = targetOf(p);
+      if (tg.type !== 'player' || !changed.has(tg.slug)) continue;
+      const c = chargeFor(p, mm[tg.slug] || 0);
+      if (c.amount === (p.amount_cents || 0)) continue;
+      if (c.computed <= 0) continue;   // makes went to 0 after a link went out: leave it for the admin to cancel
+      const pw = await fsPatchVerified(`pledges/${p.id}`, { amount_cents: c.amount, fee_cents: c.fee, makes_fixed_at: new Date().toISOString(), paylink_email_sent: false });
+      if (pw.ok) { relinked++; if (p.stripe_session_id) await expireCheckout(p.stripe_session_id); }
+    }
+  }
+  return { status: 200, body: { ok: true, relinked, players: players.map((p) => ({ slug: p.slug, name: p.name, makes: p.makes })) } };
+}
+
+// Close a pledge's open Stripe checkout so an old amount can't be paid. Best effort.
+async function expireCheckout(sessionId) {
+  try {
+    if (!sessionId || !process.env.STRIPE_SECRET_KEY) return;
+    await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}/expire`, { method: 'POST', headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' } });
+  } catch (e) { /* already closed or paid */ }
 }
 
 async function actionSendLinks(req, b) {
@@ -179,7 +234,7 @@ async function actionSendLinks(req, b) {
   const mm = makesMap(event);
   const base = baseUrl(req);
   const list = (b && b.id) ? [await fsGet(`pledges/${b.id}`)].filter(Boolean) : await loadPledges();
-  let invoiced = 0, emailed = 0, zero = 0, skipped = 0, failed = 0, remaining = 0;
+  let invoiced = 0, emailed = 0, zero = 0, skipped = 0, failed = 0, remaining = 0, waiting = 0;
   const CAP = 150;
   for (const p of list) {
     if (!p || !p.id) continue;
@@ -187,14 +242,17 @@ async function actionSendLinks(req, b) {
     if (invoiced + zero >= CAP) { remaining++; continue; }
     const tg = targetOf(p);
     const makes = tg.type === 'player' ? (mm[tg.slug] || 0) : null;
-    const computed = computePledgeCents(p, makes);
+    // No makes saved for this player yet (missed, or a second helper's save hasn't landed): WAIT.
+    // It used to be closed out as "no charge" for good, so those pledges could never be billed
+    // (audit 12/3). It stays 'pledged' and goes out on the next send once makes are saved; a player
+    // who truly made none: cancel those pledges by hand.
+    if (tg.type === 'player' && makes === 0) { waiting++; continue; }
+    const { computed, fee, amount } = chargeFor(p, makes);   // fee only if the donor chose to cover it
     if (computed <= 0) {
       await fsPatch(`pledges/${p.id}`, { status: 'no_charge', amount_cents: 0, invoiced_at: new Date().toISOString() });
       zero++;
       continue;
     }
-    const fee = p.cover_fee ? coverFeeCents(computed) : 0;   // donor opted to cover the processing fee
-    const amount = computed + fee;
     const w = await fsPatchVerified(`pledges/${p.id}`, { status: 'invoiced', amount_cents: amount, fee_cents: fee, invoiced_at: new Date().toISOString() });
     if (!w.ok) { failed++; continue; }
     invoiced++;
@@ -205,7 +263,7 @@ async function actionSendLinks(req, b) {
       if (ok) emailed++;
     } catch (e) { /* invoiced stands; admin can resend */ }
   }
-  return { status: 200, body: { ok: true, invoiced, emailed, zero, skipped, failed, remaining } };
+  return { status: 200, body: { ok: true, invoiced, emailed, zero, skipped, failed, remaining, waiting } };
 }
 
 async function actionResend(req, b) {
@@ -217,6 +275,17 @@ async function actionResend(req, b) {
   const event = await loadEvent();
   const tg = targetOf(p);
   const makes = tg.type === 'player' ? (makesMap(event)[tg.slug] || 0) : 0;
+  // Makes corrected since the link went out: bill the corrected total, and close the old checkout
+  // so the old amount can't be paid (audit 12/3: the email showed new makes beside the old total).
+  if (p.kind === 'per_shot' && tg.type === 'player') {
+    const c = chargeFor(p, makes);
+    if (c.computed > 0 && c.amount !== (p.amount_cents || 0)) {
+      const w = await fsPatchVerified(`pledges/${b.id}`, { amount_cents: c.amount, fee_cents: c.fee, makes_fixed_at: new Date().toISOString() });
+      if (!w.ok) return { status: 502, body: { error: 'save_failed' } };
+      p.amount_cents = c.amount; p.fee_cents = c.fee;
+      if (p.stripe_session_id) await expireCheckout(p.stripe_session_id);
+    }
+  }
   const { subject, html } = buildPayLinkEmail(p, targetName(event, tg), payLink(baseUrl(req), p.id), makes);
   const ok = await sendMail({ to: p.donor_email, subject, html });
   await fsPatch(`pledges/${b.id}`, { paylink_email_sent: !!ok, paylink_email_at: new Date().toISOString() });
@@ -229,6 +298,7 @@ async function actionCancel(b) {
   if (!p) return { status: 404, body: { error: 'not_found' } };
   if (p.status === 'paid') return { status: 400, body: { error: 'already_paid' } };
   if (p.status === 'canceled') return { status: 200, body: { ok: true, already: true } };
+  if (p.status === 'refunded') return { status: 400, body: { error: 'already_refunded' } };   // keep it in the refund totals
   const w = await fsPatchVerified(`pledges/${b.id}`, { status: 'canceled', canceled_at: new Date().toISOString() });
   if (!w.ok) return { status: 502, body: { error: 'save_failed' } };
   return { status: 200, body: { ok: true } };
@@ -424,7 +494,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
   if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ error: 'admin_not_configured' });
-  if (!authed(req)) return res.status(401).json({ error: 'unauthorized' });
+  if (!(await authed(req))) return res.status(401).json({ error: 'unauthorized' });
   if (!fbConfigured() || !fbAdminConfigured()) return res.status(503).json({ error: 'db_not_configured' });
 
   const b = req.body || {};

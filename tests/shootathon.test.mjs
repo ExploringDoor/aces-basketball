@@ -178,12 +178,119 @@ await test('pledge now (no charge) → makes → pay-link → pay → paid → r
   assert.equal(snap.org.raised_cents, 4200);
   assert.equal(snap.players.find((p) => p.slug === 'jimmy-d').raised_cents, 4200);
 });
-await test('player with 0 makes → no_charge, not invoiced', async () => {
+await test('player with 0 makes saved → the pledge WAITS (stays pledged), billed once makes are saved', async () => {
   fake.reset(); seedEvent();
   const id = (await call(pledge, { method: 'POST', body: { ...okPer } })).body.id;
   const sl = await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'send_links' } });
-  assert.equal(sl.body.zero, 1); assert.equal(sl.body.invoiced, 0);
-  assert.equal(fake.doc('pledges/' + id).status, 'no_charge');
+  assert.equal(sl.body.waiting, 1); assert.equal(sl.body.zero, 0); assert.equal(sl.body.invoiced, 0);
+  assert.equal(fake.doc('pledges/' + id).status, 'pledged');
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 40 } } });
+  const sl2 = await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'send_links' } });
+  assert.equal(sl2.body.invoiced, 1); assert.equal(sl2.body.waiting, 0);
+  assert.equal(fake.doc('pledges/' + id).status, 'invoiced');
+});
+
+group('who can run the Shoot-a-Thon admin (audit 12/3)');
+await test("Adam's own coach password opens it; another coach's does not; guesses lock the connection", async () => {
+  fake.reset(); seedEvent();
+  fake.seed('scouting_meta/aces_staff', { site: SITE_TAG, staff: [{ name: 'Adam', code: 'Adam4821!' }, { name: 'Gallman', code: 'Gallman3307!' }] });
+  const as = (key, ip) => call(shootathon, { method: 'POST', url: '/api/shootathon', headers: { 'x-admin-key': key, 'x-real-ip': ip }, body: { action: 'config' } });
+  assert.equal((await as('Adam4821!', '192.0.2.10')).statusCode, 200);
+  assert.equal((await as('Gallman3307!', '192.0.2.10')).statusCode, 401);
+  for (let i = 0; i < 10; i++) await as('Adam' + (1000 + i) + '!', '192.0.2.99');
+  assert.equal((await as('Adam4821!', '192.0.2.99')).statusCode, 401);
+});
+
+group('event day safety (audit 12/3)');
+await test('set_makes only touches the players sent: a second helper cannot zero the first one\'s team', async () => {
+  fake.reset(); seedEvent();
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 61 } } });
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'sara-k': 33 } } });
+  const ev = fake.doc(EVENT_PATH);
+  assert.equal(ev.players.find((p) => p.slug === 'jimmy-d').makes, 61);
+  assert.equal(ev.players.find((p) => p.slug === 'sara-k').makes, 33);
+});
+await test('set_event from a stale setup screen keeps saved makes and blurbs', async () => {
+  fake.reset(); seedEvent({ players: [{ slug: 'jimmy-d', name: 'Jimmy D', team: 'varsity', goal_cents: 100000, makes: 61, blurb: 'Go Aces' }] });
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_event', players: [{ slug: 'jimmy-d', name: 'Jimmy D', team: 'varsity', goal_cents: 100000, makes: 0 }] } });
+  const p = fake.doc(EVENT_PATH).players[0];
+  assert.equal(p.makes, 61); assert.equal(p.blurb, 'Go Aces');
+});
+await test('a makes typo over the max is refused, not cut to 150 and billed', async () => {
+  fake.reset(); seedEvent();
+  const r = await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 500 } } });
+  assert.equal(r.statusCode, 400); assert.equal(r.body.error, 'too_many_makes'); assert.equal(r.body.name, 'Jimmy D');
+  assert.equal(fake.doc(EVENT_PATH).players.find((p) => p.slug === 'jimmy-d').makes, 0);
+});
+await test('makes fixed after links went out: the link charges the corrected total, the old checkout is closed', async () => {
+  fake.reset(); seedEvent();
+  const id = (await call(pledge, { method: 'POST', body: { ...okPer } })).body.id;   // $0.50 per make
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 100 } } });
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'send_links' } });
+  assert.equal(fake.doc('pledges/' + id).amount_cents, 5000);
+  await call(pledge, { method: 'GET', query: { pay: id } });                          // donor opens the $50 checkout
+  const oldSid = fake.doc('pledges/' + id).stripe_session_id;
+  const r = await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 10 } } });
+  assert.equal(r.body.relinked, 1);
+  assert.equal(fake.doc('pledges/' + id).amount_cents, 500);
+  assert.equal(fake.stripe.session(oldSid).status, 'expired');
+  const rs = await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'resend', id } });
+  assert.equal(rs.statusCode, 200);
+  await call(pledge, { method: 'GET', query: { pay: id } });
+  const sid = fake.doc('pledges/' + id).stripe_session_id;
+  assert.notEqual(sid, oldSid); assert.equal(fake.stripe.session(sid).amount_total, 500);
+});
+await test('resend recomputes the total from the makes saved now', async () => {
+  fake.reset(); seedEvent();
+  const id = (await call(pledge, { method: 'POST', body: { ...okPer } })).body.id;
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 100 } } });
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'send_links' } });
+  const ev = fake.doc(EVENT_PATH); ev.players.find((p) => p.slug === 'jimmy-d').makes = 20;
+  fake.seed(EVENT_PATH, ev);                                                           // makes changed some other way
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'resend', id } });
+  assert.equal(fake.doc('pledges/' + id).amount_cents, 1000);
+});
+await test('tapping the pay link twice closes the first checkout; a paid first checkout is recorded, no second one', async () => {
+  fake.reset(); seedEvent();
+  const id = (await call(pledge, { method: 'POST', body: { ...okPer } })).body.id;
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 10 } } });
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'send_links' } });
+  await call(pledge, { method: 'GET', query: { pay: id } });
+  const s1 = fake.doc('pledges/' + id).stripe_session_id;
+  await call(pledge, { method: 'GET', query: { pay: id } });
+  const s2 = fake.doc('pledges/' + id).stripe_session_id;
+  assert.notEqual(s1, s2); assert.equal(fake.stripe.session(s1).status, 'expired');
+  fake.stripe.pay(s2);
+  const before = fake.state.stripe.sessions.size;
+  const r = await call(pledge, { method: 'GET', query: { pay: id } });                // webhook not here yet
+  assert.equal(fake.state.stripe.sessions.size, before);
+  assert.match(String(r.headers.Location || r.headers.location || ''), /already=1/);
+  assert.equal(fake.doc('pledges/' + id).status, 'paid');
+});
+await test('webhook: Stripe unreachable while confirming → 503 so Stripe retries; then it lands', async () => {
+  fake.reset(); seedEvent();
+  const r = await call(pledge, { method: 'POST', body: { ...okFlatPlayer } });
+  const id = r.body.id || fake.docs('pledges')[0].id;
+  const sid = fake.doc('pledges/' + id).stripe_session_id;
+  fake.stripe.pay(sid);
+  fake.state.stripe.failSessions.add(sid);
+  const w1 = await deliverWebhook(id, sid);
+  assert.equal(w1.statusCode, 503); assert.equal(fake.doc('pledges/' + id).status, 'pending');
+  fake.state.stripe.failSessions.delete(sid);
+  const w2 = await deliverWebhook(id, sid);
+  assert.equal(w2.statusCode, 200); assert.equal(fake.doc('pledges/' + id).status, 'paid');
+});
+await test('an unfinished one time checkout is not on the supporter wall or count', async () => {
+  fake.reset(); seedEvent();
+  await call(pledge, { method: 'POST', body: { ...okFlatPlayer } });                        // never paid
+  const snap = (await call(pledge, { method: 'GET' })).body;
+  assert.equal(snap.supporter_count, 0); assert.equal(snap.recent.length, 0);
+});
+await test('cancel never turns a refunded gift into canceled', async () => {
+  fake.reset(); seedEvent();
+  fake.seed('pledges/rf1', { event_id: SHOOTATHON.eventId, site: SITE_TAG, kind: 'flat', status: 'refunded', flat_cents: 1000, amount_cents: 1000, donor_name: 'A B', donor_email: 'a@b.co', target_type: 'org', target_slug: '' });
+  const r = await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'cancel', id: 'rf1' } });
+  assert.equal(r.statusCode, 400); assert.equal(fake.doc('pledges/rf1').status, 'refunded');
 });
 
 group('admin — auth + config');

@@ -322,7 +322,7 @@ function dollarsToCents(v){ var n=parseFloat(String(v==null?'':v).replace(/[^0-9
 function ic(id){ return '<svg aria-hidden="true"><use href="#'+id+'"/></svg>'; }
 function nowrapWords(t){ return String(t).split(/\s+/).map(function(w){ return '<span style="white-space:nowrap">'+esc(w)+'</span>'; }).join(' '); }
 function initials(n){ var p=String(n||'?').trim().split(/\s+/); return ((p[0]||'?')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase(); }
-var LIMITS={ minPerShot:25, minFlat:500 };
+var LIMITS={ minPerShot:25, maxPerShot:1000, maxCap:1000000, minFlat:500, maxFlat:2000000 };
 var DEMO=false, CFG=null, TEAM_FILTER='';
 var ERR_PARAMS={ notready:"That donation link isn't ready yet. We'll email it after the event.", notfound:"We couldn't find that donation. Try again below.", payfail:"Something went wrong starting your payment. Please try again.", unavailable:"Online payment isn't available right now. Please try again soon.", badlink:"That link looks incomplete." };
 
@@ -628,12 +628,14 @@ function submitDonate(e){
   if(MODAL.kind==='per_shot'){
     var per=dollarsToCents($('perShot').value);
     if(!per||per<LIMITS.minPerShot) return mErr('Enter at least $0.25 per made free throw.');
+    if(per>LIMITS.maxPerShot) return mErr('Per made free throw pledges go up to $10. For more, make a one time gift too.');
     var cap=dollarsToCents($('cap').value);
     payload.per_shot_cents=per;
-    if(cap&&cap>0){ if(cap<per) return mErr('Your cap should be at least '+money(per)+'.'); payload.cap_cents=cap; }
+    if(cap&&cap>0){ if(cap<per) return mErr('Your cap should be at least '+money(per)+'.'); if(cap>LIMITS.maxCap) return mErr('The cap can be up to $10,000.'); payload.cap_cents=cap; }
   } else {
     var flat=dollarsToCents($('flat').value);
     if(!flat||flat<LIMITS.minFlat) return mErr('Enter at least $5.');
+    if(flat>LIMITS.maxFlat) return mErr('Online gifts go up to $20,000. For more, please reach out to the coaches.');
     payload.flat_cents=flat;
   }
   var btn=$('dsubmit'), old=btn.innerHTML; btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Working';
@@ -645,7 +647,7 @@ function submitDonate(e){
       if(res.status===200 && d.pay && d.url){ window.location.href=d.url; return; }       // pay now
       if(res.status===200 && d.pledged){ btn.disabled=false; btn.innerHTML=old; pledgedDone(payload); return; }
       btn.disabled=false; btn.innerHTML=old;
-      var map={ closed:'Donations are closed right now.', too_many:'That is a lot of pledges in a short time. Please wait a while and try again.', unknown_player:'That player isn\'t in this event.', unknown_team:'That team isn\'t in this event.', bad_amount:'Please enter a valid amount.', bad_per_shot:'Enter at least $0.25 per made free throw.', not_configured:'Payments aren\'t available right now. Please try again soon.', checkout_failed:'Couldn\'t start payment. Please try again.' };
+      var map={ closed:'Donations are closed right now.', too_many:'That is a lot of pledges in a short time. Please wait a while and try again.', unknown_player:'That player isn\'t in this event.', unknown_team:'That team isn\'t in this event.', bad_amount:'Please enter an amount from $5 to $20,000.', bad_per_shot:'Pick $0.25 to $10 per made free throw.', bad_cap:'The cap should be at least your per throw amount and no more than $10,000.', bad_email:'Please check your email address.', missing_name:'Please enter your name.', bad_target:'That page link looks off. Reload and try again.', per_shot_needs_player:'Per throw pledges are for a player. Pick a player, or make a one time gift.', spam:'Sorry, something went wrong. Please reload and try again.', not_configured:'Payments aren\'t available right now. Please try again soon.', checkout_failed:'Couldn\'t start payment. Please try again.' };
       mErr(map[d.error]||'Sorry, something went wrong. Please try again.');
     })
     .catch(function(){ btn.disabled=false; btn.innerHTML=old; mErr('Network error. Please try again.'); });

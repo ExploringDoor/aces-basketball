@@ -16,6 +16,7 @@ import { fbConfigured, fbAdminConfigured, fsGet, fsCreate, fsQuery, fsPatch, fsP
 import { SHOOTATHON, LIMITS, intOrNull, normalizePledge, pledgeDescription, computePledgeCents, coverFeeCents } from './_shootathon.js';
 import { sendMail, buildPledgeEmail, emailConfigured } from './_email.js';
 import { clientIp, emailKey, firstBlocked, HOUR, DAY } from './_ratelimit.js';
+import { verifyPayment, finalizeDonationPaid } from './_finalize.js';
 
 const PROVIDER = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
 function stripeReady() { return !!process.env.STRIPE_SECRET_KEY; }
@@ -57,6 +58,26 @@ export function targetOf(p) {
 }
 
 // ── Hosted checkout for a donation (mints at call-time; supports either provider) ──
+// A pay link tapped a second time used to leave the first Stripe checkout open for 24 hours, so a
+// donor with two tabs could pay twice (audit 12/3). Before making a new checkout, look at the old
+// one: already paid -> 'paid' (record it, no new checkout); still open -> expire it. Best effort:
+// anything unreadable -> 'unknown' and the caller carries on as before.
+export async function settlePreviousCheckout(sessionId) {
+  if (!sessionId || !process.env.STRIPE_SECRET_KEY) return 'none';
+  const hdr = { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` };
+  try {
+    const r = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, { headers: hdr });
+    const d = await r.json();
+    if (!r.ok) return 'unknown';
+    if (d.payment_status === 'paid') return 'paid';
+    if (d.status === 'open') {
+      const x = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}/expire`, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded' }, hdr) });
+      return x.ok ? 'expired' : 'unknown';
+    }
+    return 'closed';
+  } catch (e) { return 'unknown'; }
+}
+
 async function createDonationCheckout({ pledgeId, amountCents, label, donorEmail, base }) {
   const name = ('Shoot-a-Thon donation' + (label ? ' — ' + label : '')).slice(0, 240);
   if (PROVIDER === 'square') {
@@ -116,6 +137,9 @@ export function buildSnapshot(event, pledges) {
   const recent = [];
   for (const p of pledges) {
     if (p.status === 'canceled' || p.status === 'refunded' || p.status === 'removed') continue;
+    // A one time gift whose card checkout was never finished isn't a gift: keep it off the supporter
+    // list and count (audit 12/3: 6 closed checkouts showed as supporters, 4 of them twice).
+    if (p.kind === 'flat' && p.status !== 'paid') continue;
     supporters++;
     const tg = targetOf(p);
     const paid = p.status === 'paid';
@@ -193,6 +217,14 @@ async function handleGet(req, res) {
     const amount = pledge.amount_cents || 0;
     if (amount <= 0) return redirect(res, `${base}/donate.html?e=notready`);
     try {
+      if (PROVIDER !== 'square' && pledge.stripe_session_id) {
+        const prev = await settlePreviousCheckout(pledge.stripe_session_id);
+        if (prev === 'paid') {
+          // They already paid on the earlier checkout; the webhook may just be a moment behind.
+          try { const v = await verifyPayment(pledge); if (v.paid) await finalizeDonationPaid(id, pledge, v.patch); } catch (e) { /* the webhook will record it */ }
+          return redirect(res, `${base}/donate-success.html?pledge=${id}&already=1`);
+        }
+      }
       const event = await loadEvent();
       const tg = targetOf(pledge);
       const out = await createDonationCheckout({ pledgeId: id, amountCents: amount, label: targetName(event, tg.type, tg.slug), donorEmail: pledge.donor_email, base });
