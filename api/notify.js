@@ -15,6 +15,7 @@ import { fbConfigured, fbAdminConfigured, fsList, fsCreate } from './_firestore.
 import { SESSIONS, SESSION_IDS, cleanSessions } from './_clinic.js';
 import { sendBulk, buildNoticeEmail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { sessionStatus, setSessionStatus, isCanceled } from './_status.js';
+import { keyGate } from './_staffauth.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -23,7 +24,7 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-function authed(req) { const a = process.env.ADMIN_PASSWORD || ''; return !!a && ctEq(req.headers['x-admin-key'] || '', a); }
+function authed(req) { return keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]); }
 const attends = (r, sid) => !!r.all_six || cleanSessions(r.sessions).includes(sid);
 const shortLabel = (s) => s.label.replace(/^Session \d+ — /, '');
 
@@ -46,7 +47,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
   if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ error: 'admin_not_configured' });
-  if (!authed(req)) return res.status(401).json({ error: 'unauthorized' });
+  if (!(await authed(req))) return res.status(401).json({ error: 'unauthorized' });
 
   const src = req.method === 'GET' ? (req.query || {}) : (req.body || {});
   const sid = String(src.session || '');

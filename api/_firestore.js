@@ -102,8 +102,10 @@ function sleep(ms) { return new Promise((res) => setTimeout(res, ms)); }
 // '../admins/x' interpolated into the REST URL traverses to another collection under the
 // privileged admin token (the WHATWG URL parser collapses '/../'). Defense in depth behind
 // the per-endpoint id validation — every write helper refuses an unsafe path.
+// Audit 12/3: also refuse '%' (the URL parser reads %2e%2e as '..'), '#' and '?' (they would cut
+// off the update mask and turn a partial update into a whole-document overwrite) and '\'.
 export function pathSafe(p) {
-  return typeof p === 'string' && p.length > 0 &&
+  return typeof p === 'string' && p.length > 0 && !/[%#?\\]/.test(p) &&
     !p.split('/').some((seg) => seg === '' || seg === '.' || seg === '..');
 }
 

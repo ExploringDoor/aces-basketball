@@ -19,6 +19,7 @@
 //   { action: "clear", iso }                   remove a score
 //   { action: "standings", rows: { team: {...} } }   replace the league table
 import { put, list } from "@vercel/blob";
+import { keyGate } from './_staffauth.js';
 
 const PREFIX = process.env.SCORES_PREFIX || "scores/live-"; // tests use their own prefix
 const TEAMS = ["Lower Merion", "Conestoga", "Garnet Valley", "Harriton", "Haverford", "Marple Newtown", "Penncrest", "Radnor", "Ridley", "Springfield", "Strath Haven", "Upper Darby"];
@@ -30,10 +31,7 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-const authed = (req) => {
-  const k = req.headers["x-scores-key"] || "";
-  return ctEq(k, process.env.SCORES_PASSCODE) || ctEq(k, process.env.ADMIN_PASSWORD);
-};
+const authed = (req) => keyGate(req, req.headers["x-scores-key"], [process.env.SCORES_PASSCODE, process.env.ADMIN_PASSWORD]);
 const configured = () => !!process.env.BLOB_READ_WRITE_TOKEN;
 
 const EV = () => `${PREFIX}ev/`;
@@ -120,7 +118,7 @@ export default async function handler(req, res) {
 
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
   res.setHeader("Cache-Control", "no-store");
-  if (!authed(req)) { await new Promise((r) => setTimeout(r, 600)); return res.status(401).json({ error: "wrong_passcode" }); }
+  if (!(await authed(req))) { return res.status(401).json({ error: "wrong_passcode" }); }
 
   const b = (req.body && typeof req.body === "object") ? req.body : {};
   try {

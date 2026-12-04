@@ -7,6 +7,7 @@
 
 import { fbConfigured, fbAdminConfigured, fsList } from './_firestore.js';
 import { cleanSessions } from './_clinic.js';
+import { keyGate } from './_staffauth.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -15,9 +16,8 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-function authed(req) {
-  const want = process.env.ADMIN_PASSWORD || '';
-  return !!want && ctEq(req.headers['x-admin-key'] || '', want); // header only — never a URL query param
+async function authed(req) {   // header only, never a URL query param; shared wrong-password lock
+  return keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]);
 }
 
 export default async function handler(req, res) {
@@ -26,7 +26,7 @@ export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' });
 
   if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ error: 'admin_not_configured' });
-  if (!authed(req)) return res.status(401).json({ error: 'unauthorized' });
+  if (!(await authed(req))) return res.status(401).json({ error: 'unauthorized' });
   if (!fbConfigured() || !fbAdminConfigured()) return res.status(503).json({ error: 'db_not_configured' });
 
   const raw = await fsList('registrations');

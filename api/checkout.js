@@ -18,6 +18,7 @@ import { fbConfigured, fbAdminConfigured, fsCreate, fsPatch, fsPatchVerified, fs
 import { normalizeRegistration, expectedCents, cleanSessions, priceBreakdown, pastSessionIds, CLINIC, aidCodeValid } from './_clinic.js';
 import { sessionStatus, isCanceled, canceledIds } from './_status.js';
 import { maybeSendConfirmation } from './_finalize.js';
+import { lockedOut, noteMiss } from './_staffauth.js';
 
 const PROVIDER = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
 
@@ -136,7 +137,13 @@ export default async function handler(req, res) {
   // to a normal charge. No code at all → the normal paid flow below, unchanged.
   const aidCode = String((req.body || {}).aid_code || '').trim();
   const FREE = aidCode !== '';
-  if (FREE && !aidCodeValid(aidCode)) return res.status(400).json({ error: 'bad_aid_code' });
+  // Aid codes waive the whole fee, so guessing one goes through the same wrong-password lock as
+  // the coach and admin passwords (audit 12/3: unlimited guesses, and the answer leaked as soon as
+  // a guess was right).
+  if (FREE) {
+    if (await lockedOut(req)) return res.status(429).json({ error: 'too_many_tries' });
+    if (!aidCodeValid(aidCode)) { await noteMiss(req); return res.status(400).json({ error: 'bad_aid_code' }); }
+  }
 
   // If payments/DB aren't wired yet, tell the page so it shows "opens soon".
   // A free (aid-code) registration needs only the database, not the payment provider.

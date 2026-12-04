@@ -26,7 +26,7 @@ const select = { ...input, appearance: "none", WebkitAppearance: "none", cursor:
 const btn = (primary, small) => ({ fontFamily: OSW, fontSize: small ? 11 : 13, letterSpacing: 2, textTransform: "uppercase", padding: small ? "8px 12px" : "12px 18px", borderRadius: 9, cursor: "pointer", border: primary ? "none" : "1px solid rgba(255,255,255,0.18)", color: primary ? "#1a0010" : "#fff", background: primary ? "linear-gradient(135deg, #c9a44a, #b3873a)" : "rgba(255,255,255,0.05)", fontWeight: 600, whiteSpace: "nowrap" });
 const card = { background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 14, padding: 14 };
 const STATUS_COLOR = { not_started: "rgba(255,255,255,0.35)", in_progress: "#fbbf24", ready: "#4ade80" };
-const ERR = { too_many_tries: "Too many wrong passwords from this connection. Wait 15 minutes and try again.", wrong_passcode: "That password didn't work.", not_configured: "Scouting isn't switched on yet.", stale: "Someone saved this report after you opened it.", save_failed: "Couldn't save. Try again in a moment.", bad_opp: "That opponent isn't on the schedule.", admin_only: "Only the admin can change the staff list.", already_there: "That coach is already on the list.", bad_code: "A password needs 4 to 24 characters.", code_taken: "Another coach already has that password.", staff_full: "The staff list is full." };
+const ERR = { owner_code_short: "Your password opens everything, so make it at least 10 characters.", too_many_tries: "Too many wrong passwords from this connection. Wait 15 minutes and try again.", wrong_passcode: "That password didn't work.", not_configured: "Scouting isn't switched on yet.", stale: "Someone saved this report after you opened it.", save_failed: "Couldn't save. Try again in a moment.", bad_opp: "That opponent isn't on the schedule.", admin_only: "Only the admin can change the staff list.", already_there: "That coach is already on the list.", bad_code: "A password needs 4 to 24 characters.", code_taken: "Another coach already has that password.", staff_full: "The staff list is full." };
 
 async function api(key, user, body, query = "") {
   const r = await fetch(`/api/scouting${query}`, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", "x-scouting-key": key }, body: body ? JSON.stringify(body) : undefined });
@@ -86,7 +86,7 @@ function SignIns({ log, staff }) {
   );
 }
 
-function Board({ keyCode, user, onOpen, onAuthFail }) {
+function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const games = useMemo(() => gamesFrom(allGames), []);
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
@@ -110,7 +110,16 @@ function Board({ keyCode, user, onOpen, onAuthFail }) {
     catch (e) { setErr(ERR[e.message] || "Couldn't save that."); load(); }
   };
   const staffAction = async (body) => {
-    try { const r = await api(keyCode, user, body); setData((d) => ({ ...d, staff: r.staff })); setErr(""); return true; }
+    try {
+      const r = await api(keyCode, user, body);
+      setData((d) => ({ ...d, staff: r.staff }));
+      // Changed your OWN password: keep this phone signed in with the new one.
+      if ((body.action === "staff_set" || body.action === "staff_code") && body.name === user) {
+        const mine = (r.staff || []).find((c) => c.name === user);
+        if (mine && mine.code && onKeyChange) onKeyChange(mine.code);
+      }
+      setErr(""); return true;
+    }
     catch (e) { setErr(ERR[e.message] || "Couldn't save the staff list."); return false; }
   };
   const shareText = () => staffRows.filter((c) => c.code).map((c) => `${c.name}: ${c.code}`).join("\n");
@@ -505,7 +514,7 @@ export default function ScoutingPage() {
               <span style={{ ...label, color: "rgba(255,255,255,0.6)" }}>Signed in as <span style={{ color: "var(--gold)" }}>{user}</span></span>
               <button style={btn(false, true)} onClick={signOut}>Sign out</button>
             </div>
-            {open ? <Report keyCode={keyCode} user={user} game={open.game} earlier={open.earlier} onBack={() => setOpen(null)} onAuthFail={signOut} /> : <Board keyCode={keyCode} user={user} onOpen={(game, earlier) => setOpen({ game, earlier })} onAuthFail={signOut} />}
+            {open ? <Report keyCode={keyCode} user={user} game={open.game} earlier={open.earlier} onBack={() => setOpen(null)} onAuthFail={signOut} /> : <Board keyCode={keyCode} user={user} onKeyChange={(k) => { writeLS(KEY_STORE, k); setKeyCode(k); }} onOpen={(game, earlier) => setOpen({ game, earlier })} onAuthFail={signOut} />}
           </div>
         )}
       </div>

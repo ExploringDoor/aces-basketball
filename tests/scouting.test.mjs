@@ -114,7 +114,7 @@ await test('the admin password and each coach code sign in; anything else is ref
   // First admin visit bootstraps the staff with Name-digits-bang codes.
   r = await call({ method: 'GET' });
   assert.deepEqual(r.body.staff.map((c) => c.name), ['Matt', 'Eric', 'Gallman', 'Grugan', 'Downer', 'Adam']);
-  for (const c of r.body.staff) assert.match(c.code, new RegExp(`^${c.name}\\d{2,4}!$`));
+  for (const c of r.body.staff) assert.match(c.code, new RegExp(`^${c.name}\\d{6}!$`));
   const matt = r.body.staff[0].code;
   // Matt signs in with his own code, typed sloppily, and is Matt. Coaches never see codes.
   r = await call({ body: { action: 'check' }, key: ` ${matt.toLowerCase()} ` });
@@ -133,7 +133,7 @@ await test('admin manages the staff: add, new code, set a code, remove; coaches 
   r = await call({ body: { action: 'staff_add', name: 'Sam Chalal' } });
   assert.equal(r.status, 200);
   const sam = r.body.staff.find((c) => c.name === 'Sam Chalal');
-  assert.match(sam.code, /^Sam\d{2,4}!$/);
+  assert.match(sam.code, /^Sam\d{6}!$/);
   r = await call({ body: { action: 'staff_add', name: 'sam chalal' } });
   assert.equal(r.status, 400);
   r = await call({ body: { action: 'staff_set', name: 'Sam Chalal', code: 'Sam2026!' } });
@@ -144,7 +144,7 @@ await test('admin manages the staff: add, new code, set a code, remove; coaches 
   assert.equal(r.body.error, 'code_taken');
   r = await call({ body: { action: 'staff_code', name: 'Eric' } });
   const eric = r.body.staff.find((c) => c.name === 'Eric').code;
-  assert.match(eric, /^Eric\d{2,4}!$/);
+  assert.match(eric, /^Eric\d{6}!$/);
   r = await call({ body: { action: 'staff_remove', name: 'Sam Chalal' } });
   assert.equal(r.status, 200);
   r = await call({ body: { action: 'check' }, key: 'Sam2026!' });
@@ -255,5 +255,13 @@ await test("Adam's own password is the admin: sees every coach's password and ru
   assert.equal(r.status, 403);
 });
 
+await test("Adam's password opens everything, so a typed-in one must be 10+ characters; a new one is 6 digits", async () => {
+  let r = await call({ method: 'GET' });
+  assert.equal((await call({ body: { action: 'staff_set', name: 'Adam', code: 'Adam12!' } })).body.error, 'owner_code_short');
+  r = await call({ body: { action: 'staff_set', name: 'Adam', code: 'AcesWin2026!' } });
+  assert.equal(r.status, 200);
+  r = await call({ body: { action: 'staff_code', name: 'Adam' } });
+  assert.match(r.body.staff.find((c) => c.name === 'Adam').code, /^Adam\d{6}!$/);
+});
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

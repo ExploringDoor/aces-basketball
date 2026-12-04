@@ -14,6 +14,7 @@ import { fbConfigured, fbAdminConfigured, fsList, fsPatchVerified } from './_fir
 import { SESSIONS, cleanSessions } from './_clinic.js';
 import { sendMail, buildReminderEmail, emailConfigured } from './_email.js';
 import { sessionStatus, isCanceled } from './_status.js';
+import { keyGate } from './_staffauth.js';
 
 // YYYY-MM-DD of the calendar day AFTER `now`, in Eastern time. We take today's ET date
 // first, then add one day as a date-only value (in UTC) so DST changes can't skew it.
@@ -34,15 +35,16 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-function authed(req) {
+async function authed(req) {
   const cron = process.env.CRON_SECRET || '';
-  if (cron && ctEq(req.headers['authorization'] || '', `Bearer ${cron}`)) return true;
-  const admin = process.env.ADMIN_PASSWORD || '';
-  return !!admin && ctEq(req.headers['x-admin-key'] || '', admin);
+  const auth = String(req.headers['authorization'] || '');
+  if (cron && ctEq(auth, `Bearer ${cron}`)) return true;   // the Vercel cron
+  // a person with the admin key (or a wrong cron header): the shared wrong-password lock
+  return keyGate(req, req.headers['x-admin-key'] || auth, [process.env.ADMIN_PASSWORD]);
 }
 
 export default async function handler(req, res) {
-  if (!authed(req)) return res.status(401).json({ error: 'unauthorized' });
+  if (!(await authed(req))) return res.status(401).json({ error: 'unauthorized' });
   if (!fbConfigured() || !fbAdminConfigured()) return res.status(503).json({ error: 'db_not_configured' });
 
   const tomorrow = nextDayET();

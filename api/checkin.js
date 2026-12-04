@@ -16,6 +16,7 @@
 import { fbConfigured, fbAdminConfigured, fsGet, fsGetMeta, fsList, fsPatchVerified } from './_firestore.js';
 import { SESSIONS, SESSION_IDS, cleanSessions } from './_clinic.js';
 import { sessionStatus, isCanceled } from './_status.js';
+import { keyGate } from './_staffauth.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -26,8 +27,7 @@ function ctEq(a, b) {
 }
 function authed(req) {
   const key = req.headers['x-checkin-key'] || req.headers['x-admin-key'] || '';
-  const coach = process.env.CHECKIN_PASSWORD || '', admin = process.env.ADMIN_PASSWORD || '';
-  return (!!coach && ctEq(key, coach)) || (!!admin && ctEq(key, admin));
+  return keyGate(req, key, [process.env.CHECKIN_PASSWORD, process.env.ADMIN_PASSWORD]);
 }
 function safeId(id) { return /^[A-Za-z0-9_-]{1,128}$/.test(String(id || '')); }
 function real(v) { v = String(v || '').trim(); return v && !/^(none|n\/?a|no|no\.|nope|n)$/i.test(v) ? v : ''; }
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
   if (!process.env.CHECKIN_PASSWORD && !process.env.ADMIN_PASSWORD) return res.status(503).json({ error: 'checkin_not_configured' });
-  if (!authed(req)) return res.status(401).json({ error: 'unauthorized' });
+  if (!(await authed(req))) return res.status(401).json({ error: 'unauthorized' });
 
   if (req.method === 'GET') {
     const sid = String((req.query && req.query.session) || '');

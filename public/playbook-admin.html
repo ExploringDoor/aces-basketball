@@ -1557,7 +1557,7 @@ function planEditor(src,isCopy){
   $('plPers').addEventListener('click',function(e){
     var ph=e.target.closest('[data-ph]');
     if(ph){ if(DEMO) return toast('Uploads are turned off in the demo.',true); var i=+ph.getAttribute('data-ph'); var inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.onchange=function(){ var f=inp.files&&inp.files[0]; if(!f) return; if(f.size>10*1024*1024) return toast('Keep photos under 10 MB.',true); ph.textContent='…';
-        shrinkImage(f,600).then(function(blob){ var safe=(f.name.replace(/\.[^.]+$/,'')||'photo').replace(/[^A-Za-z0-9._-]+/g,'-').slice(0,60)+'.jpg'; return import('https://esm.sh/@vercel/blob@2.8.2/client').then(function(m){ return m.upload('playbook/photos/'+(src&&src.id?src.id:'new')+'/'+safe,blob,{access:'public',handleUploadUrl:'/api/playbook-upload',headers:{'x-admin-key':S.key},contentType:'image/jpeg'}); }); })
+        shrinkImage(f,600).then(function(blob){ var safe=(f.name.replace(/\.[^.]+$/,'')||'photo').replace(/[^A-Za-z0-9._-]+/g,'-').slice(0,60)+'.jpg'; return import('/vendor/vercel-blob-client-2.8.2.js').then(function(m){ return m.upload('playbook/photos/'+(src&&src.id?src.id:'new')+'/'+safe,blob,{access:'public',handleUploadUrl:'/api/playbook-upload',headers:{'x-admin-key':S.key},contentType:'image/jpeg'}); }); })
         .then(function(r){ PL.personnel=readPers(); PL.personnel[i].photo=r.url; drawPers(); toast('Photo added. Save the plan to keep it.'); }).catch(function(err){ toast('Upload failed'+(err&&err.message?': '+String(err.message).slice(0,80):'.'),true); drawPers(); }); }; inp.click(); return; }
     var b=e.target.closest('[data-persrm]'); if(!b) return; PL.personnel=readPers(); PL.personnel.splice(+b.getAttribute('data-persrm'),1); drawPers(); });
   $('plPull').addEventListener('click',function(){
@@ -2284,7 +2284,7 @@ function saveVoice(blob){
   if(DEMO) return toast('Uploads are turned off in the demo.',true);
   if(!E) return;
   $('edVn').innerHTML='<span class="muted">Saving the note...</span>';
-  toWav(blob).then(function(w){ if(w.blob.size>8*1024*1024) throw new Error('too long'); return import('https://esm.sh/@vercel/blob@2.8.2/client').then(function(m){ return m.upload('playbook/audio/'+(E.id||'new')+'/note.wav',w.blob,{access:'public',handleUploadUrl:'/api/playbook-upload',headers:{'x-admin-key':S.key},contentType:'audio/wav'}).then(function(r){ return {url:r.url,seconds:w.seconds}; }); }); })
+  toWav(blob).then(function(w){ if(w.blob.size>8*1024*1024) throw new Error('too long'); return import('/vendor/vercel-blob-client-2.8.2.js').then(function(m){ return m.upload('playbook/audio/'+(E.id||'new')+'/note.wav',w.blob,{access:'public',handleUploadUrl:'/api/playbook-upload',headers:{'x-admin-key':S.key},contentType:'audio/wav'}).then(function(r){ return {url:r.url,seconds:w.seconds}; }); }); })
   .then(function(a){ E.play.audio=a; dirty(); renderVn(); toast('Voice note added. Save the play to keep it.'); })
   .catch(function(err){ toast('Could not save the note'+(err&&err.message?': '+String(err.message).slice(0,80):'.'),true); renderVn(); });
 }
@@ -2295,7 +2295,7 @@ $('edSigRm').addEventListener('click',function(){ sigOf().photo=''; dirty(); ren
 $('edSigPh').addEventListener('click',function(){
   if(DEMO) return toast('Uploads are turned off in the demo.',true);
   var inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.onchange=function(){ var f=inp.files&&inp.files[0]; if(!f) return; if(f.size>10*1024*1024) return toast('Keep photos under 10MB.',true); $('edSigPh').textContent='...';
-    shrinkImage(f,600).then(function(blob){ var safe='signal-'+(f.name.replace(/\.[^.]+$/,'')||'photo').replace(/[^A-Za-z0-9._-]+/g,'-').slice(0,50)+'.jpg'; return import('https://esm.sh/@vercel/blob@2.8.2/client').then(function(m){ return m.upload('playbook/photos/'+(E.id||'new')+'/'+safe,blob,{access:'public',handleUploadUrl:'/api/playbook-upload',headers:{'x-admin-key':S.key},contentType:'image/jpeg'}); }); })
+    shrinkImage(f,600).then(function(blob){ var safe='signal-'+(f.name.replace(/\.[^.]+$/,'')||'photo').replace(/[^A-Za-z0-9._-]+/g,'-').slice(0,50)+'.jpg'; return import('/vendor/vercel-blob-client-2.8.2.js').then(function(m){ return m.upload('playbook/photos/'+(E.id||'new')+'/'+safe,blob,{access:'public',handleUploadUrl:'/api/playbook-upload',headers:{'x-admin-key':S.key},contentType:'image/jpeg'}); }); })
     .then(function(r){ sigOf().photo=r.url; dirty(); renderSig(); toast('Signal photo added. Save the play to keep it.'); }).catch(function(err){ toast('Upload failed'+(err&&err.message?': '+String(err.message).slice(0,80):'.'),true); renderSig(); }); };
   inp.click();
 });
@@ -2433,7 +2433,7 @@ $('edClipFile').addEventListener('change',function(){
   var box=$('edClip'); box.innerHTML='<div class="clipbox"><div class="nm">'+esc(f.name)+'</div><div class="sz" id="edClipPct">Uploading… 0%</div><div class="prog"><i id="edClipBar"></i></div></div>';
   var safe=f.name.replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,100)||'clip.mp4';
   var pathname='playbook/clips/'+(E.id||'new')+'/'+safe, play=E.play;
-  import('https://esm.sh/@vercel/blob@2.8.2/client').then(function(m){
+  import('/vendor/vercel-blob-client-2.8.2.js').then(function(m){
     return m.upload(pathname,f,{access:'public',handleUploadUrl:'/api/playbook-upload',headers:{'x-admin-key':S.key},contentType:f.type,multipart:f.size>20*1024*1024,onUploadProgress:function(p){ var pct=Math.round(p.percentage||0); var b=$('edClipBar'), t=$('edClipPct'); if(b) b.style.width=pct+'%'; if(t) t.textContent='Uploading… '+pct+'%'; }});
   }).then(function(r){
     if(E&&E.play===play){ if(play.clip&&play.clip.url) E.pendingDrop=play.clip; play.clip={url:r.url,pathname:r.pathname,name:f.name,size:f.size,type:f.type}; play.clip_link=''; E.newClip=play.clip; dirty(); renderClip(); toast('Uploaded. Save the play to keep it.'); }
@@ -2691,7 +2691,7 @@ $('loginForm').addEventListener('submit',function(e){
   e.preventDefault(); S.key=$('pw').value.trim(); S.offlineOk=false; var err=$('loginErr'); err.textContent='';
   reload().then(function(){ try{ sessionStorage.setItem(KEY_STORE,S.key); }catch(x){} showApp(); }).catch(function(x){ err.textContent=x&&x.code==='auth'?'Wrong passcode.':errText(x); });
 });
-$('logoutBtn').addEventListener('click',function(){ S.key=''; S.offlineOk=false; try{ sessionStorage.removeItem(KEY_STORE); }catch(e){} $('app').classList.add('hide'); $('loginWrap').classList.remove('hide'); $('pw').value=''; });
+$('logoutBtn').addEventListener('click',function(){ S.key=''; S.offlineOk=false; try{ sessionStorage.removeItem(KEY_STORE); localStorage.removeItem(SNAP_KEY); localStorage.removeItem(HASH_KEY); }catch(e){}   /* audit 12/3: Log out also drops this device's offline copy of the book and the password check, so a shared iPad keeps nothing (unsent changes in the outbox stay) */ $('app').classList.add('hide'); $('loginWrap').classList.remove('hide'); $('pw').value=''; });
 window.addEventListener('hashchange',function(){ if(!$('app').classList.contains('hide')) go(location.hash.slice(1)); });
 (function boot(){
   if('serviceWorker' in navigator&&!DEMO){ navigator.serviceWorker.register('/playbook-sw.js',{scope:'/playbook'}).catch(function(){}); }

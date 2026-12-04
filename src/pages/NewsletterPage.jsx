@@ -10,8 +10,10 @@ import { Spade, allGames, teamLogos, loadLive } from "../shared";
 import { LIMITS, weekLabelFor } from "../../api/_newsletter.js";
 
 const KEY_STORE = "aces-admin-key";
-const readLS = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
-const writeLS = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* ignore */ } };
+// The ADMIN password is kept for this tab only (sessionStorage), never on the device: audit 12/3,
+// it sat in localStorage with no expiry, readable by any script on the site. Old copies are purged.
+const readLS = (k) => { try { localStorage.removeItem(k); return sessionStorage.getItem(k) || ""; } catch { return ""; } };
+const writeLS = (k, v) => { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch { /* ignore */ } };
 const NY = "America/New_York";
 const dayLabel = (g) => (g && g.iso ? new Date(g.iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: NY }) : (g && g.date) || "");
 const SITE = "https://www.aceshoops.com";

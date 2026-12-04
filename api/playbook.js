@@ -57,7 +57,7 @@ async function whoOf(req) {
   if (!key) return { role: '' };
   // Locked out after too many wrong passwords: refuse every key, the admin one included, so the
   // lock can't be stepped around by guessing a different kind of password (audit 12/3).
-  if (await lockedOut(req)) return { role: '' };
+  if (await lockedOut(req, key)) return { role: '' };
   if (authed(req)) return { role: 'coach', head: true, name: 'Admin' };
   const s = await loadSettings();
   if (s.assistant_hash && ctEq(assistantHash(key), s.assistant_hash)) return { role: 'assistant', head: false, name: '' };

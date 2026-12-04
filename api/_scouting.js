@@ -31,7 +31,7 @@ export function validCode(c) { const n = normCode(c); return n.length >= CODE_MI
 /** "Grugan47!" from a name and a random digit string the caller supplies. */
 export function codeFor(name, digits) {
   const first = clip(name, LIMITS.name).split(/\s+/)[0].replace(/[^A-Za-z]/g, '') || 'Coach';
-  return `${first.charAt(0).toUpperCase()}${first.slice(1)}${String(digits).replace(/\D/g, '').slice(0, 4) || '7'}!`;
+  return `${first.charAt(0).toUpperCase()}${first.slice(1)}${String(digits).replace(/\D/g, '').slice(0, 6) || '7'}!`;
 }
 
 /** The staff roster as stored: [{ name, code }]. Names unique, codes unique

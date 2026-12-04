@@ -1157,7 +1157,9 @@ function embedUrl(u){
 function videoWatermark(){
   var t=esc((S.me?S.me.name:'')+'  '+stamp());
   var sv='<svg xmlns="http://www.w3.org/2000/svg" width="420" height="180"><text x="20" y="100" transform="rotate(-20 210 90)" font-family="Arial" font-size="16" font-weight="700" fill="#fff" fill-opacity=".16">'+t+'</text></svg>';
-  return 'url("data:image/svg+xml,'+encodeURIComponent(sv)+'")';
+  // single quotes: this lands inside a style="..." attribute, where double quotes cut it off (audit 12/3:
+  // the tiled name watermark never showed on videos). %27 keeps a name like O'Connell from closing it.
+  return "url('data:image/svg+xml,"+encodeURIComponent(sv).replace(/'/g,'%27')+"')";
 }
 function fmtT(sec){ sec=Math.round(sec); return Math.floor(sec/60)+':'+('0'+sec%60).slice(-2); }
 function renderMoments(p){

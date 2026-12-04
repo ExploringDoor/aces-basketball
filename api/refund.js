@@ -9,6 +9,7 @@ import { fbConfigured, fbAdminConfigured, fsGetMeta, fsPatchVerified } from './_
 import { sendMail, buildRefundEmail, ADMIN_EMAIL } from './_email.js';
 import { priceBreakdown } from './_clinic.js';
 import { refundStripe, refundSquare } from './_refund.js';
+import { keyGate } from './_staffauth.js';
 
 // Constant-time string compare (avoids leaking the passcode via timing).
 function ctEq(a, b) {
@@ -18,9 +19,8 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-function authed(req) {
-  const want = process.env.ADMIN_PASSWORD || '';
-  return !!want && ctEq(req.headers['x-admin-key'] || '', want);
+async function authed(req) {   // header only, never a URL query param; shared wrong-password lock
+  return keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]);
 }
 function safeId(id) { return /^[A-Za-z0-9_-]{1,128}$/.test(String(id || '')); }
 
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
   if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ error: 'admin_not_configured' });
-  if (!authed(req)) return res.status(401).json({ error: 'unauthorized' });
+  if (!(await authed(req))) return res.status(401).json({ error: 'unauthorized' });
   if (!fbConfigured() || !fbAdminConfigured()) return res.status(503).json({ error: 'db_not_configured' });
 
   const b = req.body || {};

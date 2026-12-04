@@ -7,7 +7,7 @@
 // The browser calls this with the admin passcode in x-admin-key (see playbook-admin.html).
 
 import { handleUpload } from '@vercel/blob/client';
-import { staffCodeName } from './_staffauth.js';
+import { staffCodeName, lockedOut } from './_staffauth.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -18,9 +18,10 @@ function ctEq(a, b) {
 }
 async function authed(req) {
   const key = String(req.headers['x-admin-key'] || '');
+  if (!key || await lockedOut(req, key)) return false;
   const want = process.env.ADMIN_PASSWORD || '';
   if (want && ctEq(key, want)) return true;
-  return !!(key && await staffCodeName(req, key));   // a coach's own password (same list as scouting)
+  return !!(await staffCodeName(req, key));   // counts a miss against the shared lock   // a coach's own password (same list as scouting)
 }
 
 export const CLIP = { maxBytes: 250 * 1024 * 1024, types: ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v'] };

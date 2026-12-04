@@ -20,6 +20,7 @@ import { fbConfigured, fbAdminConfigured, fsGet, fsGetMeta, fsCreate, fsPatchVer
 import { SHOOTATHON, computePledgeCents } from './_shootathon.js';
 import { sendMail, buildDonationDigestEmail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { buildSnapshot, targetOf, targetName } from './pledge.js';
+import { keyGate } from './_staffauth.js';
 
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const MARK_ID = '_digest_aces';                 // lives with the event docs (the rules already let the server write there)
@@ -38,7 +39,7 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-function isAdmin(req) { const a = process.env.ADMIN_PASSWORD || ''; return !!a && ctEq(req.headers['x-admin-key'] || '', a); }
+function isAdmin(req) { return keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]); }
 function isCron(req) { const c = process.env.CRON_SECRET || ''; return !!c && ctEq(req.headers['authorization'] || '', `Bearer ${c}`); }
 const ms = (iso) => { const t = Date.parse(String(iso || '')); return Number.isFinite(t) ? t : NaN; };
 const inWin = (t, a, b) => Number.isFinite(t) && t > a && t <= b;
@@ -126,8 +127,9 @@ export function digestFor(event, allPledges, sinceMs, untilMs, prevRaised = null
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const admin = isAdmin(req);
-  if (!admin && !isCron(req)) return res.status(401).json({ error: 'unauthorized' });
+  const cron = isCron(req);
+  const admin = !cron && await isAdmin(req);
+  if (!admin && !cron) return res.status(401).json({ error: 'unauthorized' });
   if (!(fbConfigured() && fbAdminConfigured())) return res.status(503).json({ error: 'not_configured' });
   const preview = admin && String((req.query || {}).preview || '') === '1';
   if (!preview && !(emailConfigured() && ADMIN_EMAIL)) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });

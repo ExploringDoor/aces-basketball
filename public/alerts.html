@@ -221,7 +221,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--gold)}
 
   /* ---------- coaches: who signed up (/alerts#admin) ---------- */
   var KEY = '', DATA = null, FILTER = 'All';
-  function getKey() { try { return sessionStorage.getItem('dba_admin_key') || localStorage.getItem('aces-admin-key') || ''; } catch (e) { return ''; } }
+  function getKey() { try { localStorage.removeItem('aces-admin-key'); return sessionStorage.getItem('dba_admin_key') || sessionStorage.getItem('aces-admin-key') || ''; } catch (e) { return ''; } }   // audit 12/3: the admin key lives for one tab, never on the device
   function api(method, body) {
     var opt = { method: method, headers: { 'x-admin-key': KEY } };
     if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }

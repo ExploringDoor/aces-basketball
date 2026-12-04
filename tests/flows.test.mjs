@@ -253,10 +253,11 @@ for (const variant of ['webhook first', 'confirm first', 'no event-loop latency 
 
 // ═════════════════════════════════════════════════════════════════════════
 group('3. Reconcile cron — finalizes paid-but-never-returned, abandons stale unpaid, never abandons on outage');
-await test('unauthorized → 401 and Firestore is never touched', async () => {
+await test('unauthorized → 401 and no registration data is touched (only the wrong-password counter)', async () => {
   const res = await call(reconcile, { headers: { authorization: 'Bearer nope' } });
   assert.equal(res.statusCode, 401);
-  assert.equal(fake.calls({ host: 'firestore' }).length, 0);
+  // audit 12/3: a wrong key now counts against the shared lock in ratelimits/; nothing else is read or written
+  assert.equal(fake.calls({ host: 'firestore' }).filter((c) => !/\/ratelimits\b|accounts:signInWithPassword|securetoken/.test(c.url)).length, 0);
 });
 let rec = {};
 await test('one pass: paid→finalized(+1 email), stale unpaid→abandoned, fresh/young/outage→untouched; list pagination exercised', async () => {

@@ -35,6 +35,7 @@ import { sendMail, emailConfigured } from './_email.js';
 import { PRODUCTS } from './_store.js';
 import { fundraiserSnapshot } from './pledge.js';
 import { UNSUB_TAG, LIMITS, normEmail, validEmail, cleanName, extractEmails, cleanContent, hasContent, weekLabelFor, buildNewsletterHtml, subjectFor, unsubscribePageHtml } from './_newsletter.js';
+import { keyGate } from './_staffauth.js';
 
 const SUBS = 'newsletter_subs';
 const SENDS = 'newsletter_sends';
@@ -50,7 +51,7 @@ function ctEq(a, b) {
   if (!x.length || x.length !== y.length) return false;
   return timingSafeEqual(x, y);
 }
-const isAdmin = (req) => !!process.env.ADMIN_PASSWORD && ctEq(req.headers['x-admin-key'], process.env.ADMIN_PASSWORD);
+const isAdmin = (req) => keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]);
 const secret = () => process.env.NEWSLETTER_SECRET || process.env.SENDGRID_API_KEY || '';
 export function tokenFor(email) { return createHmac('sha256', secret()).update(normEmail(email)).digest('base64url').slice(0, 22); }
 const tokenOk = (email, t) => !!secret() && ctEq(tokenFor(email), String(t || '').slice(0, 22));
@@ -151,7 +152,7 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     if (q.get('admin')) {
-      if (!isAdmin(req)) return json(res, 401, { error: 'unauthorized' });
+      if (!(await isAdmin(req))) return json(res, 401, { error: 'unauthorized' });
       if (!fbAdminConfigured()) return json(res, 503, { error: 'not_configured' });
       const [subscribers, sends] = await Promise.all([listSubs(), listSends()]);
       return json(res, 200, { subscribers, sends, emailReady: emailConfigured() });
@@ -194,7 +195,7 @@ export default async function handler(req, res) {
     return fromForm ? html(res, 200, unsubscribePageHtml({ email, token: '', state: 'done' })) : json(res, 200, { ok: true });
   }
 
-  if (!isAdmin(req)) return json(res, 401, { error: 'unauthorized' });
+  if (!(await isAdmin(req))) return json(res, 401, { error: 'unauthorized' });
   if (!fbAdminConfigured()) return json(res, 503, { error: 'not_configured' });
 
   if (action === 'check') return json(res, 200, { ok: true });

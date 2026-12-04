@@ -4,6 +4,7 @@
 // emails the alert subscribers for that group through /api/alerts.
 // Auth: Vercel cron sends `Authorization: Bearer <CRON_SECRET>`; an admin may hit it with x-admin-key.
 import { runFeedWatch } from './playbook.js';
+import { keyGate } from './_staffauth.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -12,15 +13,16 @@ function ctEq(a, b) {
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
-function authed(req) {
+async function authed(req) {
   const cron = process.env.CRON_SECRET || '';
-  if (cron && ctEq(req.headers['authorization'] || '', `Bearer ${cron}`)) return true;
-  const admin = process.env.ADMIN_PASSWORD || '';
-  return !!admin && ctEq(req.headers['x-admin-key'] || '', admin);
+  const auth = String(req.headers['authorization'] || '');
+  if (cron && ctEq(auth, `Bearer ${cron}`)) return true;   // the Vercel cron
+  // a person with the admin key (or a wrong cron header): the shared wrong-password lock
+  return keyGate(req, req.headers['x-admin-key'] || auth, [process.env.ADMIN_PASSWORD]);
 }
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!authed(req)) return res.status(401).json({ error: 'unauthorized' });
+  if (!(await authed(req))) return res.status(401).json({ error: 'unauthorized' });
   try {
     const r = await runFeedWatch();
     return res.status(200).json(r);

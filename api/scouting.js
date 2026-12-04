@@ -32,7 +32,7 @@ import { SITE_TAG } from './_site.js';
 import { LIMITS, normCode, codeKey, validCode, cleanAssignment, cleanReport, completeness, clip, isGameKey, SECTIONS, cleanStaffList } from './_scouting.js';
 // The staff list and the per-coach sign-in live in _staffauth.js, shared with
 // /api/practice so one password opens both coach tools.
-import { resolveAuth, newCode, saveStaff, staffFor, seesSignIns, loadSignIns } from './_staffauth.js';
+import { resolveAuth, newCode, saveStaff, staffFor, seesSignIns, loadSignIns, isOwner, OWNER_CODE_MIN } from './_staffauth.js';
 
 const ASSIGN = `scouting_meta/${SITE_TAG}_assignments`;
 const reportPath = (slug) => `scouting_reports/${SITE_TAG}_${slug}`;
@@ -104,6 +104,7 @@ export default async function handler(req, res) {
     } else if (body.action === 'staff_set') {
       const code = normCode(body.code);
       if (!validCode(code)) return json(res, 400, { error: 'bad_code' });
+      if (isOwner(list[i].name) && code.length < OWNER_CODE_MIN) return json(res, 400, { error: 'owner_code_short' });
       if (list.some((c, j) => j !== i && codeKey(c.code) === codeKey(code))) return json(res, 400, { error: 'code_taken' });
       list[i] = { name: list[i].name, code };
     } else {

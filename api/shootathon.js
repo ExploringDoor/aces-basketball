@@ -43,7 +43,7 @@ function ctEq(a, b) {
 async function authed(req) {
   const key = String(req.headers['x-admin-key'] || '');
   if (!key) return false;
-  if (await lockedOut(req)) return false;
+  if (await lockedOut(req, key)) return false;
   const want = process.env.ADMIN_PASSWORD || '';
   if (want && ctEq(key, want)) return true;
   return isOwner(await staffCodeName(req, key));
@@ -233,6 +233,7 @@ async function actionSendLinks(req, b) {
   if (!event) return { status: 400, body: { error: 'no_event' } };
   const mm = makesMap(event);
   const base = baseUrl(req);
+  if (b && b.id && !safeId(b.id)) return { status: 400, body: { error: 'bad_id' } };
   const list = (b && b.id) ? [await fsGet(`pledges/${b.id}`)].filter(Boolean) : await loadPledges();
   let invoiced = 0, emailed = 0, zero = 0, skipped = 0, failed = 0, remaining = 0, waiting = 0;
   const CAP = 150;

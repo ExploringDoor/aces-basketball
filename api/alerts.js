@@ -26,6 +26,7 @@ import { SITE_TAG } from './_site.js';
 import { sendMail, emailConfigured } from './_email.js';
 import { clientIp, emailKey, firstBlocked, HOUR, DAY } from './_ratelimit.js';
 import { TEAMS, UNSUB_TAG, normEmail, validEmail, cleanSignup, cleanTeams, cleanRole, mergeTeams, extractEmails, cleanNotice, recipientsFor, footerHtml, footerText, welcomeEmail, unsubscribePageHtml } from './_alerts.js';
+import { keyGate } from './_staffauth.js';
 
 const SUBS = 'alert_subs';
 const SENDS = 'alert_sends';
@@ -39,7 +40,7 @@ function ctEq(a, b) {
 }
 const baseSecret = () => process.env.NEWSLETTER_SECRET || process.env.SENDGRID_API_KEY || '';
 const alertsKey = () => process.env.ALERTS_KEY || (baseSecret() ? createHmac('sha256', baseSecret()).update('aces-schedule-alerts-v1').digest('base64url').slice(0, 32) : '');
-const isAdmin = (req) => !!process.env.ADMIN_PASSWORD && ctEq(req.headers['x-admin-key'], process.env.ADMIN_PASSWORD);
+const isAdmin = (req) => keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]);
 const isScript = (req, body) => !!alertsKey() && ctEq(req.headers['x-alerts-key'] || (body && body.key), alertsKey());
 export function tokenFor(email) { return createHmac('sha256', baseSecret()).update('alerts:' + normEmail(email)).digest('base64url').slice(0, 22); }
 const tokenOk = (email, t) => !!baseSecret() && ctEq(tokenFor(email), String(t || '').slice(0, 22));
@@ -128,7 +129,7 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     if (q.get('admin')) {
-      if (!isAdmin(req)) return json(res, 401, { error: 'unauthorized' });
+      if (!(await isAdmin(req))) return json(res, 401, { error: 'unauthorized' });
       if (!fbAdminConfigured()) return json(res, 503, { error: 'not_configured' });
       const [subscribers, sends] = await Promise.all([listSubs(), listSends()]);
       return json(res, 200, { subscribers, sends, emailReady: emailConfigured(), teams: TEAMS });
@@ -206,7 +207,7 @@ export default async function handler(req, res) {
     return json(res, 200, { ok: true, team: n.team, sent, failed, total: subs.length });
   }
 
-  if (!isAdmin(req)) return json(res, 401, { error: 'unauthorized' });
+  if (!(await isAdmin(req))) return json(res, 401, { error: 'unauthorized' });
   if (!fbAdminConfigured()) return json(res, 503, { error: 'not_configured' });
 
   if (action === 'key') return json(res, 200, { ok: true, key: alertsKey() });

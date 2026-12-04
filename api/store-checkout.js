@@ -14,6 +14,7 @@
 import { SITE_TAG, STATEMENT_SUFFIX } from './_site.js';
 import { fbConfigured, fbAdminConfigured, fsCreate, fsPatch, fsPatchVerified } from './_firestore.js';
 import { normalizeOrder, STORE } from './_store.js';
+import { clientIp, firstBlocked, HOUR } from './_ratelimit.js';
 
 const PROVIDER = (process.env.PAYMENT_PROVIDER || '').toLowerCase();
 function ready() {
@@ -70,6 +71,10 @@ export default async function handler(req, res) {
   const norm = normalizeOrder(req.body || {});
   if (!norm.ok) return res.status(400).json({ error: norm.error });
   if (!ready()) return res.status(503).json({ error: 'not_configured' });
+  // Each try makes an order record and a live Stripe checkout on the account the donations share:
+  // cap it per connection so a script can't flood either (audit 12/3).
+  const over = await firstBlocked([['store-ip', clientIp(req), 20, HOUR]]);
+  if (over) return res.status(429).json({ error: 'too_many' });
 
   const now = new Date().toISOString();
   const ip = String(req.headers['x-real-ip'] || (req.headers['x-forwarded-for'] || '').split(',')[0] || '').trim().slice(0, 60);

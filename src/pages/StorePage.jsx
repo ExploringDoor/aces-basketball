@@ -79,7 +79,8 @@ export default function StorePage() {
       });
       const d = await res.json().catch(() => ({}));
       if (res.ok && d.url) { window.location.href = d.url; return; }
-      if (res.status === 503 || d.error === "not_configured") setErr("The store isn't open for checkout just yet. Email aceshoops@gmail.com and we'll help.");
+      if (res.status === 429 || d.error === "too_many") setErr("Too many checkouts started from this connection. Wait a bit and try again, or email aceshoops@gmail.com.");
+      else if (res.status === 503 || d.error === "not_configured") setErr("The store isn't open for checkout just yet. Email aceshoops@gmail.com and we'll help.");
       else setErr("Something went wrong starting checkout. Please try again, or email aceshoops@gmail.com.");
     } catch (e) {
       setErr("Couldn't reach checkout. Check your connection and try again.");
