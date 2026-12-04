@@ -486,7 +486,7 @@ function wireShare(tmpl,title,fileBase){
   // QR code (library loaded from cdnjs; degrade gracefully if blocked)
   if(window.QRCode){ try{ new QRCode($('qrbox'),{text:tmpl.url,width:150,height:150,colorDark:'#16161a',colorLight:'#ffffff'}); }catch(e){} }
   if(!$('qrbox').firstChild){ $('qrbox').parentNode.style.display='none'; }
-  else { $('dlQr').addEventListener('click',function(){ var cv=$('qrbox').querySelector('canvas'); var img=$('qrbox').querySelector('img'); var url=cv?cv.toDataURL('image/png'):(img?img.src:''); if(!url) return; var a=document.createElement('a'); a.href=url; a.download=fileBase+'-shootathon-qr.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }); }
+  else { $('dlQr').addEventListener('click',function(){ var cv=$('qrbox').querySelector('canvas'); var img=$('qrbox').querySelector('img'); var url=cv?cv.toDataURL('image/png'):(img?img.src:''); if(!url) return; var a=document.createElement('a'); a.href=url; a.download=fileBase+'-fundraiser-qr.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a); }); }
 }
 
 function renderTeam(slug){

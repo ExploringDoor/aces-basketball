@@ -853,8 +853,8 @@ function quick(act,btn){
   if(act==='add') return addGiftModal();
   if(act==='copyMain') return copy(location.origin+'/donate.html','Donation page link copied');
   if(act==='copyAll'){ var ev=state.cfg.event, t=['Main page: '+location.origin+'/donate.html']; (ev.players||[]).forEach(function(p){ t.push(p.name+': '+location.origin+'/donate.html?player='+encodeURIComponent(p.slug)); }); return copy(t.join('\n'),'All links copied'); }
-  if(act==='csv') return csv((state.cfg&&state.cfg.pledges)||[],'aces-shootathon-donations.csv');
-  if(act==='csvFiltered') return csv(filtered(),'aces-shootathon-donations-filtered.csv');
+  if(act==='csv') return csv((state.cfg&&state.cfg.pledges)||[],'aces-fundraiser-donations.csv');
+  if(act==='csvFiltered') return csv(filtered(),'aces-fundraiser-donations-filtered.csv');
   if(act==='print'){ go('overview'); setTimeout(function(){ window.print(); },100); return; }
   if(act==='sync'){ if(blockDemo()) return; btn.disabled=true; toast('Checking with Stripe...'); api('sync',{}).then(function(d){ return loadConfig().then(function(){ toast('Checked '+(d.checked||0)+', '+(d.paid||0)+' newly paid'); }); }).catch(function(){ toast('Couldn\'t check right now.',true); }).then(function(){ btn.disabled=false; }); }
 }
