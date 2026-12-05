@@ -340,17 +340,23 @@ function playersOf(teamSlug){ return (CFG.players||[]).filter(function(p){return
 function perMakeLine(x){
   var o=(x&&typeof x==='object')?x:{per_make_cents:x}, c=o.per_make_cents, est=o.est_cents||0, n=(CFG&&CFG.est_makes)||66;
   if(!(c>0)) return '';
-  var group=!('team' in o)&&o.slug!==undefined||o.direct_cents!==undefined, raised=o.raised_cents||0, total=raised+est, goal=o.goal_cents||0;
-  var head=group?'If each player makes '+n+' of 100':'At '+n+' of 100 made';
-  return '<div class="permake">Plus <b>'+money(c)+'</b> pledged per made free throw'+
-    (est>0?'<span class="pm-est">'+head+': <b>+'+money(est)+'</b>'+(o.est_capped?' <em>'+(group?'(after caps)':'(capped)')+'</em>':'')+' = <b>'+money(total)+'</b> total'+
-      (goal>0&&total>=goal?' <span class="pm-over">Over the '+money(goal)+' goal</span>':'')+'</span>':'')+'</div>';
+  var group=!('team' in o)&&o.slug!==undefined||o.direct_cents!==undefined, raised=o.raised_cents||0;
+  if(!(est>0)) return '<div class="permake">Plus <b>'+money(c)+'</b> pledged per made free throw</div>';
+  // The big number above already counts the estimate (Adam, 12/5), so this line says what it is made of.
+  return '<div class="permake">'+(raised>0?'<b>'+money(raised)+'</b> given + ':'')+'<b>'+money(est)+'</b> in free throw pledges'+
+    '<span class="pm-est">'+money(c)+' per made free throw, counted '+(group?'as if each player makes '+n+' of 100':'at '+n+' of 100 made')+
+    (o.est_capped?' <em>'+(group?'(after caps)':'(capped)')+'</em>':'')+'</span></div>';
 }
+// What a player, team or the program shows as raised: money paid plus what the per free throw pledges
+// come to at 66 of 100 (Adam, 12/5: Colin "$200 raised" should say $266, for everyone). x is the
+// snapshot object; a plain number of cents (no estimate) passes through.
+function shownCents(raised,x){ return (raised||0)+((x&&typeof x==='object'&&x.est_cents>0)?x.est_cents:0); }
 function therm(raised,goal,small,perMake){
-  var met=goal>0&&(raised||0)>=goal;
-  var pct=goal>0?Math.min(100,Math.round((raised||0)/goal*100)):0;
+  raised=shownCents(raised,perMake);
+  var met=goal>0&&raised>=goal;
+  var pct=goal>0?Math.min(100,Math.round(raised/goal*100)):0;
   return '<div class="therm'+(small?' sm':'')+(met?' met':'')+'"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="tnums"><span><b>'+money(raised||0)+'</b> raised</span>'+(goal>0?(met?'<span class="met">Goal reached</span>':'<span><span class="pct">'+pct+'%</span> of '+money(goal)+'</span>'):'')+'</div>'+perMakeLine(perMake);
+    '<div class="tnums"><span><b>'+money(raised)+'</b> raised</span>'+(goal>0?(met?'<span class="met">Goal reached</span>':'<span><span class="pct">'+pct+'%</span> of '+money(goal)+'</span>'):'')+'</div>'+perMakeLine(perMake);
 }
 /* the gifts made to the whole program itself, not through a team or a player (Adam, 11/30: "a box there for
    entire program so it shows how much that is making") */
@@ -361,8 +367,9 @@ function programCard(){
     '<span class="go">Give to the program '+ic('i-arrow')+'</span></button>';
 }
 function goalCard(raised,goal,stats,btnHtml,perMake){
-  var met=goal>0&&(raised||0)>=goal, pct=goal>0?Math.min(100,Math.round((raised||0)/goal*100)):0;
-  return '<div class="goal"><div class="lbl">Raised so far</div><div class="raised">'+money(raised||0)+'</div>'+
+  raised=shownCents(raised,perMake);
+  var met=goal>0&&raised>=goal, pct=goal>0?Math.min(100,Math.round(raised/goal*100)):0;
+  return '<div class="goal"><div class="lbl">Raised so far</div><div class="raised">'+money(raised)+'</div>'+
     '<div class="of">'+(goal>0?(met?'<b>Goal reached!</b> The goal was '+money(goal)+'.':'<b>'+pct+'%</b> of the <b>'+money(goal)+'</b> goal'):'Every gift counts')+'</div>'+
     '<div class="therm'+(met?' met':'')+'"><i style="width:'+pct+'%"></i></div>'+perMakeLine(perMake)+
     (stats&&stats.length?'<div class="stats">'+stats.map(function(s){ return s[2]?'<button type="button" onclick="'+s[2]+'"><b>'+s[0]+'</b><span>'+s[1]+'</span></button>':'<div><b>'+s[0]+'</b><span>'+s[1]+'</span></div>'; }).join('')+'</div>':'<div style="height:22px"></div>')+
@@ -403,8 +410,8 @@ function recentPanel(filter,title){
     (more?'<button class="btn plain full seeall" type="button" data-more="'+more+'" onclick="setSupporters(!$(\'supporters\').classList.contains(\'all\'))">'+more+'</button>':'')+'</div>';
 }
 function leaderPanel(players,title){
-  var list=players.filter(function(p){return p.raised_cents>0;}).sort(function(a,b){return b.raised_cents-a.raised_cents;}).slice(0,8);
-  var rows=list.map(function(p,i){ return '<a class="lrow" href="?player='+encodeURIComponent(p.slug)+'"><span class="rank'+(i<3?' r'+(i+1):'')+'">'+(i+1)+'</span><span class="lname">'+esc(p.name)+(teamName(p.team)?'<small>'+esc(teamName(p.team))+'</small>':'')+'</span><span class="lamt">'+money(p.raised_cents)+'</span></a>'; }).join('');
+  var list=players.filter(function(p){return shownCents(p.raised_cents,p)>0;}).sort(function(a,b){return shownCents(b.raised_cents,b)-shownCents(a.raised_cents,a);}).slice(0,8);
+  var rows=list.map(function(p,i){ return '<a class="lrow" href="?player='+encodeURIComponent(p.slug)+'"><span class="rank'+(i<3?' r'+(i+1):'')+'">'+(i+1)+'</span><span class="lname">'+esc(p.name)+(teamName(p.team)?'<small>'+esc(teamName(p.team))+'</small>':'')+'</span><span class="lamt">'+money(shownCents(p.raised_cents,p))+'</span></a>'; }).join('');
   return '<div class="panel"><h3>'+(title||'Top fundraisers')+'</h3><div class="ps">The players leading the way.</div>'+(rows||'<div class="empty-note">No gifts yet. Yours could put a player on top.</div>')+'</div>';
 }
 function playerCard(p){
