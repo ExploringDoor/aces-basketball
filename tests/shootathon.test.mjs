@@ -201,6 +201,26 @@ await test("Adam's own coach password opens it; another coach's does not; guesse
   assert.equal((await as('Adam4821!', '192.0.2.99')).statusCode, 401);
 });
 
+group('the 66 of 100 estimate (Adam 12/4)');
+await test('per throw pledges show what they come to at 66 of 100, caps included, on the player, team and program', async () => {
+  fake.reset(); seedEvent();
+  await call(pledge, { method: 'POST', body: { ...okPer } });                                                    // $0.50, cap $100: $33
+  await call(pledge, { method: 'POST', body: { ...okPer, donor_email: 'cap@x.com', per_shot_cents: 100, cap_cents: 2000 } });   // $1, cap $20: $20
+  await call(pledge, { method: 'POST', body: { ...okPer, donor_email: 'sara@x.com', target_slug: 'sara-k', per_shot_cents: 25, cap_cents: 0 } }); // $0.25: $16.50
+  const s = (await call(pledge, {})).body;
+  assert.equal(s.est_makes, 66);
+  assert.equal(s.players.find((p) => p.slug === 'jimmy-d').est_cents, 3300 + 2000);
+  assert.equal(s.players.find((p) => p.slug === 'sara-k').est_cents, 1650);
+  assert.equal(s.teams.find((t) => t.slug === 'varsity').est_cents, 5300);
+  assert.equal(s.teams.find((t) => t.slug === 'jv').est_cents, 1650);
+  assert.equal(s.org.est_cents, 6950);
+  assert.equal(s.org.raised_cents, 0, 'an estimate never counts as raised');
+  // the event can change the number
+  const ev = fake.doc(EVENT_PATH); ev.est_makes = 80; fake.seed(EVENT_PATH, ev);
+  const s2 = (await call(pledge, {})).body;
+  assert.equal(s2.est_makes, 80); assert.equal(s2.players.find((p) => p.slug === 'sara-k').est_cents, 2000);
+});
+
 group('event day safety (audit 12/3)');
 await test('set_makes only touches the players sent: a second helper cannot zero the first one\'s team', async () => {
   fake.reset(); seedEvent();

@@ -125,15 +125,20 @@ async function createDonationCheckout({ pledgeId, amountCents, label, donorEmail
   return { url: d.url, patch: { stripe_session_id: d.id, stripe_payment_intent: d.payment_intent || '', payment_provider: 'stripe', site: SITE_TAG } };
 }
 
+const estMakesOf = (event) => { const n = intOrNull(event && event.est_makes); return n != null && n > 0 && n <= LIMITS.maxMakes ? n : SHOOTATHON.estMakes; };
+
 // ── Build the public snapshot with rolled-up raised totals ─────────────────
 export function buildSnapshot(event, pledges) {
-  const teams = (event.teams || []).map((t) => ({ slug: t.slug, name: t.name, goal_cents: t.goal_cents || 0, raised_cents: 0, per_make_cents: 0 }));
+  const teams = (event.teams || []).map((t) => ({ slug: t.slug, name: t.name, goal_cents: t.goal_cents || 0, raised_cents: 0, per_make_cents: 0, est_cents: 0 }));
   const teamBySlug = {}; teams.forEach((t) => { teamBySlug[t.slug] = t; });
-  const players = (event.players || []).map((p) => ({ slug: p.slug, name: p.name, team: p.team || '', blurb: p.blurb || '', goal_cents: p.goal_cents || 0, raised_cents: 0, per_make_cents: 0, makes: p.makes || 0 }));
+  const players = (event.players || []).map((p) => ({ slug: p.slug, name: p.name, team: p.team || '', blurb: p.blurb || '', goal_cents: p.goal_cents || 0, raised_cents: 0, per_make_cents: 0, est_cents: 0, makes: p.makes || 0 }));
   const playerBySlug = {}; players.forEach((p) => { playerBySlug[p.slug] = p; });
   // direct: gifts made to the whole program itself, not through a team or a player (the "Entire program"
   // box under Teams, Adam 11/30)
-  let orgRaised = 0, supporters = 0, directRaised = 0, directGifts = 0, orgPerMake = 0;
+  let orgRaised = 0, supporters = 0, directRaised = 0, directGifts = 0, orgPerMake = 0, orgEst = 0;
+  // what the per throw pledges come to if every player makes estMakes of 100: the real billing math
+  // (caps and limits), so it is what donors would actually be charged at that number (Adam, 12/4)
+  const estMakes = estMakesOf(event);
   const recent = [];
   for (const p of pledges) {
     if (p.status === 'canceled' || p.status === 'refunded' || p.status === 'removed') continue;
@@ -152,7 +157,8 @@ export function buildSnapshot(event, pledges) {
     if (p.kind === 'per_shot' && p.status === 'pledged' && tg.type === 'player') {
       const per = Math.min(Math.max(0, intOrNull(p.per_shot_cents) || 0), LIMITS.maxPerShotCents);
       const pl = playerBySlug[tg.slug];
-      if (per > 0 && pl) { pl.per_make_cents += per; orgPerMake += per; const tm = teamBySlug[pl.team]; if (tm) tm.per_make_cents += per; }
+      const est = computePledgeCents(p, estMakes);
+      if (per > 0 && pl) { pl.per_make_cents += per; pl.est_cents += est; orgPerMake += per; orgEst += est; const tm = teamBySlug[pl.team]; if (tm) { tm.per_make_cents += per; tm.est_cents += est; } }
     }
     if (amt > 0) {
       orgRaised += amt;
@@ -175,7 +181,8 @@ export function buildSnapshot(event, pledges) {
   }
   recent.sort((a, b) => String(b.created).localeCompare(String(a.created)));
   return {
-    org: { goal_cents: event.org_goal_cents || 0, raised_cents: orgRaised, per_make_cents: orgPerMake, direct_cents: directRaised, direct_gifts: directGifts },
+    org: { goal_cents: event.org_goal_cents || 0, raised_cents: orgRaised, per_make_cents: orgPerMake, est_cents: orgEst, direct_cents: directRaised, direct_gifts: directGifts },
+    est_makes: estMakes,
     teams, players,
     supporter_count: supporters,
     recent: recent.slice(0, 250),   // the whole list opens from the supporter count

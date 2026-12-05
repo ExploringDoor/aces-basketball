@@ -29,6 +29,9 @@ import { clip, stripTags, validEmail } from './_clinic.js';
 export const SHOOTATHON = {
   eventId: process.env.SHOOTATHON_EVENT_ID || 'fall-2026',
   title: 'LM Aces Free Throw Fundraiser',
+  // "What it would be" next to per throw pledges on the public page: each player makes this many of
+  // his 100 (Adam, 12/4: "if they made 66 of their 100 FTs"). The event doc's est_makes overrides it.
+  estMakes: 66,
   boosterName: process.env.BOOSTER_NAME || 'the Lower Merion Boys Basketball team',
   boosterEin: process.env.BOOSTER_EIN || '',
   // Default goals (the admin can override any of these in the event doc).
