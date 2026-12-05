@@ -99,7 +99,7 @@ button.chip .dn{transform:rotate(90deg);width:14px;height:14px}
 .permake{margin-top:8px;font-size:14px;color:var(--ink-2)}
 .permake b{font-family:'Oswald',sans-serif;font-weight:600;color:var(--mrn);font-size:16px}
 .goal .permake{margin-top:12px;font-size:15px}.goal .permake b{font-size:18px}
-.permake .pm-est{display:block;margin-top:3px;color:var(--ink-3);font-size:13px}.permake .pm-est b{font-size:14px;color:var(--ink)}.goal .permake .pm-est{font-size:14px}.goal .permake .pm-est b{font-size:16px}
+.permake .pm-est{display:block;margin-top:3px;color:var(--ink-3);font-size:13px}.permake .pm-est b{font-size:14px;color:var(--ink)}.permake .pm-est em{font-style:normal;color:var(--ink-3)}.permake .pm-over{display:inline-block;margin-left:4px;color:#1f7a3f;font-weight:700;white-space:nowrap}.goal .permake .pm-est{font-size:14px}.goal .permake .pm-est b{font-size:16px}
 /* sections */
 section.block{padding:64px 0}
 section.block.alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -335,13 +335,16 @@ function playersOf(teamSlug){ return (CFG.players||[]).filter(function(p){return
 /* per made free throw pledges aren't money yet (they're billed after the event), so they stay out of the
    bar and show as their own line under it (Adam, 12/3) */
 // x = a player, a team or the program from the snapshot (or a plain number of cents). Under the per throw
-// pledges: what they come to if each player makes 66 of his 100 (Adam, 12/4), from the server's billing math.
+// pledges: what they come to if each player makes 66 of his 100, from the server's billing math, and the
+// total with what's already raised (Adam, 12/4: "Mellet has over 1000 + 264, so put that total").
 function perMakeLine(x){
-  var c=(x&&typeof x==='object')?x.per_make_cents:x, est=(x&&typeof x==='object')?x.est_cents:0, n=(CFG&&CFG.est_makes)||66;
+  var o=(x&&typeof x==='object')?x:{per_make_cents:x}, c=o.per_make_cents, est=o.est_cents||0, n=(CFG&&CFG.est_makes)||66;
   if(!(c>0)) return '';
-  var each=x&&typeof x==='object'&&!('team' in x)?' each':'';
+  var group=!('team' in o)&&o.slug!==undefined||o.direct_cents!==undefined, raised=o.raised_cents||0, total=raised+est, goal=o.goal_cents||0;
+  var head=group?'If each player makes '+n+' of 100':'At '+n+' of 100 made';
   return '<div class="permake">Plus <b>'+money(c)+'</b> pledged per made free throw'+
-    (est>0?'<span class="pm-est">At '+n+' of 100 made'+each+': <b>'+money(est)+'</b></span>':'')+'</div>';
+    (est>0?'<span class="pm-est">'+head+': <b>+'+money(est)+'</b>'+(o.est_capped?' <em>'+(group?'(after caps)':'(capped)')+'</em>':'')+' = <b>'+money(total)+'</b> total'+
+      (goal>0&&total>=goal?' <span class="pm-over">Over the '+money(goal)+' goal</span>':'')+'</span>':'')+'</div>';
 }
 function therm(raised,goal,small,perMake){
   var met=goal>0&&(raised||0)>=goal;

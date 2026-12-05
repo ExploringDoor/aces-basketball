@@ -215,6 +215,12 @@ await test('per throw pledges show what they come to at 66 of 100, caps included
   assert.equal(s.teams.find((t) => t.slug === 'jv').est_cents, 1650);
   assert.equal(s.org.est_cents, 6950);
   assert.equal(s.org.raised_cents, 0, 'an estimate never counts as raised');
+  // a donor's cap cut it short: flagged so the page can say "(capped)" (Chris Mamo, 12/4: $0.25 a make, $5 cap)
+  assert.equal(s.players.find((p) => p.slug === 'jimmy-d').est_capped, true);
+  assert.equal(s.players.find((p) => p.slug === 'sara-k').est_capped, false);
+  assert.equal(s.teams.find((t) => t.slug === 'varsity').est_capped, true);
+  assert.equal(s.teams.find((t) => t.slug === 'jv').est_capped, false);
+  assert.equal(s.org.est_capped, true);
   // the event can change the number
   const ev = fake.doc(EVENT_PATH); ev.est_makes = 80; fake.seed(EVENT_PATH, ev);
   const s2 = (await call(pledge, {})).body;
