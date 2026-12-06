@@ -13,6 +13,7 @@ const galleries = [
     date: "December 4, 2026",
     coverId: "1h2LABU2Ce14Bks7kKEANoiWIBvLxy5ij",
     coverPos: "50% 30%",   // portrait shots: keep the heads in the wide card
+    credit: { name: "@nikiz.shots", url: "https://www.instagram.com/nikiz.shots" },   // Adam, 12/5/26
     ids: [
       "1ENp8QotHhyXGtK9NyskLFpELHXnE7yy_","1MoRohBqyLV27dYaa4u95zdOwNFY5SplJ","1xRH-CPVmeNsxaj982iqdpPx0Hp2MIo53",
       "1Zz1WkuuH_4ooJRHLyYRalpAuE2rnYO7h","1AVp5tmC2Wg22MMhAGVGCi63FDreWTuwb","1nJ36ZxRjR89hanXHEj8s-b6fq_NMLKbX",
@@ -115,6 +116,7 @@ export default function PhotosPage() {
                   <div style={{ padding: "12px 14px 14px" }}>
                     <div style={{ fontFamily: "'Oswald', sans-serif", fontSize: 16, fontWeight: 600, color: "#fff", lineHeight: 1.25 }}>{gallery.title.replace(/^LM vs\.? /, "vs. ")}</div>
                     <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 12.5, color: "rgba(255,255,255,0.5)", marginTop: 3 }}>{gallery.date} · {gallery.ids.length} photos</div>
+                    {gallery.credit && <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 12.5, color: "var(--gold)", marginTop: 3 }}>Photos by {gallery.credit.name}</div>}
                   </div>
                 </button>
               ))}
@@ -127,6 +129,11 @@ export default function PhotosPage() {
                 <div>
                   <div style={{ fontFamily: "'Oswald', sans-serif", fontSize: 18 }}>{galleries[openGallery].title}</div>
                   <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 2 }}>{galleries[openGallery].date}</div>
+                  {galleries[openGallery].credit && (
+                    <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 13, color: "rgba(255,255,255,0.6)", marginTop: 4 }}>
+                      Photos by <a href={galleries[openGallery].credit.url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)", textDecoration: "none", fontWeight: 600 }}>{galleries[openGallery].credit.name}</a>
+                    </div>
+                  )}
                 </div>
                 <button onClick={() => setOpenGallery(null)} style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", padding: "8px 20px", borderRadius: 6, cursor: "pointer", fontFamily: "'Source Sans 3', sans-serif", fontSize: 13 }}>Close ✕</button>
               </div>
