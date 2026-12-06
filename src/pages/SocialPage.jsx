@@ -1,8 +1,8 @@
 // pages/SocialPage.jsx
-// The feed is the live @acesbasketball profile from Instagram (shared/InstagramFeed.jsx):
+// The feed is the newest @acesbasketball posts, full picture + full caption (shared/InstagramPosts.jsx):
 // new posts show up on their own, nothing to edit here.
 import { FadeIn, Spade, Icon, instagram } from "../shared";
-import InstagramFeed from "../shared/InstagramFeed";
+import InstagramPosts from "../shared/InstagramPosts";
 
 export default function SocialPage() {
   return (
@@ -46,7 +46,7 @@ export default function SocialPage() {
             </div>
             {/* Live feed: the newest posts, straight from Instagram */}
             <div style={{ padding: 14 }}>
-              <InstagramFeed handle={instagram.handle} />
+              <InstagramPosts handle={instagram.handle} count={6} />
             </div>
           </div>
         </FadeIn>

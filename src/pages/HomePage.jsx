@@ -5,7 +5,7 @@ import { historyFor, historyDate } from "../shared/thisDay";
 import StoryModal from "../shared/StoryModal";
 import { programTotals as PT } from "../shared/programHistory";
 import { FadeIn, CountUp, Spade, Icon, news, nextGame, lastResult, computeRecord, gameTime, teamLogos, sponsors, instagram } from "../shared";
-import InstagramFeed from "../shared/InstagramFeed";
+import InstagramPosts from "../shared/InstagramPosts";
 
 const latestNews = [...news].sort((a, b) => (b.sortKey || 0) - (a.sortKey || 0));
 
@@ -350,9 +350,7 @@ export default function HomePage({ goTo }) {
               Follow @{instagram.handle}
             </a>
           </div>
-          <div style={{ maxWidth:760, margin:"0 auto" }}>
-            <InstagramFeed handle={instagram.handle} />
-          </div>
+          <InstagramPosts handle={instagram.handle} count={3} />
         </div>
       </section>
 

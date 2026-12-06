@@ -1,7 +1,7 @@
 // pages/NewsPage.jsx
 import { useState } from "react";
 import { FadeIn, Spade, Icon, news, instagram } from "../shared";
-import InstagramFeed from "../shared/InstagramFeed";
+import InstagramPosts from "../shared/InstagramPosts";
 import { titleStories } from "../shared/titleStories";
 import StoryModal from "../shared/StoryModal";
 
@@ -93,9 +93,7 @@ export default function NewsPage() {
             </div>
             <a href={instagram.url} target="_blank" rel="noopener noreferrer" style={{ fontFamily: "'Oswald',sans-serif", fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "var(--gold)", border: "1px solid rgba(201,164,74,0.4)", borderRadius: 8, padding: "10px 18px", textDecoration: "none", whiteSpace: "nowrap" }}>Follow on Instagram</a>
           </div>
-          <div style={{ maxWidth: 760, margin: "0 auto" }}>
-            <InstagramFeed handle={instagram.handle} />
-          </div>
+          <InstagramPosts handle={instagram.handle} count={6} />
         </div>
 
         <FadeIn delay={0.08}><NewsletterSignup /></FadeIn>
