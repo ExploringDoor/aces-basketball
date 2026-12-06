@@ -7,6 +7,31 @@ import GalleryModal from "../shared/GalleryModal";
 
 const galleries = [
   {
+    // Adam, 12/5/26: the Chester photos from his Drive folder "Lm vs Chester bb" (shared, anyone with the link).
+    season: "2026-27",
+    title: "LM vs Chester",
+    date: "December 4, 2026",
+    coverId: "1h2LABU2Ce14Bks7kKEANoiWIBvLxy5ij",
+    coverPos: "50% 30%",   // portrait shots: keep the heads in the wide card
+    ids: [
+      "1ENp8QotHhyXGtK9NyskLFpELHXnE7yy_","1MoRohBqyLV27dYaa4u95zdOwNFY5SplJ","1xRH-CPVmeNsxaj982iqdpPx0Hp2MIo53",
+      "1Zz1WkuuH_4ooJRHLyYRalpAuE2rnYO7h","1AVp5tmC2Wg22MMhAGVGCi63FDreWTuwb","1nJ36ZxRjR89hanXHEj8s-b6fq_NMLKbX",
+      "1dR1ArMelmmBBFO8SFGWGvgBHF4cgl7a5","1cmqfnCqo9mO3PAHC1a99u3pqJUM6K2uM","1tToNaBnor2lzNrP1O2jBC9jyBLd7oRkA",
+      "1abyczwk53nknBOZcmECZKa2sZHifvFMy","1sXTaXOmZ0hjnva0BlWjmWd-B4e1g1sRi","1m1XDHb2akil9hME0MHgC4alyoEOg8Y5j",
+      "10GPMCS5euF-Lb1MQY41gaITfkiosmr9G","1GzDrsirULBaVALByMHfigKfdxfIwNUt0","1vuWAHqRDRvYWBpUMv0GGHJY3h37_PgrB",
+      "16sg9ErssnNY9EWS_VNwfc_iSaSc0tmFb","1ixcY5RJJJPM1oPhSc81-BzZClH50k_zx","1WcZmxEsY1hldw9_L6qxoTXc54J6J6hYw",
+      "1ZzZzGg37vAuMPj_Ur0cQxf9EfUy8o2ob","1nNISDTq6fmG-fCoHwGHgumrXA-wQYbzo","1Lxah02DqooFFUL2DOwke7EU-vrW7isyf",
+      "17LjKVRXWoNYTSBpHzP8bemdwREDTJtLo","1ytlWmlY27BF6PyjspoYnGlnpawTksRJw","1SsKTtV1MSKJ9okYPYOXedpHZClRoWR8R",
+      "1zCLcvnMCUUjb1Tg-G8WQOTN3_2V7eLer","1GJV8Efg26aWwlHHvjj9KDIOi1xNhmSRx","1h2LABU2Ce14Bks7kKEANoiWIBvLxy5ij",
+      "1lybC_ORj2Nn11CYTHlkFkXwDyfzWRd0J","1YG3yoNC3apJTBHehwffWOsG8SlC_aYWJ","1fbZV9U9CqFTfknDfhZIqypA9as1eaTz8",
+      "1IR3YMwvlrsGhjmCA7JhfcBMfg9E0AVfx","1NB3pDP6frEBRvs4QaHqNN_vAUaPowYtX","1Xs9gRdPViNfpis8F8V_p0T-wdKnfJAqf",
+      "1a-SWgRWRlR7qvLqqC1Z4R0X6-L_VWFhG","1FF0tRTu3M5-C2lW4TukwO7UtQz558GMq","1OX3oYyjJaexSOjrdgai6rATdnm2o1fe8",
+      "1CZr_Rd5DT_D8R1AFHEeOZep4_GV8yyyw","1Lz3Sq_aIZd62lhMrsnDNut9jYp7eRUYi","1e85uA0gyEbH__BGHPosTi-gpvLLyKoFz",
+      "1CR_j0QZBxkrEAzDfNJC32hKwH2y-7iHL",
+    ],
+  },
+  {
+    season: "2025-26",
     title: "LM vs Conestoga",
     date: "January 28, 2026",
     coverId: "1Jk0yVNO5G48tm5JZdLAiTzglbpEGbfHM",
@@ -32,6 +57,9 @@ const galleries = [
   },
 ];
 
+// Our own albums by season, newest first (each is a block above the photographers' galleries).
+const ownSeasons = [...new Set(galleries.map((g) => g.season))];
+
 const toUrl = (id) => `https://lh3.googleusercontent.com/d/${id}=s800`;
 
 export default function PhotosPage() {
@@ -51,7 +79,7 @@ export default function PhotosPage() {
 
         {/* Jump to a season */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 28 }}>
-          {["2025-26", ...new Set(tomGalleries.map(t => t.season))].map(season => (
+          {[...new Set([...galleries.map(g => g.season), ...tomGalleries.map(t => t.season)])].map(season => (
             <button key={season} onClick={() => document.getElementById(`photos-${season}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} style={{
               fontFamily: "'Oswald', sans-serif", fontSize: 14, letterSpacing: 1, padding: "9px 16px", cursor: "pointer",
               color: "#fff", background: "rgba(132,0,54,0.25)", border: "1px solid rgba(201,164,74,0.4)", borderRadius: 8,
@@ -72,17 +100,18 @@ export default function PhotosPage() {
               To book a shoot: {tomContact.name}, <a href={`mailto:${tomContact.email}`} style={{ color: "var(--gold)", textDecoration: "none" }}>{tomContact.email}</a>, {tomContact.phone}. <a href={tomHome} target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)", textDecoration: "none" }}>All of his Lower Merion albums ›</a>
             </p>
           </FadeIn>
-          <div id="photos-2025-26" style={{ marginTop: 30, scrollMarginTop: 90 }}>
-            <div style={{ fontFamily: "'Oswald', sans-serif", fontSize: 20, fontWeight: 600, color: "#fff", marginBottom: 10 }}>2025-26</div>
+          {ownSeasons.map(season => (
+          <div key={season} id={`photos-${season}`} style={{ marginTop: 30, scrollMarginTop: 90 }}>
+            <div style={{ fontFamily: "'Oswald', sans-serif", fontSize: 20, fontWeight: 600, color: "#fff", marginBottom: 10 }}>{season}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: 10 }}>
-              {galleries.map((gallery, gi) => (
+              {galleries.map((gallery, gi) => gallery.season !== season ? null : (
                 <button key={gi} onClick={() => setOpenGallery(openGallery === gi ? null : gi)} style={{
                   display: "flex", flexDirection: "column", textAlign: "left", font: "inherit", color: "inherit", padding: 0, cursor: "pointer", overflow: "hidden", height: "100%", width: "100%",
                   background: "rgba(255,255,255,0.03)", border: openGallery === gi ? "1px solid var(--gold)" : "1px solid rgba(255,255,255,0.08)", borderRadius: 12, transition: "transform 0.15s ease, border-color 0.15s ease",
                 }}
                   onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-2px)"; }}
                   onMouseLeave={e => { e.currentTarget.style.transform = "none"; }}>
-                  <img src={toUrl(gallery.coverId)} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ width: "100%", aspectRatio: "3 / 2", objectFit: "cover", display: "block", background: "#16000c" }} />
+                  <img src={toUrl(gallery.coverId)} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ width: "100%", aspectRatio: "3 / 2", objectFit: "cover", objectPosition: gallery.coverPos || "50% 50%", display: "block", background: "#16000c" }} />
                   <div style={{ padding: "12px 14px 14px" }}>
                     <div style={{ fontFamily: "'Oswald', sans-serif", fontSize: 16, fontWeight: 600, color: "#fff", lineHeight: 1.25 }}>{gallery.title.replace(/^LM vs\.? /, "vs. ")}</div>
                     <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 12.5, color: "rgba(255,255,255,0.5)", marginTop: 3 }}>{gallery.date} · {gallery.ids.length} photos</div>
@@ -91,7 +120,7 @@ export default function PhotosPage() {
               ))}
             </div>
             {/* Expanded Gallery */}
-        {openGallery !== null && (
+        {openGallery !== null && galleries[openGallery].season === season && (
           <FadeIn>
             <div style={{ marginTop: 24, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 16, padding: "28px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
@@ -105,7 +134,7 @@ export default function PhotosPage() {
                 {galleries[openGallery].ids.map((id, idx) => (
                   <div key={idx} onClick={() => setLightbox({ galleryIndex: openGallery, photoIndex: idx })} style={{ aspectRatio: "1", overflow: "hidden", cursor: "pointer", background: "#1a1a1a", borderRadius: 4 }}>
                     <img
-                      src={toUrl(id)} loading="lazy" alt=""
+                      src={toUrl(id)} loading="lazy" alt="" referrerPolicy="no-referrer"
                       style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform 0.3s ease" }}
                       onMouseEnter={e => e.target.style.transform = "scale(1.08)"}
                       onMouseLeave={e => e.target.style.transform = "scale(1)"}
@@ -119,6 +148,7 @@ export default function PhotosPage() {
         )}
 
           </div>
+          ))}
 
           {[...new Set(tomGalleries.map(t => t.season))].map(season => (
             <div key={season} id={`photos-${season}`} style={{ marginTop: 30, scrollMarginTop: 90 }}>
