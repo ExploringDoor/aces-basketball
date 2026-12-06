@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#840036">
+<meta name="robots" content="noindex">
+<title>Aces Games Calendar | Lower Merion Aces Basketball</title>
+<meta name="description" content="Every Lower Merion Aces varsity game on your phone's calendar. Updates by itself.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.aceshoops.com/games-calendar">
+<meta property="og:title" content="Aces Varsity Games Calendar">
+<meta property="og:description" content="Every Aces varsity game on your phone's calendar. Tap to add. Updates by itself.">
+<meta property="og:image" content="https://www.aceshoops.com/og-image.png">
+<link rel="icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Adam, 12/5/26: a games only calendar he can give someone to follow on their iPhone.
+   The feed is /aces-varsity-games.ics, written at build time from the site schedule
+   (scripts/games-calendar.mjs), so it changes when the Schedule page changes. */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--mrn:#840036;--gold:#c9a44a;--bg:#0a0005;--line:rgba(255,255,255,.1);--card:rgba(255,255,255,.04);--txt:#f4f1f2;--m:rgba(255,255,255,.75);--dim:rgba(255,255,255,.55)}
+body{font-family:'Source Sans 3',sans-serif;background:var(--bg);color:var(--txt);-webkit-font-smoothing:antialiased;line-height:1.5;min-height:100vh}
+a{color:inherit}
+.nav{display:flex;justify-content:space-between;align-items:center;height:64px;padding:0 20px;border-bottom:1px solid var(--line)}
+.brand{text-decoration:none;display:flex;flex-direction:column;align-items:center}
+.brand b{font-family:'Anton',sans-serif;font-weight:400;font-size:24px;color:var(--gold);letter-spacing:3px;line-height:.9}
+.brand span{font-family:'Oswald',sans-serif;font-weight:600;font-size:10px;letter-spacing:6px;color:var(--dim)}
+.nav a.back{font-size:.85rem;color:var(--dim);text-decoration:none}
+.wrap{max-width:560px;margin:0 auto;padding:36px 16px 80px}
+.tag{font-family:'Oswald',sans-serif;font-weight:600;font-size:.74rem;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+h1{font-family:'Anton',sans-serif;font-weight:400;font-size:clamp(2.2rem,9vw,3rem);line-height:1.02;text-transform:uppercase}
+.lead{color:var(--m);margin:12px 0 26px;font-size:1.05rem}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;border-radius:14px;font-family:'Oswald',sans-serif;font-weight:600;font-size:1.05rem;letter-spacing:1.5px;text-transform:uppercase;text-decoration:none;border:0;cursor:pointer}
+.btn.main{background:var(--gold);color:#1a0010}
+.btn.alt{background:transparent;color:var(--txt);border:2px solid var(--line)}
+.btn svg{width:22px;height:22px;flex:none}
+.under{font-size:.9rem;color:var(--dim);text-align:center;margin:8px 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 18px;margin-top:26px}
+.q{font-family:'Oswald',sans-serif;font-weight:600;font-size:.8rem;letter-spacing:2px;text-transform:uppercase;color:var(--m);margin:0 0 12px}
+ol.steps{list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 12px 40px;color:var(--m)}
+ol.steps li:before{content:counter(s);position:absolute;left:0;top:-1px;width:28px;height:28px;border-radius:50%;background:var(--mrn);color:#fff;font-family:'Oswald',sans-serif;font-weight:600;display:flex;align-items:center;justify-content:center;font-size:.9rem}
+ol.steps b{color:var(--txt)}
+.tip{font-size:.9rem;color:var(--dim);margin-top:4px}
+.games{display:flex;flex-direction:column;gap:8px}
+.g{display:grid;grid-template-columns:62px 1fr;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.g .d{text-align:center;line-height:1.05}
+.g .d small{display:block;font-family:'Oswald',sans-serif;font-weight:600;font-size:.68rem;letter-spacing:2px;color:var(--gold);text-transform:uppercase}
+.g .d b{font-family:'Anton',sans-serif;font-weight:400;font-size:1.6rem}
+.g .t{font-weight:700}
+.g .w{font-size:.88rem;color:var(--dim)}
+.copied{color:var(--gold)}
+.foot{margin-top:28px;text-align:center;font-size:.9rem;color:var(--dim)}
+</style>
+</head>
+<body>
+<nav class="nav"><a class="brand" href="/"><b>ACES</b><span>BASKETBALL</span></a><a class="back" href="/schedule">Full schedule</a></nav>
+<main class="wrap">
+  <div class="tag">Lower Merion Varsity Basketball</div>
+  <h1>Aces games on your calendar</h1>
+  <p class="lead">Every varsity game, home and away, right in your phone's calendar. Games only, no practices. When a game moves, your calendar updates by itself.</p>
+
+  <a class="btn main" id="ios" href="webcal://www.aceshoops.com/aces-varsity-games.ics">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M12 14v5M9.5 16.5h5"/></svg>
+    Add to iPhone Calendar
+  </a>
+  <p class="under">Then tap <b>Subscribe</b>, then <b>Add</b>.</p>
+
+  <a class="btn alt" id="google" href="https://calendar.google.com/calendar/render?cid=webcal%3A%2F%2Fwww.aceshoops.com%2Faces-varsity-games.ics" target="_blank" rel="noopener">Add to Google Calendar</a>
+  <p class="under">For Android phones, or on a computer.</p>
+
+  <button class="btn alt" id="copy" type="button">Copy the calendar link</button>
+  <p class="under" id="copyNote">For Outlook or any other calendar: add a calendar "from a link" or "by URL" and paste it.</p>
+
+  <section class="card">
+    <h2 class="q">On an iPhone</h2>
+    <ol class="steps">
+      <li>Tap <b>Add to iPhone Calendar</b> above.</li>
+      <li>Tap <b>Subscribe</b>.</li>
+      <li>Tap <b>Add</b> in the top right corner. The games show up in your Calendar app as "LM Aces Varsity Games."</li>
+    </ol>
+    <p class="tip">Want a reminder before each game? On the iPhone go to Settings, Apps, Calendar, Default Alert Times. Subscribed calendars use that alert.</p>
+  </section>
+
+  <section class="card" id="upcoming" hidden>
+    <h2 class="q">Coming up</h2>
+    <div class="games" id="games"></div>
+  </section>
+
+  <p class="foot"><a href="/">aceshoops.com</a></p>
+</main>
+<script>
+(function(){
+  var FILE = '/aces-varsity-games.ics';
+  var host = location.host && /aceshoops\.com$|vercel\.app$/.test(location.host) ? location.host : 'www.aceshoops.com';
+  var https = 'https://' + host + FILE;
+  document.getElementById('ios').href = 'webcal://' + host + FILE;
+  document.getElementById('google').href = 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent('webcal://' + host + FILE);
+  document.getElementById('copy').onclick = function(){
+    var note = document.getElementById('copyNote');
+    var done = function(){ note.textContent = 'Copied: ' + https; note.className = 'under copied'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(https).then(done, function(){ note.textContent = https; });
+    else note.textContent = https;
+  };
+  // the next few games, read from the same file the calendar uses
+  fetch(FILE, { cache: 'no-store' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+    if (!t) return;
+    t = t.replace(/\r\n[ \t]/g, '');
+    var un = function(s){ return String(s || '').replace(/\\n/g, ' ').replace(/\\([,;\\])/g, '$1'); };
+    var list = [];
+    t.split('BEGIN:VEVENT').slice(1).forEach(function(e){
+      var get = function(k){ var m = e.match(new RegExp('\\n' + k + '(;[^:\\r\\n]*)?:([^\\r\\n]*)')); return m ? m[2] : ''; };
+      var s = get('DTSTART'), when, allDay = false;
+      var m = s.match(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)Z)?$/);
+      if (!m) return;
+      if (m[4]) when = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+      else { when = new Date(+m[1], +m[2] - 1, +m[3], 12); allDay = true; }
+      list.push({ when: when, allDay: allDay, title: un(get('SUMMARY')), loc: un(get('LOCATION')) });
+    });
+    var now = Date.now() - 3 * 3600000;
+    list = list.filter(function(g){ return g.when.getTime() >= now; }).sort(function(a, b){ return a.when - b.when; }).slice(0, 6);
+    if (!list.length) return;
+    var esc = function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+    var tz = { timeZone: 'America/New_York' };
+    document.getElementById('games').innerHTML = list.map(function(g){
+      var mon = g.when.toLocaleDateString('en-US', g.allDay ? { month: 'short' } : { month: 'short', timeZone: tz.timeZone });
+      var day = g.when.toLocaleDateString('en-US', g.allDay ? { day: 'numeric' } : { day: 'numeric', timeZone: tz.timeZone });
+      var time = g.allDay ? 'All day' : g.when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz.timeZone });
+      var place = g.loc.split(',')[0];
+      return '<div class="g"><div class="d"><small>' + esc(mon) + '</small><b>' + esc(day) + '</b></div><div><div class="t">' + esc(g.title) + '</div><div class="w">' + esc(time) + (place ? ' at ' + esc(place) : '') + '</div></div></div>';
+    }).join('');
+    document.getElementById('upcoming').hidden = false;
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>

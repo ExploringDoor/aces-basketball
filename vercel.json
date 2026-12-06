@@ -83,6 +83,19 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    },
+    {
+      "source": "/aces-varsity-games.ics",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/calendar; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -119,6 +132,11 @@
     {
       "source": "/alerts",
       "destination": "/alerts.html",
+      "permanent": false
+    },
+    {
+      "source": "/games-calendar",
+      "destination": "/games-calendar.html",
       "permanent": false
     }
   ],
