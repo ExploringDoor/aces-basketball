@@ -22,7 +22,7 @@ const REUSE_MS = 3 * 3600e3;          // hand out the same pass while it has 3+ 
 
 export const abConfigured = () => !!(process.env.AB_SITE_EMAIL && process.env.AB_SITE_PASSWORD);
 
-let tok = null, tokExp = 0, signing = null;
+let tok = null, tokExp = 0, signing = null, myUid = '';
 async function abToken() {
   if (tok && Date.now() < tokExp) return tok;
   if (signing) return signing;
@@ -33,7 +33,7 @@ async function abToken() {
     });
     if (!r.ok) throw new Error('ab_signin_' + r.status);
     const j = await r.json();
-    tok = j.idToken; tokExp = Date.now() + (Number(j.expiresIn || 3600) - 120) * 1000;
+    tok = j.idToken; tokExp = Date.now() + (Number(j.expiresIn || 3600) - 120) * 1000; myUid = j.localId || '';
     return tok;
   })();
   try { return await signing; } finally { signing = null; }
@@ -76,4 +76,48 @@ export async function attitudeUrl(shareId) {
   return `/attitude/?pass=${team}.${p.id}`;
 }
 
-export function _resetForTests() { tok = null; tokExp = 0; signing = null; teamMemo.clear(); passMemo.clear(); }
+// Final scores for the public site (Adam, 12/5/26: scores and the record should come "From the Attitude
+// Board"). Real games only, not scrimmages or practices, keyed by game day: { "2026-12-04": { opp, us, them } }.
+// The server reads them as a viewer with its own pass, the same way a signed-in player sees the board;
+// the board never lists viewers, and only the final score of each game leaves it.
+export const ACES_AB_TEAM = process.env.AB_TEAM_ID || 'Za34hXbZy822sz0zz6A5';
+export const FINALS_SINCE = '2026-08-01';      // this season's games only
+const FINALS_MS = 60e3;                        // read the board at most once a minute per server
+let finMemo = null, viewerPass = '';
+export async function attitudeFinals(team = ACES_AB_TEAM, since = FINALS_SINCE) {
+  if (!abConfigured() || !/^[A-Za-z0-9_-]{1,64}$/.test(team)) return null;
+  if (finMemo && finMemo.team === team && Date.now() - finMemo.at < FINALS_MS) return finMemo.finals;
+  const auth = { Authorization: 'Bearer ' + (await abToken()) };
+  const p = await passFor(team);
+  if (viewerPass !== team + '.' + p.id) {
+    const r = await globalThis.fetch(`${AB_DOCS}/teams/${encodeURIComponent(team)}/viewers/${encodeURIComponent(myUid)}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ fields: { pass: { stringValue: p.id }, at: { integerValue: String(Date.now()) } } }),
+    });
+    if (!r.ok) throw new Error('ab_viewer_' + r.status);
+    viewerPass = team + '.' + p.id;
+  }
+  const mask = ['status', 'type', 'date', 'opponent', 'us', 'them'].map((f) => 'mask.fieldPaths=' + f).join('&');
+  const finals = {};
+  let pageToken = '';
+  for (let page = 0; page < 5; page++) {
+    const r = await globalThis.fetch(`${AB_DOCS}/teams/${encodeURIComponent(team)}/games?pageSize=300&${mask}` + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''), { headers: auth });
+    if (!r.ok) throw new Error('ab_games_' + r.status);
+    const j = await r.json();
+    for (const d of j.documents || []) {
+      const f = d.fields || {};
+      const str = (k) => (f[k] && typeof f[k].stringValue === 'string' ? f[k].stringValue : '');
+      const num = (k) => { const v = f[k] && (f[k].integerValue ?? f[k].doubleValue); const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 250 ? n : null; };
+      const date = str('date'), type = str('type') || 'game', us = num('us'), them = num('them');
+      if (str('status') !== 'final' || type !== 'game' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < since) continue;
+      if (us === null || them === null || (us === 0 && them === 0)) continue;
+      if (!finals[date]) finals[date] = { opp: str('opponent').slice(0, 60), us, them };
+    }
+    pageToken = j.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  finMemo = { team, at: Date.now(), finals };
+  return finals;
+}
+
+export function _resetForTests() { tok = null; tokExp = 0; signing = null; myUid = ''; teamMemo.clear(); passMemo.clear(); finMemo = null; viewerPass = ''; }

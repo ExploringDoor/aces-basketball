@@ -1,7 +1,8 @@
 // pages/SocialPage.jsx
-// The grid embeds the 6 latest @acesbasketball posts live from Instagram.
-// To refresh which posts show, edit `instagramPosts` in shared/index.jsx.
-import { FadeIn, Spade, Icon, instagram, instagramPosts } from "../shared";
+// The feed is the live @acesbasketball profile from Instagram (shared/InstagramFeed.jsx):
+// new posts show up on their own, nothing to edit here.
+import { FadeIn, Spade, Icon, instagram } from "../shared";
+import InstagramFeed from "../shared/InstagramFeed";
 
 export default function SocialPage() {
   return (
@@ -43,20 +44,9 @@ export default function SocialPage() {
                 Follow
               </a>
             </div>
-            {/* Live post grid: the 6 latest posts embedded straight from Instagram */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14, padding: 14 }}>
-              {instagramPosts.map((code, i) => (
-                <div key={i} style={{ borderRadius: 10, overflow: "hidden", background: "#fff" }}>
-                  <iframe
-                    src={`https://www.instagram.com/${code}/embed`}
-                    title={`Instagram post ${i + 1}`}
-                    loading="lazy"
-                    scrolling="no"
-                    allowTransparency="true"
-                    style={{ width: "100%", height: 540, border: "none", display: "block" }}
-                  />
-                </div>
-              ))}
+            {/* Live feed: the newest posts, straight from Instagram */}
+            <div style={{ padding: 14 }}>
+              <InstagramFeed handle={instagram.handle} />
             </div>
           </div>
         </FadeIn>

@@ -1,6 +1,7 @@
 // pages/NewsPage.jsx
 import { useState } from "react";
-import { FadeIn, Spade, Icon, news } from "../shared";
+import { FadeIn, Spade, Icon, news, instagram } from "../shared";
+import InstagramFeed from "../shared/InstagramFeed";
 import { titleStories } from "../shared/titleStories";
 import StoryModal from "../shared/StoryModal";
 
@@ -81,6 +82,21 @@ export default function NewsPage() {
           <h2 className="section-title">News &amp;<br /><span style={{ color: "var(--gold)" }}>Recaps</span></h2>
           <div className="divider" />
         </FadeIn>
+
+        {/* Game previews and recaps: the live Instagram feed (Adam, 12/5/26). Not inside FadeIn:
+            a frame that starts hidden can measure wrong. */}
+        <div style={{ marginTop: 8, marginBottom: 34 }}>
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
+            <div>
+              <div style={{ fontFamily: "'Oswald',sans-serif", fontWeight: 600, fontSize: 12, letterSpacing: 3, textTransform: "uppercase", color: "var(--gold)" }}>Game previews &amp; recaps</div>
+              <div style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 15, color: "rgba(255,255,255,0.62)", marginTop: 4 }}>Straight from @{instagram.handle} on Instagram. New posts show up here on their own.</div>
+            </div>
+            <a href={instagram.url} target="_blank" rel="noopener noreferrer" style={{ fontFamily: "'Oswald',sans-serif", fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "var(--gold)", border: "1px solid rgba(201,164,74,0.4)", borderRadius: 8, padding: "10px 18px", textDecoration: "none", whiteSpace: "nowrap" }}>Follow on Instagram</a>
+          </div>
+          <div style={{ maxWidth: 760, margin: "0 auto" }}>
+            <InstagramFeed handle={instagram.handle} />
+          </div>
+        </div>
 
         <FadeIn delay={0.08}><NewsletterSignup /></FadeIn>
 

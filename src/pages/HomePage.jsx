@@ -4,7 +4,8 @@ import { titleStories } from "../shared/titleStories";
 import { historyFor, historyDate } from "../shared/thisDay";
 import StoryModal from "../shared/StoryModal";
 import { programTotals as PT } from "../shared/programHistory";
-import { FadeIn, CountUp, Spade, Icon, news, nextGame, lastResult, computeRecord, gameTime, teamLogos, sponsors } from "../shared";
+import { FadeIn, CountUp, Spade, Icon, news, nextGame, lastResult, computeRecord, gameTime, teamLogos, sponsors, instagram } from "../shared";
+import InstagramFeed from "../shared/InstagramFeed";
 
 const latestNews = [...news].sort((a, b) => (b.sortKey || 0) - (a.sortKey || 0));
 
@@ -335,6 +336,24 @@ export default function HomePage({ goTo }) {
           })}
         </div>
         <StoryModal story={histStory} onClose={() => setHistStory(null)} />
+      </section>
+
+      {/* Game previews and recaps: the live Instagram feed (Adam, 12/5/26: "can't you just put the IG feed in there?") */}
+      <section style={{ background:"#0a0005", padding:"60px 5%", borderTop:"1px solid rgba(132,0,54,0.18)" }}>
+        <div style={{ maxWidth:1100, margin:"0 auto" }}>
+          <div style={{ display:"flex", alignItems:"flex-end", justifyContent:"space-between", flexWrap:"wrap", gap:12, marginBottom:24 }}>
+            <div>
+              <div className="section-label">On Instagram <span style={{ flex:1, minWidth:40, height:1, background:"linear-gradient(90deg,rgba(201,164,74,0.5),transparent)" }} /></div>
+              <h2 style={{ fontFamily:"'Oswald',sans-serif", fontWeight:700, fontSize:"clamp(26px,3.6vw,40px)", textTransform:"uppercase", margin:0, lineHeight:1 }}>Previews &amp; Recaps</h2>
+            </div>
+            <a href={instagram.url} target="_blank" rel="noopener noreferrer" style={{ fontFamily:"'Oswald',sans-serif", fontSize:12, letterSpacing:2, textTransform:"uppercase", color:"var(--gold)", background:"transparent", border:"1px solid rgba(201,164,74,0.4)", borderRadius:8, padding:"11px 22px", textDecoration:"none", whiteSpace:"nowrap" }}>
+              Follow @{instagram.handle}
+            </a>
+          </div>
+          <div style={{ maxWidth:760, margin:"0 auto" }}>
+            <InstagramFeed handle={instagram.handle} />
+          </div>
+        </div>
       </section>
 
       {/* Latest from Aces Nation */}

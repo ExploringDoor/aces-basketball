@@ -4,6 +4,7 @@
 // ============================================================
 
 import { useState, useEffect, useRef } from "react";
+import { boardResult } from "./liveFinals.js";
 
 // ─── Hooks ───────────────────────────────────────────────────
 export const useInView = (threshold = 0.15) => {
@@ -375,18 +376,6 @@ export const instagram = {
   posts: "894",
   followers: "6.3K",
 };
-// The 6 latest @acesbasketball posts, embedded live from Instagram.
-// TO REFRESH: open instagram.com/acesbasketball, and for each of the newest
-// posts use the ⋯ menu → "Copy link". Paste just the code after /p/ or /reel/
-// (e.g. a link .../p/ABC123/ becomes "p/ABC123"). Keep the newest at the top.
-export const instagramPosts = [
-  "p/DZniQLXx-w1",
-  "reel/DWFSzyzEbUe",
-  "p/DWAahcvjVUm",
-  "p/DV1q09_kXyt",
-  "p/DU9lNumDf0T",
-  "p/DUreE8djU5_",
-];
 
 // ─── Schedule ─────────────────────────────────────────────────
 // Opponent logos (shared with the Central League page).
@@ -521,7 +510,8 @@ const codeStandings = standings.map((t) => ({ ...t }));
 export const live = { updated: null, loaded: false };
 export function applyLive(data) {
   const games = (data && data.games) || {};
-  const setResult = (g) => { const v = games[g.iso]; g.result = v ? { us: v.us, them: v.them } : (codeResults.get(g.iso) ?? null); };
+  const finals = (data && data.finals) || {};
+  const setResult = (g) => { const v = games[g.iso]; g.result = v ? { us: v.us, them: v.them } : (boardResult(finals, g) ?? codeResults.get(g.iso) ?? null); };
   schedule.forEach((m) => m.games.forEach(setResult));
   allGames.forEach(setResult);
   const st = (data && data.standings) || {};

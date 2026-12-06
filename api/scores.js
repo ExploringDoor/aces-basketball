@@ -12,7 +12,8 @@
 // the write and ifMatch let concurrent saves through), so don't go back to that.
 // Listing can lag a save by a few seconds; the saver's own response includes
 // its change, and the public GET is cached ~10s anyway.
-// GET  -> { games: { [iso]: { us, them, at } }, standings: { [team]: { confW, confL, w, l } }, updated }
+// GET  -> { games: { [iso]: { us, them, at } }, standings: { [team]: { confW, confL, w, l } }, updated,
+//          finals: { [day]: { opp, us, them } } }   finals = games finished on the Attitude Board (_attitude.js)
 // POST (header x-scores-key = SCORES_PASSCODE or ADMIN_PASSWORD)
 //   { action: "check" }                        verify the passcode
 //   { action: "set", iso, us, them }           save a final score
@@ -20,6 +21,7 @@
 //   { action: "standings", rows: { team: {...} } }   replace the league table
 import { put, list } from "@vercel/blob";
 import { keyGate } from './_staffauth.js';
+import { attitudeFinals } from './_attitude.js';
 
 const PREFIX = process.env.SCORES_PREFIX || "scores/live-"; // tests use their own prefix
 const TEAMS = ["Lower Merion", "Conestoga", "Garnet Valley", "Harriton", "Haverford", "Marple Newtown", "Penncrest", "Radnor", "Ridley", "Springfield", "Strath Haven", "Upper Darby"];
@@ -108,8 +110,14 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     try {
       const { data } = await readCurrent();
+      // final scores straight from the Attitude Board (scrimmages left out); a score typed on the
+      // phone page still wins. Never let the board slow the page down or break it.
+      let finals = {};
+      try {
+        finals = (await Promise.race([attitudeFinals(), new Promise((r) => setTimeout(() => r(null), 4000))])) || {};
+      } catch { finals = {}; }
       res.setHeader("Cache-Control", "public, s-maxage=10, stale-while-revalidate=30");
-      return res.status(200).json(data);
+      return res.status(200).json({ ...data, finals });
     } catch (e) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(502).json({ error: "read_failed" });
