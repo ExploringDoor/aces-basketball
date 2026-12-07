@@ -649,7 +649,8 @@ export const coachingStaff = [
   { name: "John Gallman", role: "Assistant Coach", since: "", photo: "/coaches/john-gallman.jpg", bio: "Veteran assistant coach helping guide the Aces alongside Coach Downer." },
   { name: "Matt Schwartz", role: "Assistant Coach", since: "", photo: "/coaches/matt-schwartz.jpg", bio: "Bringing energy and expertise to the Aces coaching staff." },
   { name: "Eric Montanari", role: "Assistant Coach", since: "", photo: "/coaches/eric-montanari.jpg", bio: "Instrumental in daily operations and development of Lower Merion's talent." },
-  { name: "Mike Lachs", role: "Assistant Coach", since: "", photo: "/coaches/mike-lachs.jpg", bio: "Dedicated assistant contributing to player development and game preparation." },
+  // Mike Lachs is off the staff for the 2026-27 season (Adam, 12/7/26). To bring him back:
+  // { name: "Mike Lachs", role: "Assistant Coach", since: "", photo: "/coaches/mike-lachs.jpg", bio: "Dedicated assistant contributing to player development and game preparation." },
 ];
 
 export const thousandPointClub = [
