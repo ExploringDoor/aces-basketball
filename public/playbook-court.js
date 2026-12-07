@@ -58,8 +58,12 @@
   /* ── play geometry ───────────────────────────────────────────────────── */
   function frame(play, i) { return (play.frames && play.frames[i]) || { pos: {}, moves: {}, ball: '' }; }
   // Everything that happens in action i (frames[i-1] → frames[i]).
+  // A step marked reset starts another option of the play ("if we can't get it into 5"): it jumps
+  // straight to its own spots, so nothing is drawn or animated from the step before it.
+  function isReset(play, i) { return i > 0 && !!frame(play, i).reset; }
   function action(play, i) {
     var A = frame(play, i - 1), B = frame(play, i), moves = [];
+    if (isReset(play, i)) return { moves: [], ball: null, passFirst: false, reset: true, win: { ball: [0, 1], moves: [0, 1] } };
     ALL.forEach(function (id) {
       var a = A.pos[id], b = B.pos[id];
       if (!a || !b || dist(a, b) < 3) return;
@@ -82,6 +86,7 @@
   function bez(m, t) { var u = 1 - t; return [u * u * m.a[0] + 2 * u * t * m.c[0] + t * t * m.b[0], u * u * m.a[1] + 2 * u * t * m.c[1] + t * t * m.b[1]]; }
   // Where every token and the ball are at time t (0..1) of action i.
   function stateAt(play, i, t) {
+    if (isReset(play, i)) return stillState(play, i);
     var A = frame(play, i - 1), B = frame(play, i), act = action(play, i), pos = {};
     var W = act.win.moves, tm = ease(clamp01((t - W[0]) / (W[1] - W[0])));
     // a move marked late waits for the others (a cutter waiting for his screen) and goes in the second half of the window
@@ -217,7 +222,7 @@
     return { names: names, me: me, scout: play.kind === 'scout' };
   }
   function ghostsSVG(play, i) {
-    if (i < 1 || isInk(play)) return '';
+    if (i < 1 || isInk(play) || isReset(play, i)) return '';
     var A = frame(play, i - 1), B = frame(play, i), s = '', scout = play.kind === 'scout';
     ALL.forEach(function (id) { if (A.pos[id] && (!B.pos[id] || dist(A.pos[id], B.pos[id]) >= 3)) s += tokenSVG(id, A.pos[id], { ghost: true, scout: scout }); });
     return s;
@@ -354,7 +359,7 @@
     if (isInk(play)) return '<svg viewBox="' + d.vb + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(play.name || 'Play') + '" style="display:block;width:100%;height:auto">' +
       courtSVG(play.court, 'wb') + '<g>' + inkBoardSVG(play, Math.min(i, Math.max(0, n - 1))) + '</g>' + watermark(uid, o.watermark, play.court) + '</svg>';
     return '<svg viewBox="' + d.vb + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(play.name || 'Play') + '" style="display:block;width:100%;height:auto">' +
-      courtSVG(play.court) + '<g>' + (i + 1 < n ? arrowsSVG(play, i + 1) : '') + '</g><g>' + tokensSVG(stillState(play, i), vo) + '</g>' + watermark(uid, o.watermark, play.court) + '</svg>';
+      courtSVG(play.court) + '<g>' + (i + 1 < n ? arrowsSVG(play, i + 1) : '') + '</g><g>' + tokensSVG(stillState(play, isReset(play, i + 1) ? i + 1 : i), vo) + '</g>' + watermark(uid, o.watermark, play.court) + '</svg>';
   }
 
   /* ── situations (keep in step with api/_playbook.js) ── */
@@ -698,7 +703,7 @@
 
   window.PBCourt = {
     C: C, R: R, OFF: OFF, DEF: DEF, ALL: ALL, dims: dims, courtSVG: courtSVG, action: action, stateAt: stateAt, stillState: stillState,
-    arrowsSVG: arrowsSVG, tokensSVG: tokensSVG, rims: rims, viewOpts: viewOpts, shortName: shortName, tokenSVG: tokenSVG, ballSVG: ballSVG, ghostsSVG: ghostsSVG, watermark: watermark,
+    arrowsSVG: arrowsSVG, isReset: isReset, tokensSVG: tokensSVG, rims: rims, viewOpts: viewOpts, shortName: shortName, tokenSVG: tokenSVG, ballSVG: ballSVG, ghostsSVG: ghostsSVG, watermark: watermark,
     SITUATIONS: SITUATIONS, ENDGAME_LEAVES: ENDGAME_LEAVES, GOAL_METRICS: GOAL_METRICS, goalValue: goalValue, goalPct: goalPct, goalMet: goalMet, goalFmt: goalFmt, SETS: SETS, FULL_SETS: FULL_SETS, DEF_SETS: DEF_SETS, manD: manD, samples: samples, diagram: diagram, duration: duration,
     INK: INK, INK_TOOLS: INK_TOOLS, isInk: isInk, inkStrokeSVG: inkStrokeSVG, inkFrameSVG: inkFrameSVG, inkBoardSVG: inkBoardSVG, inkMirror: inkMirror, inkCount: inkCount, smoothD: smoothD, nearestRim: nearestRim, dist: dist, lerp: lerp, esc: esc, Player: Player
   };

@@ -101,6 +101,7 @@ export function cleanPlay(p) {
       note: clip(stripTags(String((f && f.note) || '').trim()), LIMITS.frameNote),
     };
     if (mode === 'ink') { row.ink = cleanInk(f && f.ink, court); if (f && f.clear && out.length) row.clear = true; }
+    else if (f && f.reset && out.length) row.reset = true;   // starts another option: no arrows from the step before
     out.push(row);
   }
   if (mode === 'ink') { if (!out.some((f) => f.ink.length)) return { error: 'empty_board' }; }

@@ -914,6 +914,7 @@ body.assistant .coach-only,body.assistant [data-edit].btn,body.assistant [data-a
       <div class="sec"><span id="edStepTitle">Setup</span><span style="display:flex;gap:4px"><button class="iconbtn" type="button" id="edFrLeft" title="Move step earlier"><svg><use href="#i-left"/></svg></button><button class="iconbtn" type="button" id="edFrRight" title="Move step later"><svg><use href="#i-right"/></svg></button><button class="iconbtn" type="button" id="edFrDup" title="Duplicate step"><svg><use href="#i-copy"/></svg></button><button class="iconbtn" type="button" id="edFrDel" title="Delete step"><svg><use href="#i-trash"/></svg></button></span></div>
       <div class="fld"><label for="edFrNote">What happens</label><textarea class="inp" id="edFrNote" rows="2" placeholder="1 hits 4 at the elbow, 5 sets the flare screen"></textarea></div>
       <label class="switch ink-only" id="edClearWrap" style="margin-bottom:14px"><input type="checkbox" id="edClear"><span class="tr"></span><span class="tx"><b>Start with a clean board</b><span>Hides everything drawn on the steps before this one</span></span></label>
+      <label class="switch tok-only hide" id="edResetWrap" style="margin-bottom:14px"><input type="checkbox" id="edReset"><span class="tr"></span><span class="tx"><b>Start another option here</b><span>Like "if we can't get it into 5". Nothing is drawn from the step before, put everyone where this option starts</span></span></label>
       <div class="fld tok-only"><label for="edBall">Ball</label><select class="inp" id="edBall"></select><div class="help" id="edBallHelp"></div></div>
       <div class="fld hide" id="edPfFld"><label>Order</label><div class="pf"><button class="btn sm" type="button" data-pf="0">Move, then pass</button><button class="btn sm" type="button" data-pf="1">Pass, then move</button></div></div>
       <div id="edSel" class="sel-box hide">
@@ -2472,6 +2473,8 @@ function renderStepPanel(){
     $('edSelHelp').textContent=m?'Drag him again to change where he ends up.':'Drag him on the court to make him move this step.';
   }
   if(isInkEd()){ $('edStepHelp').innerHTML=inkStepHelp(); $('edClear').checked=!!f.clear; $('edClearWrap').classList.toggle('hide',E.at===0); return; }
+  $('edReset').checked=!!f.reset; $('edResetWrap').classList.toggle('hide',E.at===0);
+  if(f.reset&&E.at>0) bh.textContent='This step starts another option, so the ball just starts with who you pick here.';
   $('edStepHelp').innerHTML=E.at===0?'The setup is where everyone starts. Press Next step for the first thing that happens.':'Drag the players who move; the path you draw is the arrow. With the ball handler selected, tap a teammate to pass and the rim to shoot. Hold a player for cut, dribble, screen, waits, put back.'+(window.matchMedia&&window.matchMedia('(pointer:fine)').matches?'<div style="margin-top:8px"><span class="kbd">←</span><span class="kbd">→</span> steps · <span class="kbd">N</span> next step · <span class="kbd">1</span>…<span class="kbd">5</span> select · <span class="kbd">B</span> ball · <span class="kbd">C</span><span class="kbd">D</span><span class="kbd">S</span> cut, dribble, screen · <span class="kbd">⌫</span> put back · <span class="kbd">M</span> mirror · <span class="kbd">Space</span> preview · <span class="kbd">⌘Z</span> undo</div>':'');
 }
 $('edMoveTypes').addEventListener('click',function(e){ var b=e.target.closest('[data-mt]'); if(!b||!E.sel) return; var f=cur(); f.moves[E.sel]=Object.assign({},f.moves[E.sel]||{},{t:b.getAttribute('data-mt')}); dirty(); drawAll(); });
@@ -2642,6 +2645,7 @@ $('edInk').addEventListener('click',function(e){
   if((b=e.target.closest('[data-wbs]'))){ E.stamp=b.getAttribute('data-wbs'); E.tool='st'; renderInkBar(); hint(); return; }
   if(e.target.closest('#inkClr')){ var f=cur(); if(!(f.ink||[]).length) return toast('Nothing drawn on this step yet.'); f.ink=[]; dirty(); drawAll(); toast('Step cleared. Undo brings it back.'); }
 });
+$('edReset').addEventListener('change',function(){ if(isInkEd()||E.at===0) return; if(this.checked) cur().reset=true; else delete cur().reset; dirty(); drawAll(); });
 $('edClear').addEventListener('change',function(){ if(!isInkEd()||E.at===0) return; if(this.checked) cur().clear=true; else delete cur().clear; dirty(); drawAll(); });
 function drawInkCourt(){
   var play=E.play, d=PBCourt.dims(play.court);

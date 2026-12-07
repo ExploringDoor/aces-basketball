@@ -49,6 +49,14 @@ await test('a clean play survives intact', () => {
   assert.equal(r.play.frames[2].ball, 'rim');
   assert.deepEqual(r.play.frames[2].moves.O5, { t: 'screen', c: [270, 260] });
 });
+await test('a step can start another option (reset), never the setup, never a whiteboard', () => {
+  const r = cleanPlay({ ...PLAY, frames: [{ ...PLAY.frames[0], reset: true }, PLAY.frames[1], { ...PLAY.frames[0], reset: 'yes' }] });
+  assert.equal(r.play.frames[0].reset, undefined);
+  assert.equal(r.play.frames[1].reset, undefined);
+  assert.equal(r.play.frames[2].reset, true);
+  const ink = cleanPlay({ name: 'Board', mode: 'ink', frames: [{ ink: [{ k: 'pen', p: [1, 1, 2, 2] }] }, { reset: true, ink: [] }] });
+  assert.equal(ink.play.frames[1].reset, undefined);
+});
 await test('a whiteboard play keeps its strokes and nothing else', () => {
   const big = []; for (let i = 0; i < 900; i++) big.push(i % 500, (i * 7) % 420);
   const r = cleanPlay({ name: 'Board', mode: 'ink', court: 'half', frames: [
