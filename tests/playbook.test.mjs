@@ -435,6 +435,11 @@ await test('quiz results, game plan, practice and progress reach the player', as
   assert.equal(all.statusCode, 200);
   assert.deepEqual(all.body.reports.map((r) => r.key), ['radnor-20200110', 'radnor-20991201', 'radnor-20991220']);
   assert.equal(all.body.reports[1].day, '20991201'); assert.equal(all.body.reports[1].personnel[0].name, 'Smith');
+  assert.deepEqual(all.body.previews, {}, 'no season previews yet: an empty map');
+  fake.state.docs.set('scouting_meta/' + SITE_TAG + '_previews', { fields: toFirestore({ site: SITE_TAG, teams: { radnor: { opp: 'Radnor', headline: 'Hicke is back', text: 'From Hudl <b>', url: 'javascript:x' } } }), createTime: 'x', updateTime: 'x' });
+  const withPv = await call({ action: 'scout_reports' }, true);
+  assert.equal(withPv.body.previews.radnor.headline, 'Hicke is back', 'each team\'s season preview rides along');
+  assert.equal(withPv.body.previews.radnor.text, 'From Hudl b'); assert.equal(withPv.body.previews.radnor.url, '');
   assert.equal((await call({ action: 'scout_reports' })).statusCode, 401);
   assert.equal((await call({ action: 'scout_reports', token: tok })).statusCode, 401);
 });

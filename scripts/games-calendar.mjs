@@ -12,6 +12,7 @@
 // (strings, numbers, booleans, null), so it is evaluated on its own.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gamesFrom } from '../api/_scouting.js';
 
 export const ICS_FILE = 'aces-varsity-games.ics';
 export const CAL_NAME = 'LM Aces Varsity Games';
@@ -132,10 +133,20 @@ export function buildGamesIcs(games, now = new Date()) {
   return { ics: L.map(fold).join('\r\n') + '\r\n', events: n };
 }
 
-/** Build step: read the schedule from the site source and write dist/<ICS_FILE>. */
+// The games list for the coach Playbook's Scouting tab (Adam, 12/7: "a list of all of the teams that we
+// play and that you could easily click on it and see the season preview along with the scouting
+// report"). The playbook is a static page outside the React site, so it reads this file. Same game
+// ids as Scouting ("ridley-20261210"); the schedule is public on the site already.
+export const GAMES_JSON = 'aces-games.json';
+export function scheduleJson(games) {
+  return { games: gamesFrom(games, 0).map(({ key, slug, opp, iso, date, time, home, neutral, conf, venue, meeting, meetings }) => ({ key, slug, opp, iso, date, time, home, neutral, conf, venue, meeting, meetings })) };
+}
+
+/** Build step: read the schedule from the site source and write dist/<ICS_FILE> and dist/<GAMES_JSON>. */
 export function writeGamesCalendar(root, distDir) {
   const games = readSchedule(readFileSync(join(root, 'src', 'shared', 'index.jsx'), 'utf8'));
   const { ics, events } = buildGamesIcs(games);
   writeFileSync(join(distDir, ICS_FILE), ics);
+  writeFileSync(join(distDir, GAMES_JSON), JSON.stringify(scheduleJson(games)));
   return { events };
 }

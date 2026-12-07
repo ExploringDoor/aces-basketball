@@ -25,7 +25,7 @@
 //            save_plan { id?, plan } · delete_plan { id } · save_practice { id?, practice }
 //            delete_practice { id } · add_note { player_id, note } · delete_note { id }
 //            scout_report { opponent }   (reads the coaches' scouting report for the handoff)
-//            scout_reports {}   (every coaches' scouting report, read only, for the Scouting tab)
+//            scout_reports {}   (every coaches' scouting report + every team's season preview, read only, for the Scouting tab)
 //            save_drill { id?, drill } · delete_drill { id }   (the coach's own drills)
 //            save_game { id?, game } · delete_game { id }   (box scores, typed or from a Hudl export)
 
@@ -37,7 +37,7 @@ import { del as blobDel } from '@vercel/blob';
 import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { staffCodeName, isOwner, lockedOut, noteMiss } from './_staffauth.js';
 import { clip, stripTags } from './_clinic.js';
-import { slugOf as scoutSlug, completeness as scoutPct } from './_scouting.js';
+import { slugOf as scoutSlug, completeness as scoutPct, cleanPreviews } from './_scouting.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -676,7 +676,11 @@ async function adminAction(action, body) {
         .map((d) => { const key = d.id.slice(pre.length); return { key, day: key.slice(-8), opp: s(d.opp), overview: s(d.overview), offense: s(d.offense), defense: s(d.defense), special: s(d.special), plan: s(d.plan),
           personnel: arr(d.personnel), keys: arr(d.keys), matchups: arr(d.matchups), links: arr(d.links).filter((l) => /^https?:\/\//i.test(s(l))), updated_at: s(d.updated_at), updated_by: s(d.updated_by), pct: scoutPct(d) }; })
         .sort((a, b) => a.day.localeCompare(b.day)).slice(0, 80);
-      return { status: 200, body: { reports } };
+      // and the season preview of every team (scouting_meta/<site>_previews, see api/scouting.js), so
+      // the tab can list every opponent with its preview and its reports (Adam, 12/7)
+      let previews = {};
+      try { const pv = await fsGet(`scouting_meta/${SITE_TAG}_previews`); previews = cleanPreviews(pv && pv.teams); } catch { previews = {}; }
+      return { status: 200, body: { reports, previews } };
     }
     case 'set_feeds': {   // calendar feeds per group, see cleanFeeds
       const feeds = cleanFeeds(body.feeds);

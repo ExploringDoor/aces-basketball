@@ -3,7 +3,7 @@
 // Run: npm test   (or: node tests/calendar.test.mjs)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readSchedule, buildGamesIcs } from '../scripts/games-calendar.mjs';
+import { readSchedule, buildGamesIcs, scheduleJson } from '../scripts/games-calendar.mjs';
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -69,6 +69,16 @@ test('the uid stays the same when the time moves (phones update the event, no du
   const a = events(buildGamesIcs([{ opp: 'Radnor', home: true, iso: '2027-01-09T13:30:00-05:00' }]).ics)[0];
   const b = events(buildGamesIcs([{ opp: 'Radnor', home: true, iso: '2027-01-09T19:00:00-05:00' }]).ics)[0];
   assert.equal(field(a, 'UID'), field(b, 'UID'));
+});
+
+test('the games list for the coach Playbook: every game with the Scouting game ids, tournaments left out', () => {
+  const j = scheduleJson(readSchedule(SRC));
+  assert.ok(j.games.length > 10);
+  for (const g of j.games) { assert.match(g.key, /^[a-z0-9-]+-\d{8}$/); assert.ok(g.key.startsWith(g.slug + '-')); assert.ok(g.opp && g.iso); }
+  assert.ok(!j.games.some((g) => /cactus jam/i.test(g.opp)), 'no tournament rows');
+  const two = j.games.filter((g) => g.slug === 'garnet-valley');
+  assert.deepEqual(two.map((g) => [g.meeting, g.meetings]), two.map((_, i) => [i + 1, two.length]));
+  assert.deepEqual(Object.keys(j.games[0]).sort(), ['conf', 'date', 'home', 'iso', 'key', 'meeting', 'meetings', 'neutral', 'opp', 'slug', 'time', 'venue']);
 });
 
 console.log(`\ncalendar: ${pass} passed, ${fail} failed`);
