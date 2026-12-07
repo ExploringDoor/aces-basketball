@@ -44,6 +44,73 @@ function Logo({ opp, size = 36 }) {
   );
 }
 
+// Season previews (Adam, 12/7: "season previews of each central league team on city of basketball love
+// ... a link to each article along with a preview you generate"). We write them (scouting_meta previews);
+// coaches read them here and at the top of that team's reports. A team City of Basketball Love hasn't
+// previewed has no link, and its preview comes from our own numbers.
+const prevDate = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+};
+const prevSource = (p) => (p.url ? ["City of Basketball Love", prevDate(p.date)].filter(Boolean).join(" · ") : "Our notes · no City of Basketball Love preview yet");
+function PreviewBody({ p }) {
+  const muted = { fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", lineHeight: 1.5 };
+  const paras = String(p.text || "").split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      {p.headline && <div style={{ fontFamily: SANS, fontSize: 16, fontWeight: 600, color: "#fff", lineHeight: 1.45 }}>{p.headline}</div>}
+      {paras.map((t, i) => <p key={i} style={{ fontFamily: SANS, fontSize: 14.5, color: "rgba(255,255,255,0.8)", lineHeight: 1.6, margin: 0 }}>{t}</p>)}
+      {p.players.length > 0 && (
+        <div>
+          <div style={label}>Players to know</div>
+          <div style={{ display: "grid", gap: 7, marginTop: 7 }}>
+            {p.players.map((x, i) => (
+              <div key={i} style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.5, color: "rgba(255,255,255,0.75)" }}>
+                <span style={{ color: "var(--gold)", fontWeight: 600 }}>{x.name}</span>{x.note ? <span>{". "}{x.note}</span> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {p.vsUs && <div style={{ ...muted, color: "rgba(255,255,255,0.65)" }}>{p.vsUs}</div>}
+      {p.url ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          <a href={p.url} target="_blank" rel="noopener noreferrer" style={{ ...btn(true, true), display: "inline-block", textDecoration: "none" }}>Read the article</a>
+          <span style={muted}>{[p.title, p.author, prevDate(p.date)].filter(Boolean).join(" · ")}</span>
+        </div>
+      ) : <div style={muted}>City of Basketball Love hasn't previewed this team. This preview is from last season's Hudl games and the 2025-26 All-Central teams.</div>}
+    </div>
+  );
+}
+function Previews({ previews, games }) {
+  const [openSlug, setOpenSlug] = useState("");
+  // the team we play next first, then the rest of the league by their next game, us last
+  const next = {};
+  for (const g of games) if (!g.past && next[g.slug] == null) next[g.slug] = g;
+  const at = (slug) => (next[slug] ? next[slug].t : Infinity);
+  const list = Object.entries(previews).sort(([a, pa], [b, pb]) => (Number(pa.us) - Number(pb.us)) || (at(a) - at(b)) || pa.opp.localeCompare(pb.opp));
+  return (
+    <div style={{ display: "grid", gap: 0 }}>
+      {list.map(([slug, p]) => {
+        const isOpen = openSlug === slug;
+        return (
+          <div key={slug} style={{ borderTop: "1px solid rgba(255,255,255,0.08)", padding: "10px 0" }}>
+            <button aria-expanded={isOpen} onClick={() => setOpenSlug(isOpen ? "" : slug)} style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", background: "none", border: 0, padding: 0, color: "#fff", cursor: "pointer", textAlign: "left" }}>
+              <Logo opp={p.opp} size={34} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontFamily: OSW, fontSize: 17, textTransform: "uppercase", letterSpacing: 1 }}>{p.opp}{p.us ? <span style={{ color: "rgba(255,255,255,0.45)" }}> · us</span> : null}</div>
+                <div style={{ ...label, marginTop: 2, color: p.url ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.38)" }}>{prevSource(p)}{next[slug] ? ` · we play them ${dayLabel(next[slug])}` : ""}</div>
+              </div>
+              <span style={{ fontFamily: OSW, fontSize: 22, color: "var(--gold)", width: 20, textAlign: "center" }}>{isOpen ? "−" : "+"}</span>
+            </button>
+            {isOpen && <div style={{ marginTop: 12 }}><PreviewBody p={p} /></div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // Coach sign ins (Adam only: the API sends the log to the admin password or Adam's own). One row per
 // coach with their last sign in, then the most recent sign ins. A sign in = first use of a coach tool
 // (Scouting, Practice plans, Team Playbook) in 20 minutes.
@@ -94,6 +161,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const [hidePlayed, setHidePlayed] = useState(false);
   const [editStaff, setEditStaff] = useState(false);
   const [showSignins, setShowSignins] = useState(false);
+  const [showPrev, setShowPrev] = useState(false);
   const [newName, setNewName] = useState("");
   const [setting, setSetting] = useState({});
   const [pic, setPic] = useState(null);
@@ -143,6 +211,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center" }}>
         <button style={btn(true, true)} onClick={makePic} disabled={!data}>Share picture</button>
+        {data && data.previews && Object.keys(data.previews).length > 0 && <button style={btn(false, true)} onClick={() => setShowPrev(!showPrev)}>{showPrev ? "Close previews" : "Season previews"}</button>}
         <label style={{ ...label, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Just mine</label>
         <label style={{ ...label, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={hidePlayed} onChange={(e) => setHidePlayed(e.target.checked)} /> Hide played games</label>
       </div>
@@ -169,6 +238,13 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
         </div>
       )}
       {showSignins && data && Array.isArray(data.signins) && <SignIns log={data.signins} staff={staff} />}
+      {showPrev && data && data.previews && (
+        <div style={card}>
+          <div style={label}>Season previews</div>
+          <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", margin: "4px 0 6px", lineHeight: 1.5 }}>Every Central League team: City of Basketball Love's preview article and our own short preview. Tap a team. Each one also shows at the top of that team's game reports.</div>
+          <Previews previews={data.previews} games={games} />
+        </div>
+      )}
       {err && <div style={{ fontFamily: SANS, fontSize: 13, color: "#f87171" }}>{err}</div>}
       {rows.map((g) => {
         const a = asg(g.key);
@@ -350,10 +426,13 @@ function Report({ keyCode, user, game, earlier, onBack, onAuthFail }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [stale, setStale] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [showPv, setShowPv] = useState(true);
   const load = async () => {
     try {
       const d = await api(keyCode, user, null, `?opp=${encodeURIComponent(game.key)}`);
       const r = d.report || emptyReport(opp.opp);
+      setPreview(d.preview || null);
       setReport(r); setExpect(d.report ? d.report.updated_at : ""); setMeta(d.report ? { at: d.report.updated_at, by: d.report.updated_by } : null); setDirty(false); setStale(null);
     } catch (e) { if (e.message === "wrong_passcode") onAuthFail(); setMsg(ERR[e.message] || "Couldn't load the report."); }
   };
@@ -414,6 +493,19 @@ function Report({ keyCode, user, game, earlier, onBack, onAuthFail }) {
         <div style={{ ...card, borderColor: "rgba(201,164,74,0.45)", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.8)", flex: 1, minWidth: 200 }}>There's already a report on {game.opp} from another game. Start from it?</div>
           {earlier.map((g) => <button key={g.key} style={btn(true, true)} onClick={() => copyFrom(g)}>Use the {dayLabel(g)} report</button>)}
+        </div>
+      )}
+
+      {preview && (
+        <div style={{ ...card, borderColor: "rgba(201,164,74,0.35)" }}>
+          <button aria-expanded={showPv} onClick={() => setShowPv(!showPv)} style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, background: "none", border: 0, padding: 0, color: "#fff", cursor: "pointer", textAlign: "left" }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ ...label, color: "var(--gold)" }}>Season preview</div>
+              <div style={{ ...label, marginTop: 2 }}>{prevSource(preview)}</div>
+            </div>
+            <span style={{ fontFamily: OSW, fontSize: 22, color: "var(--gold)" }}>{showPv ? "−" : "+"}</span>
+          </button>
+          {showPv && <div style={{ marginTop: 12 }}><PreviewBody p={preview} /></div>}
         </div>
       )}
 

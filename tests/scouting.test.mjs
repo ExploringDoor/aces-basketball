@@ -263,5 +263,29 @@ await test("Adam's password opens everything, so a typed-in one must be 10+ char
   r = await call({ body: { action: 'staff_code', name: 'Adam' } });
   assert.match(r.body.staff.find((c) => c.name === 'Adam').code, /^Adam\d{6}!$/);
 });
+await test('season previews: cleaned, on the board, and the right team on each game report; none is fine', async () => {
+  let r = await call({ method: 'GET' });
+  assert.deepEqual(r.body.previews, {}, 'no previews doc yet: an empty list, the board still loads');
+  fake.seed('scouting_meta/aces_previews', { site: 'aces', teams: {
+    'garnet-valley': { opp: 'Garnet Valley', url: 'https://www.cityofbasketballlove.com/news_article/show/1370089', title: 'Prepping', date: '2026-11-14',
+      headline: 'All five back', text: 'One.\n\nTwo <script>', players: [{ name: '#21 Grayson Golek', note: 'MVP' }, { note: 'no name' }], vsUs: 'L 60-69' },
+    'harriton': { opp: 'Harriton', url: 'javascript:alert(1)', text: 'From Hudl' },
+    '../bad': { opp: 'Bad' },
+    'lower-merion': { opp: 'Lower Merion', us: true, url: 'https://www.cityofbasketballlove.com/news_article/show/1370259' }
+  } });
+  r = await call({ method: 'GET' });
+  assert.deepEqual(Object.keys(r.body.previews).sort(), ['garnet-valley', 'harriton', 'lower-merion']);
+  const gv = r.body.previews['garnet-valley'];
+  assert.equal(gv.text, 'One.\n\nTwo script', 'no tags');
+  assert.deepEqual(gv.players, [{ name: '#21 Grayson Golek', note: 'MVP' }], 'a player with no name is dropped');
+  assert.equal(r.body.previews.harriton.url, '', 'only https links');
+  assert.equal(r.body.previews['lower-merion'].us, true);
+  r = await call({ method: 'GET', query: '?opp=garnet-valley-20261215' });
+  assert.equal(r.body.preview.opp, 'Garnet Valley');
+  assert.equal(r.body.preview.vsUs, 'L 60-69');
+  r = await call({ method: 'GET', query: '?opp=chester-20261204' });
+  assert.equal(r.body.preview, null, 'a team with no preview');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -8,6 +8,8 @@
 //   scouting_meta/aces_staff          { site, names: [...] }
 //   scouting_meta/aces_assignments    { site, map: { [game]: { scout, helper, status } } }
 //   scouting_reports/aces_<game>      { site, opp, <sections>, personnel, keys, matchups, links, updated_at, updated_by }
+//   scouting_meta/aces_previews       { site, teams: { [team]: { opp, title, url, headline, text, players, vsUs, ... } } }
+//                                     season previews (Adam, 12/7), written by us, read only here
 // <game> is one game, "conestoga-20261208" (gameKey in _scouting.js). Adam, 11/14: two games
 // against the same team can have different scouts, so everything is per game.
 //
@@ -17,8 +19,8 @@
 // list and hands out codes. Adam, 11/6: "each coach to have their own
 // password", replacing the shared scores passcode here.
 //
-// GET  ?opp=<game>  -> { report, updated_at }      one game's report
-// GET               -> { me, staff, assignments, reports: { [slug]: { updated_at, updated_by, pct } } }
+// GET  ?opp=<game>  -> { report, preview }        one game's report, and that team's season preview
+// GET               -> { me, staff, assignments, reports: { [slug]: { updated_at, updated_by, pct } }, previews }
 //                      staff carries codes only for the admin; signins (coach sign in log) only for
 //                      the admin password or Adam's own
 // POST { action: "check" }                                 -> { ok, me }
@@ -29,13 +31,18 @@
 //                                                       a newer save answers 409 stale
 import { fbAdminConfigured, fsGet, fsPatch, fsList } from './_firestore.js';
 import { SITE_TAG } from './_site.js';
-import { LIMITS, normCode, codeKey, validCode, cleanAssignment, cleanReport, completeness, clip, isGameKey, SECTIONS, cleanStaffList } from './_scouting.js';
+import { LIMITS, normCode, codeKey, validCode, cleanAssignment, cleanReport, completeness, clip, isGameKey, SECTIONS, cleanStaffList, cleanPreviews, teamOfGame } from './_scouting.js';
 // The staff list and the per-coach sign-in live in _staffauth.js, shared with
 // /api/practice so one password opens both coach tools.
 import { resolveAuth, newCode, saveStaff, staffFor, seesSignIns, loadSignIns, isOwner, OWNER_CODE_MIN } from './_staffauth.js';
 
 const ASSIGN = `scouting_meta/${SITE_TAG}_assignments`;
 const reportPath = (slug) => `scouting_reports/${SITE_TAG}_${slug}`;
+const PREVIEWS = `scouting_meta/${SITE_TAG}_previews`;
+// a missing or unreadable previews doc never breaks the board
+async function loadPreviews() {
+  try { const d = await fsGet(PREVIEWS); return cleanPreviews(d && d.teams); } catch { return {}; }
+}
 const SLUG_RE = /^[a-z0-9-]{1,80}$/; // a game id, "conestoga-20261208"
 
 const json = (res, code, body) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(body)); };
@@ -64,16 +71,16 @@ export default async function handler(req, res) {
     const slug = url.searchParams.get('opp') || '';
     if (slug) {
       if (!SLUG_RE.test(slug)) return json(res, 400, { error: 'bad_opp' });
-      const d = await fsGet(reportPath(slug));
-      return json(res, 200, { report: stripReport(d) });
+      const [d, previews] = await Promise.all([fsGet(reportPath(slug)), loadPreviews()]);
+      return json(res, 200, { report: stripReport(d), preview: previews[teamOfGame(slug)] || null });
     }
-    const [assignments, reports] = await Promise.all([loadAssignments(), fsList('scouting_reports')]);
+    const [assignments, reports, previews] = await Promise.all([loadAssignments(), fsList('scouting_reports'), loadPreviews()]);
     const summary = {};
     for (const d of reports) {
       if (d.site !== SITE_TAG || typeof d.id !== 'string' || !d.id.startsWith(`${SITE_TAG}_`)) continue;
       summary[d.id.slice(SITE_TAG.length + 1)] = { updated_at: d.updated_at || '', updated_by: d.updated_by || '', pct: completeness(d) };
     }
-    const out = { me: { name: auth.name, role: auth.role }, staff: staffFor(auth), assignments, reports: summary };
+    const out = { me: { name: auth.name, role: auth.role }, staff: staffFor(auth), assignments, reports: summary, previews };
     if (seesSignIns(auth.role, auth.name)) out.signins = await loadSignIns();   // Adam only
     return json(res, 200, out);
   }

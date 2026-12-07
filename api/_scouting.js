@@ -232,3 +232,41 @@ ${rows ? `<h2>Their personnel</h2><table><tr><th>#</th><th>Player</th><th>Tenden
 ${matchups ? `<h2>Matchups</h2><table><tr><th>Aces</th><th>Them</th><th>Note</th></tr>${matchups}</table>` : ''}
 <script>window.onload=function(){window.print()}</script></body></html>`;
 }
+
+// ── Season previews ────────────────────────────────────────────────────────
+// Adam, 12/7: "look for season previews of each central league team on city of basketball love
+// ... under scouting needs to be a link to each article along with a preview you generate".
+// One doc, scouting_meta/<site>_previews { site, teams: { [team slug]: preview }, updated_at },
+// written by us, read by every coach on the Scouting board and at the top of that team's reports.
+// A team with no City of Basketball Love article has no url, and its preview comes from our own
+// numbers (Hudl) instead. text = short paragraphs split by a blank line.
+export const PREVIEW_LIMITS = { teams: 20, title: 160, source: 80, author: 60, headline: 300, text: 3000, players: 12, player: 60, note: 300, vsUs: 160 };
+export function cleanPreview(p) {
+  if (!p || typeof p !== 'object') return null;
+  const s = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n);
+  const L = PREVIEW_LIMITS;
+  const url = s(p.url, LIMITS.link);
+  const out = {
+    opp: s(p.opp, LIMITS.opp), us: p.us === true,
+    title: s(p.title, L.title), source: s(p.source, L.source), author: s(p.author, L.author),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) ? String(p.date) : '',
+    url: /^https:\/\/[^\s]+$/i.test(url) ? url : '',
+    headline: s(p.headline, L.headline), text: s(p.text, L.text),
+    players: (Array.isArray(p.players) ? p.players : []).slice(0, L.players)
+      .map((x) => ({ name: s(x && x.name, L.player), note: s(x && x.note, L.note) })).filter((x) => x.name),
+    vsUs: s(p.vsUs, L.vsUs),
+  };
+  return out.opp ? out : null;
+}
+export function cleanPreviews(teams) {
+  const out = {};
+  if (!teams || typeof teams !== 'object' || Array.isArray(teams)) return out;
+  for (const [slug, p] of Object.entries(teams).slice(0, PREVIEW_LIMITS.teams)) {
+    if (!/^[a-z0-9-]{1,60}$/.test(slug)) continue;
+    const c = cleanPreview(p);
+    if (c) out[slug] = c;
+  }
+  return out;
+}
+/** "conestoga-20261208" -> "conestoga": the team a game key belongs to */
+export const teamOfGame = (key) => String(key || '').replace(/-\d{8}$/, '');
