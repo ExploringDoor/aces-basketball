@@ -49,10 +49,6 @@
     {
       "path": "/api/college-weekly",
       "schedule": "0 11,12 * * 1"
-    },
-    {
-      "path": "/api/college-weekly?asof=2026-12-07T12:00:00Z",
-      "schedule": "0 21 8 12 *"
     }
   ],
   "headers": [
