@@ -12,7 +12,7 @@
 // The per-shot charge is always recomputed server-side from the stored pledge × admin-entered makes.
 
 import { SITE_TAG, STATEMENT_SUFFIX } from './_site.js';
-import { fbConfigured, fbAdminConfigured, fsGet, fsCreate, fsQuery, fsPatch, fsPatchVerified } from './_firestore.js';
+import { fbConfigured, fbAdminConfigured, fsGet, fsCreate, fsQuery, fsQueryStrict, fsPatch, fsPatchVerified } from './_firestore.js';
 import { SHOOTATHON, LIMITS, intOrNull, normalizePledge, pledgeDescription, computePledgeCents, coverFeeCents } from './_shootathon.js';
 import { sendMail, buildPledgeEmail, emailConfigured } from './_email.js';
 import { clientIp, emailKey, firstBlocked, HOUR, DAY } from './_ratelimit.js';
@@ -200,8 +200,8 @@ export function buildSnapshot(event, pledges) {
 export async function fundraiserSnapshot() {
   const event = await loadEvent();
   if (!event || !event.open) return null;
-  let pledges = [];
-  try { pledges = await fsQuery('pledges', 'event_id', 'EQUAL', SHOOTATHON.eventId); } catch (e) { pledges = []; }
+  let pledges;
+  try { pledges = await fsQueryStrict('pledges', 'event_id', 'EQUAL', SHOOTATHON.eventId); } catch (e) { return null; }
   const snap = buildSnapshot(event, pledges);
   const makes = (event.players || []).reduce((n, p) => n + (parseInt(p.makes, 10) || 0), 0);
   return { title: event.title || SHOOTATHON.title, goal_cents: snap.org.goal_cents, raised_cents: snap.org.raised_cents, makes, supporter_count: snap.supporter_count };
@@ -288,7 +288,7 @@ async function handleGet(req, res) {
     return res.status(200).json({ open: false, ready: providerReady(), title: (event && event.title) || SHOOTATHON.title });
   }
   let pledges;
-  try { pledges = await fsQuery('pledges', 'event_id', 'EQUAL', SHOOTATHON.eventId); } catch (e) { return busy(); }
+  try { pledges = await fsQueryStrict('pledges', 'event_id', 'EQUAL', SHOOTATHON.eventId); } catch (e) { return busy(); }
   const snap = buildSnapshot(event, pledges);
   const body = Object.assign({ open: true, ready: providerReady(), title: event.title || SHOOTATHON.title, blurb: event.blurb || '', event_date: event.event_date || '', about: event.about || '', match_text: event.match_text || '', booster_name: SHOOTATHON.boosterName, booster_ein: SHOOTATHON.boosterEin }, snap);
   LAST_GOOD = { at: Date.now(), body };
