@@ -111,5 +111,23 @@ await test('cron Monday 7 AM Eastern sends ONE email, only to ADMIN_EMAIL, from 
   assert.match(sent[0].subject, /^Aces in College, Dec 7 to Dec 13/);
 });
 
+await test('a test cron with ?asof= acts as of that Monday 7 AM and marks the email [TEST]', async () => {
+  const before = sent.length;
+  const res = mockRes();
+  await run(cronReq({ asof: '2026-12-07T12:00:00Z' }), res, new Date('2026-12-08T21:00:00Z'));
+  assert.equal(res.body.sent, true, JSON.stringify(res.body));
+  assert.equal(res.body.test, true);
+  assert.equal(sent.length, before + 1);
+  assert.match(sent[sent.length - 1].subject, /^\[TEST\] Aces in College, Nov 30 to Dec 6/);
+});
+
+await test('?asof= from someone without the cron secret does nothing', async () => {
+  const before = sent.length;
+  const res = mockRes();
+  await run({ headers: {}, query: { asof: '2026-12-07T12:00:00Z' }, socket: { remoteAddress: '1.2.3.4' } }, res, new Date('2026-12-08T21:00:00Z'));
+  assert.equal(res.statusCode, 401);
+  assert.equal(sent.length, before);
+});
+
 console.log(`college: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

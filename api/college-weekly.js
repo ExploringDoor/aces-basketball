@@ -53,6 +53,10 @@ export async function run(req, res, at) {
   const admin = !cron && await isAdmin(req);
   if (!cron && !admin) return res.status(401).json({ error: 'unauthorized' });
   const q = req.query || {};
+  // A one-off test cron can say ?asof=<ISO time> to act as of that moment (subject gets [TEST]).
+  // Only the cron (CRON_SECRET) can do this.
+  let test = false;
+  if (cron && q.asof) { const t = Date.parse(String(q.asof)); if (Number.isFinite(t)) { at = new Date(t); test = true; } }
   const now = easternParts(at);
 
   if (cron && !(now.weekday === 1 && now.hour === 7)) return res.status(200).json({ ok: true, sent: false, skipped: 'not_monday_7am_eastern' });
@@ -62,6 +66,11 @@ export async function run(req, res, at) {
   const d = collegeWeekFor(players, now.date);
   if (!d) return res.status(200).json({ ok: true, sent: false, skipped: 'no_games' });
   const email = buildCollegeWeeklyEmail(d, process.env.SITE_URL);
+  if (test) {
+    email.subject = '[TEST] ' + email.subject;
+    email.html = email.html.replace('<h2', `<p style="background:#fff7e0;border:1px solid #f0d890;border-radius:8px;padding:10px 12px;color:#6b5500;font-size:13px;line-height:1.5;margin:0 0 16px">Test send: this is what the Monday email would have looked like at 7 AM on ${now.date}.</p><h2`);
+    email.text = '[TEST] What the Monday email would have looked like at 7 AM on ' + now.date + '\n\n' + email.text;
+  }
 
   if (admin && String(q.preview || '') === '1') return res.status(200).json({ ok: true, preview: true, subject: email.subject, html: email.html, text: email.text });
   if (admin && String(q.send || '') !== '1') return res.status(400).json({ error: 'say preview=1 or send=1' });
@@ -70,5 +79,5 @@ export async function run(req, res, at) {
   if (!emailConfigured() || !to) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
   const ok = await sendMail({ to, subject: email.subject, html: email.html, text: email.text });
   if (!ok) return res.status(502).json({ error: 'send_failed' });
-  return res.status(200).json({ ok: true, sent: true, week: d.range, grads: d.grads, games: d.gamesPlayed });
+  return res.status(200).json({ ok: true, sent: true, test, week: d.range, grads: d.grads, games: d.gamesPlayed });
 }
