@@ -319,7 +319,7 @@ export const allTimeRoster = {
     { number:"0",  last:"McCabe",   first:"Owen",    height:"5'9", pos:"G",   grad:"2023", college:"Penn State Behrend (D3)" },
     { number:"4",  last:"Mobley",   first:"John",    height:"6'1", pos:"G",   grad:"2024", college:"Fork Union → Edinboro → Bloomsburg (D2)" },
     { number:"32", last:"Newcomb",  first:"Jack",    height:"6'4", pos:"F",   grad:"2024", college:"" },
-    { number:"21", last:"Robinson", first:"Jayden",  height:"6'2", pos:"F",   grad:"2024", college:"" },
+    { number:"21", last:"Robinson", first:"Jayden",  height:"6'2", pos:"F",   grad:"2024", college:"Kutztown University (D2)" },
     { number:"",   last:"Singletary",first:"Sami",   height:"6'1", pos:"G",   grad:"2025", college:"Camden County College (JUCO)" },
     { number:"11", last:"Wright",   first:"Gus",     height:"5'9", pos:"G",   grad:"2025", college:"" },
   ],

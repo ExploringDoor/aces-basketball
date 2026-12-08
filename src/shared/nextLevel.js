@@ -27,6 +27,7 @@ export const nextLevel = [
   { name: "Dan Pangrazio",      cls: "",    college: "Saint Mary's (California)", level: "D-I", note: "1996 state champion" },
   // Division II
   { name: "John Mobley",        cls: "'24", college: "Edinboro, Bloomsburg", level: "D-II", note: "2024 District 1 champion" },
+  { name: "Jayden Robinson",    cls: "'24", college: "Kutztown", level: "D-II", note: "2024 District 1 champion" },
   { name: "Jaylen Shippen",     cls: "'22", college: "Clarion", level: "D-II", note: "2 time District 1 champion" },
   { name: "Steve Payne",        cls: "'19", college: "East Stroudsburg", level: "D-II", note: "1,000 points at Lower Merion" },
   { name: "Julian Hairston",    cls: "'19", college: "West Chester", level: "D-II", note: "" },

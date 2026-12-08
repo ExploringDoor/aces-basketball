@@ -24,6 +24,7 @@ export const schoolSpots = {
   "Saint Mary's (California)": [37.841, -122.1095, "Moraga, CA"],
   "Edinboro": [41.8727, -80.119, "Edinboro, PA"],
   "Bloomsburg": [41.0076, -76.4471, "Bloomsburg, PA"],
+  "Kutztown": [40.5115, -75.7849, "Kutztown, PA"],
   "Clarion": [41.2107, -79.3784, "Clarion, PA"],
   "East Stroudsburg": [40.9979, -75.1727, "East Stroudsburg, PA"],
   "West Chester": [39.9374, -75.6002, "West Chester, PA"],
