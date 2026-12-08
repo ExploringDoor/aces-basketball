@@ -34,6 +34,7 @@ export const routes = {
   headtohead:    { title: "Head to Head", description: "The Aces' record against every Central League team, with every game, the biggest wins and the longest streaks." },
   seasons:       { title: "Every Season", description: "Every Lower Merion Aces team since 1921-22: records, titles, rosters, results and photos." },
   nextlevel:     { title: "Aces at the Next Level", description: "Lower Merion Aces who went on to play in college and the pros, with a map of every school." },
+  tracker:       { title: "Central League Alumni Tracker", description: "Central League grads playing men's college basketball in 2026-27: this week's games, the latest box scores, season stats and every schedule, updated each morning." },
   numbers:       { title: "Who Wore It", description: "Every jersey number in Lower Merion basketball and the Aces who wore it." },
   league:        { title: "Central League", description: "The Central League: every member school and every champion since 1967-68." },
   alumni:        { title: "Alumni", description: "Lower Merion Aces alumni and the all-time varsity roster." },

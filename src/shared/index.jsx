@@ -305,7 +305,7 @@ export const alumni = [
       "Won three Central League titles at Lower Merion, scored over 1,000 points, and was league MVP as a senior.",
       "Earned Ivy League Rookie of the Week at Columbia after a 23-point game against Cornell.",
     ] },
-  { name: "John Mobley", classYear: "'24", college: "Fork Union → Edinboro (D-II)", pro: "District 1 Champion", photo: "/players/john-mobley.jpg",
+  { name: "John Mobley", classYear: "'24", college: "Fork Union → Edinboro → Bloomsburg (D-II)", pro: "District 1 Champion", photo: "/players/john-mobley.jpg",
     funFacts: [
       "A two-sport athlete in basketball and football who helped the Aces win a Central League championship.",
       "Took a postgraduate year at Fork Union Military Academy before joining Edinboro.",
