@@ -266,9 +266,15 @@ async function handleGet(req, res) {
     });
   }
 
-  // default → full fundraiser snapshot
-  const event = await loadEvent();
-  res.setHeader('Cache-Control', 'public, max-age=15');
+  // default → full fundraiser snapshot.
+  // 12/8/26: every view read the event + every pledge (~160 reads), and a busy day blew the free
+  // Firestore plan's 50,000 reads/day (429 → page fell back to "Coming soon"). Vercel's CDN now keeps
+  // one copy for 60 s and serves it while it refreshes in the background, so views no longer each
+  // hit Firestore. A failed read answers 503 (never cached) instead of crashing.
+  let event;
+  try { event = await loadEvent(); }
+  catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(503).json({ error: 'busy' }); }
+  res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=600');
   if (!event || !event.open) {
     return res.status(200).json({ open: false, ready: providerReady(), title: (event && event.title) || SHOOTATHON.title });
   }
