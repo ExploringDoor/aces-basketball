@@ -2132,217 +2132,275 @@
  "cory-hogan": {
   "name": "Cory Hogan",
   "hs": "Conestoga",
-  "college": "Albright",
+  "college": "Messiah",
   "division": "D3",
   "cls": "Fr.",
-  "num": "",
-  "schedule_url": "https://albrightathletics.com/sports/mens-basketball/schedule",
-  "stats_url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-27",
+  "num": "20",
+  "schedule_url": "https://gomessiah.com/sports/mens-basketball/schedule",
+  "stats_url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27",
   "stats_asof": "2026-12-08",
   "games": [
    {
-    "date": "2026-11-07",
-    "opp": "Lebanon Valley",
+    "date": "2026-11-06",
+    "opp": "Gallaudet",
     "site": "H",
-    "result": "L 76-78",
+    "result": "W 100-73",
     "box": {
-     "dnp": true
+     "min": 27,
+     "fg": "5-8",
+     "tp": "1-4",
+     "ft": "0-0",
+     "reb": 7,
+     "ast": 2,
+     "stl": 0,
+     "blk": 2,
+     "pts": 11
     },
-    "url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-2027/lebanon-valley/boxscore/8284"
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/gallaudet-university/boxscore/12945"
    },
    {
     "date": "2026-11-11",
-    "opp": "Penn State Berks",
-    "site": "A",
-    "result": "W 96-91",
-    "box": {
-     "dnp": true
-    },
-    "url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-2027/penn-state-berks/boxscore/8285"
-   },
-   {
-    "date": "2026-11-14",
-    "opp": "Swarthmore",
+    "opp": "Saint Francis",
     "site": "H",
-    "result": "L 60-76",
+    "result": "W 95-91",
     "box": {
-     "dnp": true
+     "min": 26,
+     "fg": "3-7",
+     "tp": "0-2",
+     "ft": "2-4",
+     "reb": 6,
+     "ast": 3,
+     "stl": 1,
+     "blk": 0,
+     "pts": 8
     },
-    "url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-2027/swarthmore/boxscore/8286"
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/saint-francis-university/boxscore/12946"
    },
    {
-    "date": "2026-11-18",
-    "opp": "Ursinus",
-    "site": "A",
-    "result": "L 83-90",
+    "date": "2026-11-13",
+    "opp": "Lebanon Valley",
+    "site": "H",
+    "result": "W 103-85",
     "box": {
-     "dnp": true
+     "min": 24,
+     "fg": "9-13",
+     "tp": "2-3",
+     "ft": "2-2",
+     "reb": 8,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 22
     },
-    "url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-2027/ursinus/boxscore/8287"
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/lebanon-valley-college/boxscore/12947"
    },
    {
     "date": "2026-11-20",
-    "opp": "Misericordia",
-    "site": "H",
-    "result": "L 59-78",
+    "opp": "Kalamazoo",
+    "site": "A",
+    "result": "L 77-96",
     "box": {
-     "dnp": true
+     "min": 23,
+     "fg": "1-2",
+     "tp": "1-2",
+     "ft": "0-1",
+     "reb": 2,
+     "ast": 1,
+     "stl": 1,
+     "blk": 1,
+     "pts": 3
     },
-    "url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-2027/misericordia/boxscore/8288"
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/kalamazoo-college/boxscore/12948"
+   },
+   {
+    "date": "2026-11-21",
+    "opp": "Calvin",
+    "site": "A",
+    "result": "L 51-82",
+    "box": {
+     "min": 16,
+     "fg": "1-2",
+     "tp": "0-0",
+     "ft": "0-1",
+     "reb": 4,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 2
+    },
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/calvin-university/boxscore/12949"
    },
    {
     "date": "2026-11-24",
-    "opp": "Eastern",
-    "site": "A",
-    "result": "W 94-86",
+    "opp": "Marywood",
+    "site": "H",
+    "result": "L 86-101",
     "box": {
-     "dnp": true
+     "min": 22,
+     "fg": "0-3",
+     "tp": "0-0",
+     "ft": "2-2",
+     "reb": 5,
+     "ast": 0,
+     "stl": 1,
+     "blk": 0,
+     "pts": 2
     },
-    "url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-2027/eastern/boxscore/8289"
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/marywood-university/boxscore/12950"
    },
    {
-    "date": "2026-12-02",
-    "opp": "York (Pa.)",
+    "date": "2026-12-01",
+    "opp": "Hood",
     "site": "H",
-    "result": "W 74-73 OT",
+    "result": "L 88-98",
     "box": {
-     "dnp": true
+     "min": 32,
+     "fg": "2-8",
+     "tp": "1-4",
+     "ft": "1-2",
+     "reb": 4,
+     "ast": 2,
+     "stl": 0,
+     "blk": 1,
+     "pts": 6
     },
-    "url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-2027/york/boxscore/8290"
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/no-1-hood-college/boxscore/12951"
    },
    {
     "date": "2026-12-05",
+    "opp": "York (Pa.)",
+    "site": "A",
+    "result": "L 76-84",
+    "box": {
+     "min": 20,
+     "fg": "1-5",
+     "tp": "1-5",
+     "ft": "0-0",
+     "reb": 3,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 3
+    },
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/york-college-of-pennsylvania/boxscore/12952"
+   },
+   {
+    "date": "2026-12-09",
     "opp": "Neumann",
     "site": "A",
-    "result": "L 61-96",
-    "box": {
-     "dnp": true
-    },
-    "url": "https://albrightathletics.com/sports/mens-basketball/stats/2026-2027/neumann/boxscore/8292"
+    "time": "6:00 PM"
    },
    {
     "date": "2026-12-12",
-    "opp": "Stevenson",
-    "site": "H",
-    "time": "3:00 PM"
-   },
-   {
-    "date": "2026-12-15",
-    "opp": "Franklin & Marshall",
-    "site": "H",
+    "opp": "Eastern",
+    "site": "A",
     "time": "3:00 PM"
    },
    {
     "date": "2026-12-29",
-    "opp": "Mount Aloysius",
-    "site": "H",
-    "time": "2:00 PM"
+    "opp": "Penn State Behrend",
+    "site": "N",
+    "time": "5:00 PM"
    },
    {
     "date": "2026-12-30",
-    "opp": "Holiday Tournament (TBD)",
-    "site": "H",
+    "opp": "TBD",
+    "site": "N",
     "time": "TBA"
    },
    {
-    "date": "2027-01-05",
-    "opp": "Immaculata",
+    "date": "2027-01-02",
+    "opp": "Mount Aloysius",
     "site": "A",
-    "time": "6:00 PM"
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-06",
+    "opp": "Widener",
+    "site": "H",
+    "time": "7:00 PM"
    },
    {
     "date": "2027-01-09",
-    "opp": "Widener",
+    "opp": "Alvernia",
     "site": "A",
-    "time": "3:00 PM"
+    "time": "2:00 PM"
    },
    {
     "date": "2027-01-13",
-    "opp": "Messiah",
-    "site": "A",
+    "opp": "Albright",
+    "site": "H",
     "time": "6:00 PM"
    },
    {
-    "date": "2027-01-16",
-    "opp": "Alvernia",
-    "site": "H",
-    "time": "3:00 PM"
-   },
-   {
     "date": "2027-01-20",
-    "opp": "Hood",
-    "site": "H",
+    "opp": "Stevenson",
+    "site": "A",
     "time": "6:00 PM"
    },
    {
     "date": "2027-01-23",
-    "opp": "Neumann",
+    "opp": "York (Pa.)",
     "site": "H",
-    "time": "1:00 PM"
+    "time": "4:00 PM"
    },
    {
     "date": "2027-01-27",
-    "opp": "York (Pa.)",
+    "opp": "Hood",
     "site": "A",
     "time": "6:00 PM"
    },
    {
     "date": "2027-01-30",
-    "opp": "Stevenson",
-    "site": "A",
-    "time": "3:00 PM"
+    "opp": "Eastern",
+    "site": "H",
+    "time": "4:00 PM"
    },
    {
     "date": "2027-02-03",
-    "opp": "Eastern",
+    "opp": "Neumann",
     "site": "H",
     "time": "6:00 PM"
    },
    {
+    "date": "2027-02-06",
+    "opp": "Widener",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
     "date": "2027-02-10",
-    "opp": "Messiah",
-    "site": "H",
+    "opp": "Albright",
+    "site": "A",
     "time": "6:00 PM"
    },
    {
     "date": "2027-02-13",
-    "opp": "Widener",
-    "site": "H",
-    "time": "3:00 PM"
-   },
-   {
-    "date": "2027-02-17",
-    "opp": "Hood",
-    "site": "A",
-    "time": "6:00 PM"
-   },
-   {
-    "date": "2027-02-20",
     "opp": "Alvernia",
-    "site": "A",
-    "time": "3:00 PM"
+    "site": "H",
+    "time": "4:00 PM"
    },
    {
-    "date": "2027-02-22",
-    "opp": "MAC Commonwealth Tournament",
-    "site": "N",
-    "time": "TBA"
+    "date": "2027-02-16",
+    "opp": "Stevenson",
+    "site": "H",
+    "time": "6:00 PM"
    }
   ],
-  "gp": 0,
-  "gs": 0,
-  "min": 0,
-  "pts": 0,
-  "reb": 0,
-  "ast": 0,
-  "stl": 0,
-  "blk": 0,
-  "fgm": 0,
-  "fga": 0,
-  "tpm": 0,
-  "tpa": 0,
-  "ftm": 0,
-  "fta": 0,
+  "gp": 8,
+  "gs": 8,
+  "min": 190,
+  "pts": 57,
+  "reb": 39,
+  "ast": 11,
+  "stl": 3,
+  "blk": 4,
+  "fgm": 22,
+  "fga": 48,
+  "tpm": 6,
+  "tpa": 20,
+  "ftm": 7,
+  "fta": 12,
   "grad": 2026
  },
  "demetrius-lilley": {
@@ -4898,5 +4956,3609 @@
   "ftm": 16,
   "fta": 23,
   "grad": 2026
+ },
+ "artemus-sirleaf": {
+  "name": "Artemus Sirleaf",
+  "hs": "Upper Darby",
+  "college": "Northampton CC",
+  "division": "JUCO",
+  "cls": "Fr.",
+  "num": "6",
+  "schedule_url": "https://www.nccspartans.com/sports/mens-basketball/schedule",
+  "stats_url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-01",
+    "opp": "Onondaga CC",
+    "site": "A",
+    "result": "L 74-90",
+    "box": {
+     "min": 23,
+     "fg": "2-6",
+     "tp": "2-5",
+     "ft": "2-2",
+     "reb": 0,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/onondaga-community-college/boxscore/5781"
+   },
+   {
+    "date": "2026-11-05",
+    "opp": "Luzerne County CC",
+    "site": "A",
+    "result": "W 83-44",
+    "box": {
+     "min": 10,
+     "fg": "1-3",
+     "tp": "1-3",
+     "ft": "0-0",
+     "reb": 1,
+     "ast": 0,
+     "stl": 1,
+     "blk": 0,
+     "pts": 3
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/luzerne-county-community-college/boxscore/5670"
+   },
+   {
+    "date": "2026-11-07",
+    "opp": "Camden County",
+    "site": "A",
+    "result": "L 68-80",
+    "box": {
+     "min": 22,
+     "fg": "4-7",
+     "tp": "2-3",
+     "ft": "1-2",
+     "reb": 1,
+     "ast": 1,
+     "stl": 0,
+     "blk": 1,
+     "pts": 11
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/camden-county-college/boxscore/5774"
+   },
+   {
+    "date": "2026-11-10",
+    "opp": "CC Philadelphia",
+    "site": "H",
+    "result": "W 96-69",
+    "box": {
+     "min": 29,
+     "fg": "5-10",
+     "tp": "0-4",
+     "ft": "6-9",
+     "reb": 4,
+     "ast": 4,
+     "stl": 4,
+     "blk": 2,
+     "pts": 16
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/community-college-of-philadelphia/boxscore/5671"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Delaware Tech",
+    "site": "A",
+    "result": "W 90-74",
+    "box": {
+     "min": 30,
+     "fg": "6-17",
+     "tp": "3-7",
+     "ft": "0-0",
+     "reb": 11,
+     "ast": 1,
+     "stl": 5,
+     "blk": 0,
+     "pts": 15
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/delaware-technical-community-college/boxscore/5672"
+   },
+   {
+    "date": "2026-11-17",
+    "opp": "Montgomery County CC",
+    "site": "H",
+    "result": "W 87-83 OT",
+    "box": {
+     "min": 30,
+     "fg": "4-8",
+     "tp": "3-6",
+     "ft": "3-4",
+     "reb": 5,
+     "ast": 1,
+     "stl": 2,
+     "blk": 1,
+     "pts": 14
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/montgomery-county-community-college/boxscore/5673"
+   },
+   {
+    "date": "2026-11-19",
+    "opp": "Mercer County CC",
+    "site": "A",
+    "result": "W 96-83",
+    "box": {
+     "min": 25,
+     "fg": "4-10",
+     "tp": "2-6",
+     "ft": "5-5",
+     "reb": 4,
+     "ast": 5,
+     "stl": 2,
+     "blk": 0,
+     "pts": 15
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/mercer-county-community-college/boxscore/5674"
+   },
+   {
+    "date": "2026-11-24",
+    "opp": "Thaddeus Stevens",
+    "site": "H",
+    "result": "W 86-57",
+    "box": {
+     "min": 28,
+     "fg": "4-11",
+     "tp": "1-4",
+     "ft": "5-5",
+     "reb": 3,
+     "ast": 0,
+     "stl": 3,
+     "blk": 3,
+     "pts": 14
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/thaddeus-stevens-college-of-technology/boxscore/5676"
+   },
+   {
+    "date": "2026-12-01",
+    "opp": "Sussex County CC",
+    "site": "H",
+    "result": "W 94-57",
+    "box": {
+     "min": 25,
+     "fg": "5-14",
+     "tp": "0-7",
+     "ft": "1-1",
+     "reb": 5,
+     "ast": 2,
+     "stl": 3,
+     "blk": 1,
+     "pts": 11
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/sussex-county-community-college/boxscore/5677"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Ocean County",
+    "site": "H",
+    "result": "W 106-87",
+    "box": {
+     "min": 22,
+     "fg": "5-10",
+     "tp": "2-4",
+     "ft": "3-3",
+     "reb": 4,
+     "ast": 1,
+     "stl": 1,
+     "blk": 0,
+     "pts": 15
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/ocean-county-college/boxscore/5678"
+   },
+   {
+    "date": "2026-12-08",
+    "opp": "Montgomery County CC",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2026-12-10",
+    "opp": "Broome CC",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2026-12-12",
+    "opp": "RCSJ-Gloucester",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2026-12-15",
+    "opp": "Luzerne County CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-12",
+    "opp": "Delaware County CC",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Bergen CC",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-19",
+    "opp": "Brookdale CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-21",
+    "opp": "Thaddeus Stevens",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "RCSJ-Cumberland",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-26",
+    "opp": "Atlantic Cape CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-28",
+    "opp": "Passaic County CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Monroe College-Bronx",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-02",
+    "opp": "Harrisburg Area CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-04",
+    "opp": "Hudson County CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "CC Philadelphia",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-09",
+    "opp": "UCNJ",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Salem CC",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-15",
+    "opp": "Camden County",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Region 19 Playoffs",
+    "site": "H",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-02-23",
+    "opp": "Region 19 Playoffs",
+    "site": "N",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "Region 19 Playoffs",
+    "site": "N",
+    "time": "TBA"
+   }
+  ],
+  "gp": 10,
+  "gs": 2,
+  "min": 244,
+  "pts": 122,
+  "reb": 38,
+  "ast": 16,
+  "stl": 21,
+  "blk": 8,
+  "fgm": 40,
+  "fga": 96,
+  "tpm": 16,
+  "tpa": 49,
+  "ftm": 26,
+  "fta": 31,
+  "grad": 2026
+ },
+ "austin-mccaughan": {
+  "name": "Austin McCaughan",
+  "hs": "Ridley",
+  "college": "Penn State Brandywine",
+  "division": "USCAA",
+  "cls": "Jr.",
+  "num": "21",
+  "schedule_url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/schedule",
+  "stats_url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/teams/pennstbrandywine?view=lineup",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-06",
+    "opp": "Muskingum",
+    "site": "N",
+    "result": "L 77-82 OT",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261106_a4yf.xml"
+   },
+   {
+    "date": "2026-11-07",
+    "opp": "Mount Union",
+    "site": "A",
+    "result": "L 55-80",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261107_cdtj.xml"
+   },
+   {
+    "date": "2026-11-11",
+    "opp": "Immaculata",
+    "site": "A",
+    "result": "L 78-80 OT",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261111_zsnd.xml"
+   },
+   {
+    "date": "2026-11-15",
+    "opp": "Manhattanville",
+    "site": "H",
+    "result": "L 63-67",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261115_shxr.xml"
+   },
+   {
+    "date": "2026-11-19",
+    "opp": "Keystone",
+    "site": "A",
+    "result": "L 75-82",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261119_zfsw.xml"
+   },
+   {
+    "date": "2026-11-21",
+    "opp": "Elmira",
+    "site": "H",
+    "result": "W 83-82",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261121_9xop.xml"
+   },
+   {
+    "date": "2026-11-24",
+    "opp": "Cairn",
+    "site": "A",
+    "result": "W 97-59",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261124_4g3n.xml"
+   },
+   {
+    "date": "2026-12-01",
+    "opp": "Washington",
+    "site": "A",
+    "result": "W 89-87 OT",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261201_dn7h.xml"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Penn St.-Harrisburg",
+    "site": "A",
+    "result": "L 53-57",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://psubrandywineathletics.com/sports/mbkb/2026-27/boxscores/20261205_bi8v.xml"
+   },
+   {
+    "date": "2026-12-09",
+    "opp": "Ursinus",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2026-12-19",
+    "opp": "St. Elizabeth",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2026-12-20",
+    "opp": "Pitt.-Bradford",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2026-12-29",
+    "opp": "Alfred",
+    "site": "N",
+    "time": "1:00 PM"
+   },
+   {
+    "date": "2026-12-30",
+    "opp": "Connecticut Col.",
+    "site": "N",
+    "time": "1:00 PM"
+   },
+   {
+    "date": "2027-01-05",
+    "opp": "Centenary (N.J.)",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Penn",
+    "site": "H",
+    "time": "3:30 PM"
+   },
+   {
+    "date": "2027-01-13",
+    "opp": "Keystone",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Penn St.-Abington",
+    "site": "H",
+    "time": "3:30 PM"
+   },
+   {
+    "date": "2027-01-19",
+    "opp": "Wilson",
+    "site": "H",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "St. Mary's (Md.)",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Penn St.-Berks",
+    "site": "H",
+    "time": "3:30 PM"
+   },
+   {
+    "date": "2027-02-02",
+    "opp": "Gallaudet",
+    "site": "H",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "Cairn",
+    "site": "A",
+    "time": "3:30 PM"
+   },
+   {
+    "date": "2027-02-10",
+    "opp": "Lancaster Bible",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Notre Dame (Md.)",
+    "site": "H",
+    "time": "3:30 PM"
+   }
+  ],
+  "gp": 0,
+  "gs": 0,
+  "min": 0,
+  "pts": 0,
+  "reb": 0,
+  "ast": 0,
+  "stl": 0,
+  "blk": 0,
+  "fgm": 0,
+  "fga": 0,
+  "tpm": 0,
+  "tpa": 0,
+  "ftm": 0,
+  "fta": 0,
+  "grad": 2024
+ },
+ "cameron-spence": {
+  "name": "Cameron Spence",
+  "hs": "Harriton",
+  "college": "Northampton CC",
+  "division": "JUCO",
+  "cls": "Fr.",
+  "num": "5",
+  "schedule_url": "https://www.nccspartans.com/sports/mens-basketball/schedule",
+  "stats_url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-01",
+    "opp": "Onondaga CC",
+    "site": "A",
+    "result": "L 74-90",
+    "box": {
+     "min": 15,
+     "fg": "3-6",
+     "tp": "1-4",
+     "ft": "0-0",
+     "reb": 1,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 7
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/onondaga-community-college/boxscore/5781"
+   },
+   {
+    "date": "2026-11-05",
+    "opp": "Luzerne County CC",
+    "site": "A",
+    "result": "W 83-44",
+    "box": {
+     "min": 10,
+     "fg": "2-3",
+     "tp": "0-1",
+     "ft": "0-0",
+     "reb": 2,
+     "ast": 0,
+     "stl": 1,
+     "blk": 0,
+     "pts": 4
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/luzerne-county-community-college/boxscore/5670"
+   },
+   {
+    "date": "2026-11-07",
+    "opp": "Camden County",
+    "site": "A",
+    "result": "L 68-80",
+    "box": {
+     "min": 15,
+     "fg": "0-1",
+     "tp": "0-0",
+     "ft": "0-2",
+     "reb": 2,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/camden-county-college/boxscore/5774"
+   },
+   {
+    "date": "2026-11-10",
+    "opp": "CC Philadelphia",
+    "site": "H",
+    "result": "W 96-69",
+    "box": {
+     "min": 9,
+     "fg": "0-0",
+     "tp": "0-0",
+     "ft": "0-0",
+     "reb": 4,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/community-college-of-philadelphia/boxscore/5671"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Delaware Tech",
+    "site": "A",
+    "result": "W 90-74",
+    "box": {
+     "min": 2,
+     "fg": "0-0",
+     "tp": "0-0",
+     "ft": "0-0",
+     "reb": 0,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/delaware-technical-community-college/boxscore/5672"
+   },
+   {
+    "date": "2026-11-17",
+    "opp": "Montgomery County CC",
+    "site": "H",
+    "result": "W 87-83 OT",
+    "box": {
+     "min": 0,
+     "fg": "0-0",
+     "tp": "0-0",
+     "ft": "0-0",
+     "reb": 0,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/montgomery-county-community-college/boxscore/5673"
+   },
+   {
+    "date": "2026-11-19",
+    "opp": "Mercer County CC",
+    "site": "A",
+    "result": "W 96-83",
+    "box": {
+     "min": 2,
+     "fg": "0-1",
+     "tp": "0-0",
+     "ft": "0-2",
+     "reb": 0,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/mercer-county-community-college/boxscore/5674"
+   },
+   {
+    "date": "2026-11-24",
+    "opp": "Thaddeus Stevens",
+    "site": "H",
+    "result": "W 86-57",
+    "box": {
+     "min": 1,
+     "fg": "0-0",
+     "tp": "0-0",
+     "ft": "0-0",
+     "reb": 0,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/thaddeus-stevens-college-of-technology/boxscore/5676"
+   },
+   {
+    "date": "2026-12-01",
+    "opp": "Sussex County CC",
+    "site": "H",
+    "result": "W 94-57",
+    "box": {
+     "min": 21,
+     "fg": "1-2",
+     "tp": "1-2",
+     "ft": "0-0",
+     "reb": 4,
+     "ast": 2,
+     "stl": 1,
+     "blk": 0,
+     "pts": 3
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/sussex-county-community-college/boxscore/5677"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Ocean County",
+    "site": "H",
+    "result": "W 106-87",
+    "box": {
+     "min": 12,
+     "fg": "0-1",
+     "tp": "0-0",
+     "ft": "1-2",
+     "reb": 1,
+     "ast": 2,
+     "stl": 1,
+     "blk": 0,
+     "pts": 1
+    },
+    "url": "https://www.nccspartans.com/sports/mens-basketball/stats/2026-27/ocean-county-college/boxscore/5678"
+   },
+   {
+    "date": "2026-12-08",
+    "opp": "Montgomery County CC",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2026-12-10",
+    "opp": "Broome CC",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2026-12-12",
+    "opp": "RCSJ-Gloucester",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2026-12-15",
+    "opp": "Luzerne County CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-12",
+    "opp": "Delaware County CC",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Bergen CC",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-19",
+    "opp": "Brookdale CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-21",
+    "opp": "Thaddeus Stevens",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "RCSJ-Cumberland",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-26",
+    "opp": "Atlantic Cape CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-28",
+    "opp": "Passaic County CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Monroe College-Bronx",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-02",
+    "opp": "Harrisburg Area CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-04",
+    "opp": "Hudson County CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "CC Philadelphia",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-09",
+    "opp": "UCNJ",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Salem CC",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-15",
+    "opp": "Camden County",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Region 19 Playoffs",
+    "site": "H",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-02-23",
+    "opp": "Region 19 Playoffs",
+    "site": "N",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "Region 19 Playoffs",
+    "site": "N",
+    "time": "TBA"
+   }
+  ],
+  "gp": 10,
+  "gs": 0,
+  "min": 87,
+  "pts": 15,
+  "reb": 14,
+  "ast": 9,
+  "stl": 3,
+  "blk": 0,
+  "fgm": 6,
+  "fga": 14,
+  "tpm": 2,
+  "tpa": 7,
+  "ftm": 1,
+  "fta": 6,
+  "grad": 2026
+ },
+ "danny-rosenblum": {
+  "name": "Danny Rosenblum",
+  "hs": "Radnor",
+  "college": "Rochester",
+  "division": "D3",
+  "cls": "Sr.",
+  "num": "0",
+  "schedule_url": "https://uofrathletics.com/sports/mens-basketball/schedule",
+  "stats_url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-13",
+    "opp": "Allegheny",
+    "site": "H",
+    "result": "W 76-65",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/allegheny-college/boxscore/21723"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Vassar",
+    "site": "H",
+    "result": "W 80-68",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/vassar-college/boxscore/21725"
+   },
+   {
+    "date": "2026-11-17",
+    "opp": "RIT",
+    "site": "H",
+    "result": "W 66-51",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/rit/boxscore/21726"
+   },
+   {
+    "date": "2026-11-19",
+    "opp": "St. John Fisher",
+    "site": "N",
+    "result": "L 62-72",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/st-john-fisher-university/boxscore/21728"
+   },
+   {
+    "date": "2026-11-21",
+    "opp": "Nazareth",
+    "site": "N",
+    "result": "L 67-71",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/nazareth-university/boxscore/21727"
+   },
+   {
+    "date": "2026-11-24",
+    "opp": "Hobart",
+    "site": "A",
+    "result": "L 60-79",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/hobart-college/boxscore/21729"
+   },
+   {
+    "date": "2026-12-01",
+    "opp": "Ithaca",
+    "site": "H",
+    "result": "W 83-82 OT",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/ithaca-college/boxscore/21730"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Middlebury",
+    "site": "H",
+    "result": "W 94-85",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/middlebury-college/boxscore/21731"
+   },
+   {
+    "date": "2026-12-06",
+    "opp": "SUNY Geneseo",
+    "site": "H",
+    "result": "W 84-81 OT",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://uofrathletics.com/sports/mens-basketball/stats/2026-27/suny-geneseo/boxscore/21734"
+   },
+   {
+    "date": "2027-01-02",
+    "opp": "Marymount",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-05",
+    "opp": "SUNY Cortland",
+    "site": "A",
+    "time": "5:00 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Emory",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-15",
+    "opp": "WashU",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-17",
+    "opp": "Chicago",
+    "site": "H",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-01-22",
+    "opp": "Case Western Reserve",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-24",
+    "opp": "Carnegie Mellon",
+    "site": "A",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-01-29",
+    "opp": "Brandeis",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-31",
+    "opp": "New York",
+    "site": "H",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-02-05",
+    "opp": "Brandeis",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-07",
+    "opp": "New York",
+    "site": "A",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-02-12",
+    "opp": "WashU",
+    "site": "A",
+    "time": "7:30 PM CT"
+   },
+   {
+    "date": "2027-02-14",
+    "opp": "Chicago",
+    "site": "A",
+    "time": "12:00 PM CT"
+   },
+   {
+    "date": "2027-02-19",
+    "opp": "Case Western Reserve",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-21",
+    "opp": "Carnegie Mellon",
+    "site": "H",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "Emory",
+    "site": "H",
+    "time": "2:00 PM"
+   }
+  ],
+  "gp": 0,
+  "gs": 0,
+  "min": 0,
+  "pts": 0,
+  "reb": 0,
+  "ast": 0,
+  "stl": 0,
+  "blk": 0,
+  "fgm": 0,
+  "fga": 0,
+  "tpm": 0,
+  "tpa": 0,
+  "ftm": 0,
+  "fta": 0,
+  "grad": 2023
+ },
+ "googie-seidman": {
+  "name": "Googie Seidman",
+  "hs": "Haverford",
+  "college": "Catholic",
+  "division": "D3",
+  "cls": "Sr.",
+  "num": "2",
+  "schedule_url": "https://catholicathletics.com/sports/mens-basketball/schedule",
+  "stats_url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-06",
+    "opp": "Schreiner",
+    "site": "N",
+    "result": "W 94-75",
+    "box": {
+     "min": 33,
+     "fg": "5-11",
+     "tp": "5-9",
+     "ft": "0-0",
+     "reb": 3,
+     "ast": 5,
+     "stl": 1,
+     "blk": 0,
+     "pts": 15
+    },
+    "url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27/schreiner/boxscore/8076"
+   },
+   {
+    "date": "2026-11-07",
+    "opp": "Ursinus",
+    "site": "N",
+    "result": "W 75-70",
+    "box": {
+     "min": 32,
+     "fg": "4-10",
+     "tp": "2-5",
+     "ft": "4-5",
+     "reb": 4,
+     "ast": 1,
+     "stl": 4,
+     "blk": 0,
+     "pts": 14
+    },
+    "url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27/ursinus/boxscore/8087"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Christopher Newport",
+    "site": "A",
+    "result": "L 41-60",
+    "box": {
+     "min": 28,
+     "fg": "2-9",
+     "tp": "2-5",
+     "ft": "2-2",
+     "reb": 6,
+     "ast": 1,
+     "stl": 2,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27/christopher-newport/boxscore/8088"
+   },
+   {
+    "date": "2026-11-18",
+    "opp": "Goucher",
+    "site": "H",
+    "result": "W 66-43",
+    "box": {
+     "min": 30,
+     "fg": "2-4",
+     "tp": "0-2",
+     "ft": "10-11",
+     "reb": 5,
+     "ast": 1,
+     "stl": 1,
+     "blk": 0,
+     "pts": 14
+    },
+    "url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27/goucher/boxscore/8089"
+   },
+   {
+    "date": "2026-11-21",
+    "opp": "Lycoming",
+    "site": "H",
+    "result": "W 60-55",
+    "box": {
+     "min": 33,
+     "fg": "3-11",
+     "tp": "2-8",
+     "ft": "0-1",
+     "reb": 5,
+     "ast": 2,
+     "stl": 3,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27/lycoming/boxscore/8090"
+   },
+   {
+    "date": "2026-11-24",
+    "opp": "Marymount (Va.)",
+    "site": "A",
+    "result": "W 66-50",
+    "box": {
+     "min": 31,
+     "fg": "1-2",
+     "tp": "1-2",
+     "ft": "2-2",
+     "reb": 0,
+     "ast": 1,
+     "stl": 1,
+     "blk": 0,
+     "pts": 5
+    },
+    "url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27/marymount-va-/boxscore/8091"
+   },
+   {
+    "date": "2026-12-02",
+    "opp": "Juniata",
+    "site": "H",
+    "result": "W 64-54",
+    "box": {
+     "min": 29,
+     "fg": "2-6",
+     "tp": "2-5",
+     "ft": "4-5",
+     "reb": 3,
+     "ast": 3,
+     "stl": 5,
+     "blk": 0,
+     "pts": 10
+    },
+    "url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27/juniata/boxscore/8092"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Wilkes",
+    "site": "A",
+    "result": "W 69-55",
+    "box": {
+     "min": 31,
+     "fg": "1-2",
+     "tp": "1-2",
+     "ft": "4-6",
+     "reb": 6,
+     "ast": 1,
+     "stl": 1,
+     "blk": 0,
+     "pts": 7
+    },
+    "url": "https://catholicathletics.com/sports/mens-basketball/stats/2026-27/wilkes/boxscore/8093"
+   },
+   {
+    "date": "2026-12-21",
+    "opp": "Eastern",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2026-12-22",
+    "opp": "Consolation Game",
+    "site": "N",
+    "time": "1:00 PM"
+   },
+   {
+    "date": "2026-12-22",
+    "opp": "Championship Game",
+    "site": "N",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-03",
+    "opp": "Mary Washington",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-06",
+    "opp": "Moravian",
+    "site": "H",
+    "time": "5:00 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Drew",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-13",
+    "opp": "Susquehanna",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Scranton",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-20",
+    "opp": "Elizabethtown",
+    "site": "H",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "Lycoming",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-27",
+    "opp": "Goucher",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Wilkes",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-03",
+    "opp": "Juniata",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "Moravian",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-10",
+    "opp": "Susquehanna",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Drew",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-17",
+    "opp": "Elizabethtown",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Scranton",
+    "site": "A",
+    "time": "4:00 PM"
+   }
+  ],
+  "gp": 8,
+  "gs": 8,
+  "min": 247,
+  "pts": 81,
+  "reb": 32,
+  "ast": 15,
+  "stl": 18,
+  "blk": 0,
+  "fgm": 20,
+  "fga": 55,
+  "tpm": 15,
+  "tpa": 38,
+  "ftm": 26,
+  "fta": 32,
+  "grad": 2023
+ },
+ "jackson-gaffney": {
+  "name": "Jackson Gaffney",
+  "hs": "Radnor",
+  "college": "Rollins",
+  "division": "D2",
+  "cls": "So.",
+  "num": "25",
+  "schedule_url": "https://rollinssports.com/sports/mens-basketball/schedule",
+  "stats_url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-09",
+    "opp": "Florida Memorial",
+    "site": "H",
+    "result": "W 87-56",
+    "box": {
+     "min": 19,
+     "fg": "5-11",
+     "tp": "1-2",
+     "ft": "2-2",
+     "reb": 5,
+     "ast": 1,
+     "stl": 2,
+     "blk": 0,
+     "pts": 13
+    },
+    "url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27/florida-memorial-university/boxscore/13389"
+   },
+   {
+    "date": "2026-11-13",
+    "opp": "Clark Atlanta",
+    "site": "N",
+    "result": "W 88-65",
+    "box": {
+     "min": 33,
+     "fg": "4-12",
+     "tp": "2-4",
+     "ft": "6-6",
+     "reb": 9,
+     "ast": 2,
+     "stl": 1,
+     "blk": 0,
+     "pts": 16
+    },
+    "url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27/clark-atlanta-university/boxscore/13390"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Albany State",
+    "site": "N",
+    "result": "W 69-51",
+    "box": {
+     "min": 28,
+     "fg": "6-14",
+     "tp": "2-6",
+     "ft": "7-8",
+     "reb": 5,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 21
+    },
+    "url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27/albany-state-university/boxscore/13391"
+   },
+   {
+    "date": "2026-11-17",
+    "opp": "Fort Valley State",
+    "site": "H",
+    "result": "W 78-69",
+    "box": {
+     "min": 33,
+     "fg": "3-6",
+     "tp": "1-2",
+     "ft": "9-10",
+     "reb": 2,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 16
+    },
+    "url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27/fort-valley-state-university/boxscore/13392"
+   },
+   {
+    "date": "2026-11-20",
+    "opp": "Beacon",
+    "site": "H",
+    "result": "W 105-46",
+    "box": {
+     "min": 21,
+     "fg": "7-10",
+     "tp": "3-5",
+     "ft": "1-1",
+     "reb": 5,
+     "ast": 3,
+     "stl": 0,
+     "blk": 0,
+     "pts": 18
+    },
+    "url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27/beacon-college/boxscore/13393"
+   },
+   {
+    "date": "2026-11-23",
+    "opp": "Puerto Rico-Bayamon",
+    "site": "H",
+    "result": "W 82-54",
+    "box": {
+     "min": 23,
+     "fg": "4-9",
+     "tp": "3-4",
+     "ft": "2-3",
+     "reb": 4,
+     "ast": 3,
+     "stl": 3,
+     "blk": 0,
+     "pts": 13
+    },
+    "url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27/university-of-puerto-rico-bayamon/boxscore/13394"
+   },
+   {
+    "date": "2026-12-02",
+    "opp": "Tampa",
+    "site": "A",
+    "result": "L 81-87",
+    "box": {
+     "min": 36,
+     "fg": "8-12",
+     "tp": "3-5",
+     "ft": "4-5",
+     "reb": 5,
+     "ast": 3,
+     "stl": 0,
+     "blk": 0,
+     "pts": 23
+    },
+    "url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27/university-of-tampa/boxscore/13395"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Eckerd",
+    "site": "A",
+    "result": "W 69-57",
+    "box": {
+     "min": 35,
+     "fg": "7-17",
+     "tp": "2-6",
+     "ft": "3-4",
+     "reb": 3,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 19
+    },
+    "url": "https://rollinssports.com/sports/mens-basketball/stats/2026-27/eckerd-college/boxscore/13396"
+   },
+   {
+    "date": "2026-12-12",
+    "opp": "Saint Leo",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2026-12-18",
+    "opp": "Simon Fraser",
+    "site": "N",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2026-12-19",
+    "opp": "UCCS",
+    "site": "N",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2026-12-30",
+    "opp": "Embry-Riddle (Fla.)",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-02",
+    "opp": "Florida Tech",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-06",
+    "opp": "Nova Southeastern",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Lynn",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-13",
+    "opp": "Palm Beach Atlantic",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Barry",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-20",
+    "opp": "Florida Southern",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-27",
+    "opp": "Embry-Riddle (Fla.)",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Lynn",
+    "site": "A",
+    "time": "4:30 PM"
+   },
+   {
+    "date": "2027-02-03",
+    "opp": "Eckerd",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "Barry",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-10",
+    "opp": "Florida Southern",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Florida Tech",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-17",
+    "opp": "Saint Leo",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Palm Beach Atlantic",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-24",
+    "opp": "Tampa",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "Nova Southeastern",
+    "site": "H",
+    "time": "4:00 PM"
+   }
+  ],
+  "gp": 8,
+  "gs": 8,
+  "min": 228,
+  "pts": 139,
+  "reb": 38,
+  "ast": 13,
+  "stl": 6,
+  "blk": 0,
+  "fgm": 44,
+  "fga": 91,
+  "tpm": 17,
+  "tpa": 34,
+  "ftm": 34,
+  "fta": 39,
+  "grad": 2023
+ },
+ "logan-mckee": {
+  "name": "Logan McKee",
+  "hs": "Garnet Valley",
+  "college": "Lebanon Valley",
+  "division": "D3",
+  "cls": "Jr.",
+  "num": "8",
+  "schedule_url": "https://godutchmen.com/sports/mens-basketball/schedule",
+  "stats_url": "https://godutchmen.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-07",
+    "opp": "Albright",
+    "site": "A",
+    "result": "W 78-76",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://godutchmen.com/sports/mens-basketball/stats/2026-27/albright-college/boxscore/15438"
+   },
+   {
+    "date": "2026-11-13",
+    "opp": "Messiah",
+    "site": "A",
+    "result": "L 85-103",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://godutchmen.com/sports/mens-basketball/stats/2026-27/messiah-university/boxscore/15439"
+   },
+   {
+    "date": "2026-11-18",
+    "opp": "Stevenson",
+    "site": "H",
+    "result": "W 78-67",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://godutchmen.com/sports/mens-basketball/stats/2026-27/stevenson-university/boxscore/15440"
+   },
+   {
+    "date": "2026-11-24",
+    "opp": "Elizabethtown",
+    "site": "H",
+    "result": "W 85-77",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://godutchmen.com/sports/mens-basketball/stats/2026-27/elizabethtown-college/boxscore/15441"
+   },
+   {
+    "date": "2026-12-02",
+    "opp": "FDU-Florham",
+    "site": "A",
+    "result": "L 73-81",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://godutchmen.com/sports/mens-basketball/stats/2026-27/fdu-florham/boxscore/15442"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Arcadia",
+    "site": "A",
+    "result": "L 73-74",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://godutchmen.com/sports/mens-basketball/stats/2026-27/arcadia-university/boxscore/15443"
+   },
+   {
+    "date": "2026-12-11",
+    "opp": "Penn State Berks",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2026-12-15",
+    "opp": "King's (Pa.)",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2026-12-19",
+    "opp": "Muhlenberg",
+    "site": "H",
+    "time": "1:00 PM"
+   },
+   {
+    "date": "2026-12-21",
+    "opp": "Wilson",
+    "site": "A",
+    "time": "1:00 PM"
+   },
+   {
+    "date": "2026-12-30",
+    "opp": "Lycoming",
+    "site": "A",
+    "time": "5:00 PM"
+   },
+   {
+    "date": "2027-01-06",
+    "opp": "DeSales",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Marywood",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-13",
+    "opp": "Delaware Valley",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Misericordia",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-20",
+    "opp": "Stevens",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "Arcadia",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-27",
+    "opp": "FDU-Florham",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "York (Pa.)",
+    "site": "H",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-02-03",
+    "opp": "King's (Pa.)",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "DeSales",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-10",
+    "opp": "Delaware Valley",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Marywood",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-17",
+    "opp": "Stevens",
+    "site": "H",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Misericordia",
+    "site": "H",
+    "time": "3:00 PM"
+   }
+  ],
+  "gp": 0,
+  "gs": 0,
+  "min": 0,
+  "pts": 0,
+  "reb": 0,
+  "ast": 0,
+  "stl": 0,
+  "blk": 0,
+  "fgm": 0,
+  "fga": 0,
+  "tpm": 0,
+  "tpa": 0,
+  "ftm": 0,
+  "fta": 0,
+  "grad": 2023
+ },
+ "matt-gardler": {
+  "name": "Matt Gardler",
+  "hs": "Marple Newtown",
+  "college": "Holy Family",
+  "division": "D2",
+  "cls": "So.",
+  "num": "13",
+  "schedule_url": "https://athletics.holyfamily.edu/sports/mens-basketball/schedule",
+  "stats_url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-13",
+    "opp": "Mercy",
+    "site": "H",
+    "result": "L 71-84",
+    "box": {
+     "min": 29,
+     "fg": "5-10",
+     "tp": "2-6",
+     "ft": "1-1",
+     "reb": 2,
+     "ast": 2,
+     "stl": 3,
+     "blk": 0,
+     "pts": 13
+    },
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27/mercy-university/boxscore/5186"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "American International",
+    "site": "H",
+    "result": "L 73-79",
+    "box": {
+     "min": 25,
+     "fg": "2-7",
+     "tp": "1-4",
+     "ft": "8-10",
+     "reb": 4,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 13
+    },
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27/american-international-college/boxscore/5187"
+   },
+   {
+    "date": "2026-11-18",
+    "opp": "Roberts Wesleyan",
+    "site": "H",
+    "result": "W 73-53",
+    "box": {
+     "min": 32,
+     "fg": "6-11",
+     "tp": "3-6",
+     "ft": "3-3",
+     "reb": 8,
+     "ast": 7,
+     "stl": 3,
+     "blk": 0,
+     "pts": 18
+    },
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27/roberts-wesleyan-university/boxscore/5188"
+   },
+   {
+    "date": "2026-11-21",
+    "opp": "Lock Haven",
+    "site": "A",
+    "result": "W 84-74",
+    "box": {
+     "min": 34,
+     "fg": "6-10",
+     "tp": "5-7",
+     "ft": "8-10",
+     "reb": 8,
+     "ast": 3,
+     "stl": 2,
+     "blk": 1,
+     "pts": 25
+    },
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27/lock-haven-university/boxscore/5189"
+   },
+   {
+    "date": "2026-11-24",
+    "opp": "Bridgeport",
+    "site": "H",
+    "result": "L 74-75",
+    "box": {
+     "min": 34,
+     "fg": "2-8",
+     "tp": "2-6",
+     "ft": "7-8",
+     "reb": 6,
+     "ast": 7,
+     "stl": 0,
+     "blk": 0,
+     "pts": 13
+    },
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27/university-of-bridgeport/boxscore/5190"
+   },
+   {
+    "date": "2026-12-02",
+    "opp": "Chestnut Hill",
+    "site": "A",
+    "result": "W 101-64",
+    "box": {
+     "min": 33,
+     "fg": "4-6",
+     "tp": "3-4",
+     "ft": "1-1",
+     "reb": 7,
+     "ast": 5,
+     "stl": 1,
+     "blk": 0,
+     "pts": 12
+    },
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27/chestnut-hill-college/boxscore/5191"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Felician",
+    "site": "A",
+    "result": "L 51-59",
+    "box": {
+     "min": 39,
+     "fg": "2-7",
+     "tp": "2-7",
+     "ft": "0-0",
+     "reb": 4,
+     "ast": 3,
+     "stl": 1,
+     "blk": 0,
+     "pts": 6
+    },
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27/felician-university/boxscore/5192"
+   },
+   {
+    "date": "2026-12-08",
+    "opp": "Jefferson",
+    "site": "H",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2026-12-12",
+    "opp": "Caldwell",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2026-12-19",
+    "opp": "Tampa",
+    "site": "A",
+    "time": "4:30 PM"
+   },
+   {
+    "date": "2026-12-20",
+    "opp": "Eckerd",
+    "site": "N",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2026-12-30",
+    "opp": "UDC",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-05",
+    "opp": "Georgian Court",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Dominican (N.Y.)",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-13",
+    "opp": "Wilmington (Del.)",
+    "site": "A",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Post",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-19",
+    "opp": "Goldey-Beacom",
+    "site": "H",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "Bridgeport",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-27",
+    "opp": "Chestnut Hill",
+    "site": "H",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Felician",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-02",
+    "opp": "Jefferson",
+    "site": "A",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "Caldwell",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-10",
+    "opp": "Georgian Court",
+    "site": "H",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Monroe",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-16",
+    "opp": "Goldey-Beacom",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Post",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-24",
+    "opp": "Wilmington (Del.)",
+    "site": "H",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "Dominican (N.Y.)",
+    "site": "A",
+    "time": "3:00 PM"
+   }
+  ],
+  "gp": 7,
+  "gs": 7,
+  "min": 226,
+  "pts": 100,
+  "reb": 39,
+  "ast": 29,
+  "stl": 10,
+  "blk": 1,
+  "fgm": 27,
+  "fga": 59,
+  "tpm": 18,
+  "tpa": 40,
+  "ftm": 28,
+  "fta": 33,
+  "grad": 2025
+ },
+ "michael-mita": {
+  "name": "Michael Mita",
+  "hs": "Penncrest",
+  "college": "Carnegie Mellon",
+  "division": "D3",
+  "cls": "Fr.",
+  "num": "7",
+  "schedule_url": "https://athletics.cmu.edu/sports/mbkb/2026-27/schedule",
+  "stats_url": "https://athletics.cmu.edu/sports/mbkb/2026-27/teams/carnegiemellon?view=lineup",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-07",
+    "opp": "La Roche",
+    "site": "H",
+    "result": "W 90-67",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://athletics.cmu.edu/sports/mbkb/2026-27/boxscores/20261107_js7a.xml"
+   },
+   {
+    "date": "2026-11-11",
+    "opp": "Muskingum",
+    "site": "A",
+    "result": "W 81-70",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://athletics.cmu.edu/sports/mbkb/2026-27/boxscores/20261111_dqvv.xml"
+   },
+   {
+    "date": "2026-11-13",
+    "opp": "John Carroll",
+    "site": "A",
+    "result": "W 73-67",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://athletics.cmu.edu/sports/mbkb/2026-27/boxscores/20261113_2o4m.xml"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Penn St.-Harrisburg",
+    "site": "N",
+    "result": "L 53-55",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://athletics.cmu.edu/sports/mbkb/2026-27/boxscores/20261114_hbz3.xml"
+   },
+   {
+    "date": "2026-11-18",
+    "opp": "Wash. & Jeff.",
+    "site": "H",
+    "result": "W 91-52",
+    "box": {
+     "min": 2,
+     "fg": "0-1",
+     "tp": "0-1",
+     "ft": "0-0",
+     "reb": 0,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://athletics.cmu.edu/sports/mbkb/2026-27/boxscores/20261118_emr7.xml"
+   },
+   {
+    "date": "2026-11-23",
+    "opp": "St. Vincent",
+    "site": "H",
+    "result": "L 85-87 3OT",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://athletics.cmu.edu/sports/mbkb/2026-27/boxscores/20261123_m3ne.xml"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Geneseo",
+    "site": "N",
+    "result": "L 67-74 OT",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://athletics.cmu.edu/sports/mbkb/2026-27/boxscores/20261205_wwr0.xml"
+   },
+   {
+    "date": "2026-12-06",
+    "opp": "Middlebury",
+    "site": "N",
+    "result": "W 90-60",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://athletics.cmu.edu/sports/mbkb/2026-27/boxscores/20261206_ua76.xml"
+   },
+   {
+    "date": "2026-12-19",
+    "opp": "Chatham",
+    "site": "A",
+    "time": "1:00 PM"
+   },
+   {
+    "date": "2026-12-21",
+    "opp": "Allegheny",
+    "site": "A",
+    "time": "1:00 PM"
+   },
+   {
+    "date": "2027-01-03",
+    "opp": "Dickinson",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Case Western Reserve",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-15",
+    "opp": "New York U.",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-17",
+    "opp": "Brandeis",
+    "site": "A",
+    "time": "11:00 AM"
+   },
+   {
+    "date": "2027-01-22",
+    "opp": "Emory",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-24",
+    "opp": "Rochester (N.Y.)",
+    "site": "H",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-01-29",
+    "opp": "Chicago",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-31",
+    "opp": "Washington (Mo.)",
+    "site": "H",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-02-05",
+    "opp": "Chicago",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-07",
+    "opp": "Washington (Mo.)",
+    "site": "A",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-02-12",
+    "opp": "New York U.",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-14",
+    "opp": "Brandeis",
+    "site": "H",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-02-19",
+    "opp": "Emory",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-21",
+    "opp": "Rochester (N.Y.)",
+    "site": "A",
+    "time": "12:00 PM"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "Case Western Reserve",
+    "site": "H",
+    "time": "3:00 PM"
+   }
+  ],
+  "gp": 1,
+  "gs": 0,
+  "min": 2,
+  "pts": 0,
+  "reb": 0,
+  "ast": 0,
+  "stl": 0,
+  "blk": 0,
+  "fgm": 0,
+  "fga": 1,
+  "tpm": 0,
+  "tpa": 1,
+  "ftm": 0,
+  "fta": 0,
+  "grad": 2026
+ },
+ "michael-walz": {
+  "name": "Michael Walz",
+  "hs": "Conestoga",
+  "college": "Charlotte",
+  "division": "D1",
+  "cls": "Gr.",
+  "num": "3",
+  "schedule_url": "https://charlotte49ers.com/sports/mens-basketball/schedule",
+  "stats_url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-02",
+    "opp": "Indiana State",
+    "site": "A",
+    "result": "W 78-70",
+    "box": {
+     "min": 17,
+     "fg": "2-4",
+     "tp": "0-1",
+     "ft": "0-0",
+     "reb": 3,
+     "ast": 0,
+     "stl": 1,
+     "blk": 0,
+     "pts": 4
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/indiana-state/boxscore/20174"
+   },
+   {
+    "date": "2026-11-05",
+    "opp": "Georgia State",
+    "site": "H",
+    "result": "W 77-67",
+    "box": {
+     "min": 14,
+     "fg": "3-5",
+     "tp": "1-2",
+     "ft": "0-0",
+     "reb": 3,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 7
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/georgia-state/boxscore/20175"
+   },
+   {
+    "date": "2026-11-09",
+    "opp": "Seton Hall",
+    "site": "N",
+    "result": "L 62-68",
+    "box": {
+     "min": 26,
+     "fg": "3-4",
+     "tp": "2-2",
+     "ft": "0-0",
+     "reb": 6,
+     "ast": 2,
+     "stl": 1,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/seton-hall/boxscore/20176"
+   },
+   {
+    "date": "2026-11-13",
+    "opp": "App State",
+    "site": "H",
+    "result": "L 60-66",
+    "box": {
+     "min": 27,
+     "fg": "1-7",
+     "tp": "1-5",
+     "ft": "1-2",
+     "reb": 7,
+     "ast": 2,
+     "stl": 0,
+     "blk": 1,
+     "pts": 4
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/app-state/boxscore/20177"
+   },
+   {
+    "date": "2026-11-17",
+    "opp": "Davidson",
+    "site": "A",
+    "result": "W 73-66",
+    "box": {
+     "min": 22,
+     "fg": "3-6",
+     "tp": "2-4",
+     "ft": "0-0",
+     "reb": 2,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/davidson/boxscore/20178"
+   },
+   {
+    "date": "2026-11-23",
+    "opp": "Florida Gulf Coast",
+    "site": "N",
+    "result": "W 71-58",
+    "box": {
+     "min": 26,
+     "fg": "2-4",
+     "tp": "0-2",
+     "ft": "1-1",
+     "reb": 2,
+     "ast": 1,
+     "stl": 1,
+     "blk": 0,
+     "pts": 5
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/florida-gulf-coast/boxscore/20179"
+   },
+   {
+    "date": "2026-11-25",
+    "opp": "Northern Iowa",
+    "site": "N",
+    "result": "W 85-72",
+    "box": {
+     "min": 23,
+     "fg": "1-4",
+     "tp": "1-3",
+     "ft": "0-0",
+     "reb": 3,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 3
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/northern-iowa/boxscore/20180"
+   },
+   {
+    "date": "2026-11-29",
+    "opp": "Western Carolina",
+    "site": "H",
+    "result": "W 84-77",
+    "box": {
+     "min": 24,
+     "fg": "3-4",
+     "tp": "0-1",
+     "ft": "2-2",
+     "reb": 4,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/western-carolina/boxscore/20181"
+   },
+   {
+    "date": "2026-12-02",
+    "opp": "College of Charleston",
+    "site": "H",
+    "result": "W 75-65",
+    "box": {
+     "min": 20,
+     "fg": "0-2",
+     "tp": "0-1",
+     "ft": "2-2",
+     "reb": 7,
+     "ast": 1,
+     "stl": 1,
+     "blk": 0,
+     "pts": 2
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/college-of-charleston/boxscore/20182"
+   },
+   {
+    "date": "2026-12-06",
+    "opp": "North Alabama",
+    "site": "H",
+    "result": "W 89-78",
+    "box": {
+     "min": 1,
+     "fg": "0-0",
+     "tp": "0-0",
+     "ft": "0-0",
+     "reb": 1,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://charlotte49ers.com/sports/mens-basketball/stats/2026-27/north-alabama/boxscore/20183"
+   },
+   {
+    "date": "2026-12-13",
+    "opp": "Johnson C. Smith",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2026-12-15",
+    "opp": "Iona",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2026-12-18",
+    "opp": "UIC",
+    "site": "A",
+    "time": "TBA"
+   },
+   {
+    "date": "2026-12-22",
+    "opp": "North Carolina A&T",
+    "site": "H",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2026-12-31",
+    "opp": "Florida Atlantic",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-01-03",
+    "opp": "Wichita State",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-07",
+    "opp": "South Florida",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-10",
+    "opp": "Temple",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-13",
+    "opp": "UTSA",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-17",
+    "opp": "North Texas",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-20",
+    "opp": "Memphis",
+    "site": "H",
+    "time": "9:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "Tulane",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-26",
+    "opp": "UAB",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-31",
+    "opp": "East Carolina",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-07",
+    "opp": "South Florida",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-11",
+    "opp": "Memphis",
+    "site": "A",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-02-14",
+    "opp": "UAB",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-17",
+    "opp": "Florida Atlantic",
+    "site": "H",
+    "time": "5:00 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Rice",
+    "site": "H",
+    "time": "5:00 PM"
+   },
+   {
+    "date": "2027-02-28",
+    "opp": "Wichita State",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-03-03",
+    "opp": "Tulsa",
+    "site": "A",
+    "time": "8:00 PM"
+   },
+   {
+    "date": "2027-03-07",
+    "opp": "East Carolina",
+    "site": "H",
+    "time": "2:00 PM"
+   }
+  ],
+  "gp": 10,
+  "gs": 9,
+  "min": 200,
+  "pts": 49,
+  "reb": 38,
+  "ast": 12,
+  "stl": 4,
+  "blk": 1,
+  "fgm": 18,
+  "fga": 40,
+  "tpm": 7,
+  "tpa": 21,
+  "ftm": 6,
+  "fta": 7,
+  "grad": 2022
+ },
+ "nadir-myers": {
+  "name": "Nadir Myers",
+  "hs": "Upper Darby",
+  "college": "Keiser",
+  "division": "NAIA",
+  "cls": "Sr.",
+  "num": "5",
+  "schedule_url": "https://kuseahawks.com/sports/mens-basketball/schedule",
+  "stats_url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-10-30",
+    "opp": "Life Pacific",
+    "site": "N",
+    "result": "W 66-64",
+    "box": {
+     "min": 17,
+     "fg": "2-8",
+     "tp": "2-3",
+     "ft": "0-0",
+     "reb": 1,
+     "ast": 2,
+     "stl": 2,
+     "blk": 0,
+     "pts": 6
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/life-pacific/boxscore/15308"
+   },
+   {
+    "date": "2026-10-31",
+    "opp": "The Master's",
+    "site": "A",
+    "result": "L 67-80",
+    "box": {
+     "min": 27,
+     "fg": "3-13",
+     "tp": "2-6",
+     "ft": "7-8",
+     "reb": 3,
+     "ast": 1,
+     "stl": 1,
+     "blk": 0,
+     "pts": 15
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/no-17-the-master-s/boxscore/15309"
+   },
+   {
+    "date": "2026-11-13",
+    "opp": "Carolina (N.C.)",
+    "site": "N",
+    "result": "W 84-67",
+    "box": {
+     "min": 28,
+     "fg": "4-9",
+     "tp": "3-5",
+     "ft": "2-2",
+     "reb": 3,
+     "ast": 3,
+     "stl": 2,
+     "blk": 0,
+     "pts": 13
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/carolina-n-c-/boxscore/15310"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Georgia Gwinnett",
+    "site": "A",
+    "result": "W 104-100",
+    "box": {
+     "min": 34,
+     "fg": "9-22",
+     "tp": "7-13",
+     "ft": "0-0",
+     "reb": 2,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 25
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/no-12-georgia-gwinnett-college/boxscore/15311"
+   },
+   {
+    "date": "2026-11-17",
+    "opp": "Beacon",
+    "site": "H",
+    "result": "W 108-80",
+    "box": {
+     "min": 25,
+     "fg": "7-14",
+     "tp": "3-6",
+     "ft": "3-3",
+     "reb": 0,
+     "ast": 2,
+     "stl": 1,
+     "blk": 0,
+     "pts": 20
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/beacon-college/boxscore/15275"
+   },
+   {
+    "date": "2026-11-18",
+    "opp": "Florida National",
+    "site": "H",
+    "result": "W 122-62",
+    "box": {
+     "min": 16,
+     "fg": "2-9",
+     "tp": "0-4",
+     "ft": "3-3",
+     "reb": 2,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 7
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/florida-national-university/boxscore/15276"
+   },
+   {
+    "date": "2026-11-20",
+    "opp": "New College of Florida",
+    "site": "H",
+    "result": "W 94-78",
+    "box": {
+     "min": 32,
+     "fg": "4-13",
+     "tp": "1-5",
+     "ft": "9-9",
+     "reb": 1,
+     "ast": 4,
+     "stl": 0,
+     "blk": 0,
+     "pts": 18
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/new-college-of-florida/boxscore/15277"
+   },
+   {
+    "date": "2026-11-24",
+    "opp": "Virgin Islands",
+    "site": "H",
+    "result": "W 95-92 OT",
+    "box": {
+     "min": 18,
+     "fg": "1-10",
+     "tp": "0-8",
+     "ft": "6-6",
+     "reb": 3,
+     "ast": 4,
+     "stl": 0,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/university-of-the-virgin-islands/boxscore/15462"
+   },
+   {
+    "date": "2026-11-25",
+    "opp": "William Carey",
+    "site": "H",
+    "result": "W 92-89 OT",
+    "box": {
+     "min": 35,
+     "fg": "7-13",
+     "tp": "2-3",
+     "ft": "5-8",
+     "reb": 2,
+     "ast": 2,
+     "stl": 1,
+     "blk": 1,
+     "pts": 21
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/william-carey-university-miss-/boxscore/15312"
+   },
+   {
+    "date": "2026-12-02",
+    "opp": "Florida Memorial",
+    "site": "A",
+    "result": "W 88-79",
+    "box": {
+     "min": 28,
+     "fg": "4-13",
+     "tp": "0-3",
+     "ft": "9-11",
+     "reb": 3,
+     "ast": 4,
+     "stl": 0,
+     "blk": 0,
+     "pts": 17
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/florida-memorial/boxscore/15279"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Coastal Georgia",
+    "site": "H",
+    "result": "W 85-84",
+    "box": {
+     "min": 28,
+     "fg": "4-8",
+     "tp": "4-8",
+     "ft": "4-5",
+     "reb": 0,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 16
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/coastal-georgia/boxscore/15280"
+   },
+   {
+    "date": "2026-12-09",
+    "opp": "South Florida Bible",
+    "site": "H",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2026-12-12",
+    "opp": "Florida",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2026-12-17",
+    "opp": "Cumberlands (Ky.)",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-02",
+    "opp": "Florida",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-06",
+    "opp": "Webber Int'l",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "St. Thomas (Fla.)",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-13",
+    "opp": "Southeastern",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Warner",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-20",
+    "opp": "Ave Maria",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "New College of Florida",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-27",
+    "opp": "Coastal Georgia",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Florida Memorial",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-03",
+    "opp": "Warner",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "Southeastern",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-10",
+    "opp": "Webber Int'l",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "St. Thomas (Fla.)",
+    "site": "H",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Ave Maria",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-02-23",
+    "opp": "The Sun Conference Quarterfinals",
+    "site": "N",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-02-26",
+    "opp": "The Sun Conference Semifinals",
+    "site": "N",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "The Sun Conference Finals",
+    "site": "N",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-03-12",
+    "opp": "NAIA First Round",
+    "site": "N",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-03-13",
+    "opp": "NAIA Second Round",
+    "site": "N",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-03-18",
+    "opp": "NAIA Final Site",
+    "site": "N",
+    "time": "TBA"
+   }
+  ],
+  "gp": 11,
+  "gs": 11,
+  "min": 288,
+  "pts": 166,
+  "reb": 20,
+  "ast": 26,
+  "stl": 7,
+  "blk": 1,
+  "fgm": 47,
+  "fga": 132,
+  "tpm": 24,
+  "tpa": 64,
+  "ftm": 48,
+  "fta": 55,
+  "grad": 2023
+ },
+ "sean-benson": {
+  "name": "Sean Benson",
+  "hs": "Penncrest",
+  "college": "Lock Haven",
+  "division": "D2",
+  "cls": "Fr.",
+  "num": "21",
+  "schedule_url": "https://www.lockhavenathletics.com/sports/mens-basketball/schedule",
+  "stats_url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-09",
+    "opp": "Penn State Scranton",
+    "site": "H",
+    "result": "W 89-52",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27/penn-state-scranton/boxscore/13679"
+   },
+   {
+    "date": "2026-11-13",
+    "opp": "Bluefield State",
+    "site": "N",
+    "result": "L 56-66",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27/bluefield-state/boxscore/13647"
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Davis & Elkins",
+    "site": "N",
+    "result": "L 65-84",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27/davis-elkins/boxscore/13648"
+   },
+   {
+    "date": "2026-11-21",
+    "opp": "Holy Family",
+    "site": "H",
+    "result": "L 74-84",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27/holy-family/boxscore/13649"
+   },
+   {
+    "date": "2026-11-23",
+    "opp": "Roberts Wesleyan",
+    "site": "A",
+    "result": "L 71-84",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27/roberts-wesleyan/boxscore/13650"
+   },
+   {
+    "date": "2026-12-01",
+    "opp": "Penn State Hazleton",
+    "site": "H",
+    "result": "W 74-50",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27/penn-state-hazleton/boxscore/13651"
+   },
+   {
+    "date": "2026-12-04",
+    "opp": "Mansfield",
+    "site": "H",
+    "result": "L 71-79",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27/mansfield/boxscore/13652"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Lackawanna",
+    "site": "H",
+    "result": "W 95-66",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://www.lockhavenathletics.com/sports/mens-basketball/stats/2026-27/lackawanna/boxscore/13653"
+   },
+   {
+    "date": "2026-12-15",
+    "opp": "Millersville",
+    "site": "H",
+    "time": "5:00 PM"
+   },
+   {
+    "date": "2026-12-19",
+    "opp": "Shepherd",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2026-12-20",
+    "opp": "Shippensburg",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-02",
+    "opp": "Bloomsburg",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-06",
+    "opp": "Indiana (Pa.)",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Edinboro",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-12",
+    "opp": "Slippery Rock",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-14",
+    "opp": "Seton Hill",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Gannon",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-20",
+    "opp": "Pitt-Johnstown",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-26",
+    "opp": "California (Pa.)",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-28",
+    "opp": "Clarion",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Edinboro",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-03",
+    "opp": "Indiana (Pa.)",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "Slippery Rock",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-10",
+    "opp": "Seton Hill",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Gannon",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-17",
+    "opp": "Pitt-Johnstown",
+    "site": "H",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-24",
+    "opp": "Clarion",
+    "site": "A",
+    "time": "7:30 PM"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "California (Pa.)",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-03-01",
+    "opp": "PSAC First Round",
+    "site": "N",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-03-03",
+    "opp": "PSAC Quarterfinals",
+    "site": "N",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-03-06",
+    "opp": "PSAC Semifinals",
+    "site": "N",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-03-07",
+    "opp": "PSAC Championship",
+    "site": "N",
+    "time": "TBA"
+   }
+  ],
+  "gp": 0,
+  "gs": 0,
+  "min": 0,
+  "pts": 0,
+  "reb": 0,
+  "ast": 0,
+  "stl": 0,
+  "blk": 0,
+  "fgm": 0,
+  "fga": 0,
+  "tpm": 0,
+  "tpa": 0,
+  "ftm": 0,
+  "fta": 0,
+  "grad": 2026
+ },
+ "theo-gladue": {
+  "name": "Theo Gladue",
+  "hs": "Penncrest",
+  "college": "DeSales",
+  "division": "D3",
+  "cls": "So.",
+  "num": "10",
+  "schedule_url": "https://athletics.desales.edu/sports/mens-basketball/schedule",
+  "stats_url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27",
+  "stats_asof": "2026-12-08",
+  "games": [
+   {
+    "date": "2026-11-07",
+    "opp": "Penn State Schuylkill",
+    "site": "H",
+    "result": "W 85-79",
+    "box": {
+     "min": 19,
+     "fg": "1-2",
+     "tp": "1-2",
+     "ft": "1-2",
+     "reb": 2,
+     "ast": 2,
+     "stl": 0,
+     "blk": 1,
+     "pts": 4
+    },
+    "url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27/penn-state-schuylkill/boxscore/10290"
+   },
+   {
+    "date": "2026-11-13",
+    "opp": "Penn State Lehigh Valley",
+    "site": "H",
+    "result": "W 64-61",
+    "box": {
+     "min": 11,
+     "fg": "2-2",
+     "tp": "2-2",
+     "ft": "0-0",
+     "reb": 2,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 6
+    },
+    "url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27/penn-state-lehigh-valley/boxscore/10291"
+   },
+   {
+    "date": "2026-11-16",
+    "opp": "Penn",
+    "site": "A",
+    "result": "L 53-75",
+    "box": {
+     "min": 13,
+     "fg": "0-3",
+     "tp": "0-2",
+     "ft": "0-0",
+     "reb": 2,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27/university-of-pennsylvania/boxscore/10292"
+   },
+   {
+    "date": "2026-11-21",
+    "opp": "Muhlenberg",
+    "site": "H",
+    "result": "W 64-48",
+    "box": {
+     "min": 11,
+     "fg": "0-1",
+     "tp": "0-0",
+     "ft": "0-1",
+     "reb": 2,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27/muhlenberg-college/boxscore/10293"
+   },
+   {
+    "date": "2026-11-23",
+    "opp": "Moravian",
+    "site": "H",
+    "result": "L 62-70",
+    "box": {
+     "min": 13,
+     "fg": "0-2",
+     "tp": "0-2",
+     "ft": "0-0",
+     "reb": 0,
+     "ast": 2,
+     "stl": 1,
+     "blk": 0,
+     "pts": 0
+    },
+    "url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27/moravian-university/boxscore/10294"
+   },
+   {
+    "date": "2026-12-02",
+    "opp": "Marywood",
+    "site": "A",
+    "result": "L 57-79",
+    "box": {
+     "min": 17,
+     "fg": "1-2",
+     "tp": "1-1",
+     "ft": "0-0",
+     "reb": 3,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 3
+    },
+    "url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27/marywood-university/boxscore/10295"
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Delaware Valley",
+    "site": "H",
+    "result": "L 85-87 3OT",
+    "box": {
+     "min": 42,
+     "fg": "1-4",
+     "tp": "0-2",
+     "ft": "1-2",
+     "reb": 6,
+     "ast": 6,
+     "stl": 1,
+     "blk": 1,
+     "pts": 3
+    },
+    "url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27/delaware-valley-university/boxscore/10296"
+   },
+   {
+    "date": "2026-12-09",
+    "opp": "FDU-Florham",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2026-12-11",
+    "opp": "Hunter",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2026-12-28",
+    "opp": "Brooklyn",
+    "site": "H",
+    "time": "5:00 PM"
+   },
+   {
+    "date": "2026-12-29",
+    "opp": "Consolation/Championship",
+    "site": "H",
+    "time": "4/6 PM"
+   },
+   {
+    "date": "2027-01-03",
+    "opp": "King's (Pa.)",
+    "site": "A",
+    "time": "4:00 PM"
+   },
+   {
+    "date": "2027-01-06",
+    "opp": "Lebanon Valley",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-09",
+    "opp": "Immaculata",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-13",
+    "opp": "Misericordia",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Stevens",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-20",
+    "opp": "Arcadia",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "Delaware Valley",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-01-27",
+    "opp": "Marywood",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "King's (Pa.)",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-03",
+    "opp": "FDU-Florham",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "Lebanon Valley",
+    "site": "H",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-10",
+    "opp": "Misericordia",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-17",
+    "opp": "Arcadia",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-02-20",
+    "opp": "Stevens",
+    "site": "A",
+    "time": "3:00 PM"
+   },
+   {
+    "date": "2027-02-22",
+    "opp": "MAC Freedom Quarterfinals",
+    "site": "A",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-02-24",
+    "opp": "MAC Freedom Semifinals",
+    "site": "A",
+    "time": "TBA"
+   },
+   {
+    "date": "2027-02-27",
+    "opp": "MAC Freedom Championship",
+    "site": "A",
+    "time": "TBA"
+   }
+  ],
+  "gp": 7,
+  "gs": 1,
+  "min": 126,
+  "pts": 16,
+  "reb": 17,
+  "ast": 15,
+  "stl": 2,
+  "blk": 2,
+  "fgm": 5,
+  "fga": 16,
+  "tpm": 4,
+  "tpa": 11,
+  "ftm": 2,
+  "fta": 5,
+  "grad": 2025
  }
 }
