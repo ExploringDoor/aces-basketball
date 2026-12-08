@@ -210,6 +210,7 @@ export async function fundraiserSnapshot() {
 // ── GET ────────────────────────────────────────────────────────────────────
 // Last good public snapshot seen by this warm server instance (fallback when Firestore can't be read).
 let LAST_GOOD = null;
+export function _resetSnapshotCache() { LAST_GOOD = null; }   // tests: each test starts with a fresh server
 
 async function handleGet(req, res) {
   const q = req.query || {};

@@ -9,7 +9,7 @@ import { createHmac } from 'node:crypto';
 import * as fake from './_fake.js';
 import { computePledgeCents, normalizePledge, pledgeDescription, coverFeeCents, LIMITS, SHOOTATHON } from '../api/_shootathon.js';
 import { buildPledgeEmail, buildPayLinkEmail, buildDonationReceiptEmail } from '../api/_email.js';
-import pledge from '../api/pledge.js';
+import pledge, { _resetSnapshotCache } from '../api/pledge.js';
 import shootathon from '../api/shootathon.js';
 import webhook from '../api/webhook-stripe.js';
 import { SITE_TAG } from '../api/_site.js';
@@ -363,7 +363,7 @@ await test('flat gift with cover_fee charges base+fee; thermometer shows the bas
   assert.equal(snap.org.raised_cents, 5000);
 });
 await test('set_event stores event date + about; snapshot returns them', async () => {
-  fake.reset(); seedEvent();
+  fake.reset(); seedEvent(); _resetSnapshotCache();
   await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_event', event_date: '2026-12-15', about: 'Every athlete shoots 100 free throws.' } });
   const cfg = await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'config' } });
   assert.equal(cfg.body.event.event_date, '2026-12-15');
