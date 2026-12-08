@@ -765,6 +765,7 @@ export default async function handler(req, res) {
     }
     return res.status(r.status).json(r.body);
   } catch (e) {
+    if (e && e.message === 'staff_unavailable') return res.status(503).json({ error: 'auth_unavailable' });
     return res.status(500).json({ error: 'server_error' });
   }
 }

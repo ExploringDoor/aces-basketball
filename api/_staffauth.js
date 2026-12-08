@@ -181,7 +181,11 @@ export async function staffCodeName(req, key) {
   if (await lockedOut(req, key)) return '';
   const code = normCode(key);
   if (!code) { if (key) await noteMiss(req, key); return ''; }
-  const staff = await loadStaff().catch(() => []);
+  // 12/8/26: during a database outage this used to fall back to an EMPTY staff list, so a right
+  // passcode looked wrong AND was counted as a miss (enough of those lock the coach out). If the
+  // list can't be read, say so; never count it against the coach.
+  const staff = await loadStaff().catch(() => null);
+  if (!staff) throw new Error('staff_unavailable');
   const found = staff.find((c) => c.code && ctEq(codeKey(c.code), codeKey(code)));
   if (found) {
     if (await lockedOut(req, key)) return '';
