@@ -208,6 +208,9 @@ export async function fundraiserSnapshot() {
 }
 
 // ── GET ────────────────────────────────────────────────────────────────────
+// Last good public snapshot seen by this warm server instance (fallback when Firestore can't be read).
+let LAST_GOOD = null;
+
 async function handleGet(req, res) {
   const q = req.query || {};
   // Database login not set up on this deployment yet: say "coming soon" instead of crashing.
@@ -271,17 +274,26 @@ async function handleGet(req, res) {
   // Firestore plan's 50,000 reads/day (429 → page fell back to "Coming soon"). Vercel's CDN now keeps
   // one copy for 60 s and serves it while it refreshes in the background, so views no longer each
   // hit Firestore. A failed read answers 503 (never cached) instead of crashing.
+  // A read that fails (quota, outage) must never show "$0 raised" or "Coming soon": answer with
+  // the last good snapshot this server instance saw (marked stale), or 503 so the page retries.
+  const busy = () => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (LAST_GOOD && Date.now() - LAST_GOOD.at < 6 * 3600 * 1000) return res.status(200).json(Object.assign({}, LAST_GOOD.body, { stale: true }));
+    return res.status(503).json({ error: 'busy' });
+  };
   let event;
-  try { event = await loadEvent(); }
-  catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(503).json({ error: 'busy' }); }
-  res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=600');
+  try { event = await loadEvent(); } catch (e) { return busy(); }
   if (!event || !event.open) {
+    res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=600');
     return res.status(200).json({ open: false, ready: providerReady(), title: (event && event.title) || SHOOTATHON.title });
   }
-  let pledges = [];
-  try { pledges = await fsQuery('pledges', 'event_id', 'EQUAL', SHOOTATHON.eventId); } catch (e) { pledges = []; }
+  let pledges;
+  try { pledges = await fsQuery('pledges', 'event_id', 'EQUAL', SHOOTATHON.eventId); } catch (e) { return busy(); }
   const snap = buildSnapshot(event, pledges);
-  return res.status(200).json(Object.assign({ open: true, ready: providerReady(), title: event.title || SHOOTATHON.title, blurb: event.blurb || '', event_date: event.event_date || '', about: event.about || '', match_text: event.match_text || '', booster_name: SHOOTATHON.boosterName, booster_ein: SHOOTATHON.boosterEin }, snap));
+  const body = Object.assign({ open: true, ready: providerReady(), title: event.title || SHOOTATHON.title, blurb: event.blurb || '', event_date: event.event_date || '', about: event.about || '', match_text: event.match_text || '', booster_name: SHOOTATHON.boosterName, booster_ein: SHOOTATHON.boosterEin }, snap);
+  LAST_GOOD = { at: Date.now(), body };
+  res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=600');
+  return res.status(200).json(body);
 }
 
 // ── POST ─────────────────────────────────────────────────────────────────
