@@ -6,6 +6,7 @@ import StoryModal from "../shared/StoryModal";
 import { programTotals as PT } from "../shared/programHistory";
 import { FadeIn, CountUp, Spade, Icon, news, nextGame, lastResult, computeRecord, gameTime, teamLogos, sponsors, instagram } from "../shared";
 import InstagramPosts from "../shared/InstagramPosts";
+import AcesInCollege from "../shared/AcesInCollege";
 
 const latestNews = [...news].sort((a, b) => (b.sortKey || 0) - (a.sortKey || 0));
 
@@ -176,6 +177,9 @@ export default function HomePage({ goTo }) {
           </div>
         </section>
       )}
+
+      {/* Aces in College: LM grads' box lines from the latest night, plus who plays tonight */}
+      <AcesInCollege goTo={goTo} />
 
       {/* Jumbotron marquee ribbon */}
       <section style={{ background:"linear-gradient(90deg, #4a001e, #840036 40%, #4a001e)", borderTop:"1px solid rgba(201,164,74,0.35)", borderBottom:"1px solid rgba(201,164,74,0.35)", overflow:"hidden", padding:"14px 0" }}>
