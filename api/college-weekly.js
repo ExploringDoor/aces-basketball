@@ -31,8 +31,16 @@ function ctEq(a, b) {
 const isCron = (req) => { const c = process.env.CRON_SECRET || ''; return !!c && ctEq(req.headers['authorization'] || '', `Bearer ${c}`); };
 const isAdmin = (req) => keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]);
 
-export function loadPlayers() {
-  const raw = JSON.parse(readFileSync(join(process.cwd(), 'public', 'data', 'cl-alumni.json'), 'utf8'));
+// The bundled copy first; if the bundle doesn't have it, the copy the live site serves.
+const DATA_URL = process.env.TRACKER_DATA_URL || 'https://aces-basketball.vercel.app/data/cl-alumni.json';
+export async function loadPlayers() {
+  let raw;
+  try { raw = JSON.parse(readFileSync(join(process.cwd(), 'public', 'data', 'cl-alumni.json'), 'utf8')); }
+  catch (e) {
+    const r = await fetch(DATA_URL, { headers: { accept: 'application/json' } });
+    if (!r.ok) throw new Error('tracker data ' + r.status);
+    raw = await r.json();
+  }
   return Object.values(raw || {});
 }
 
@@ -50,7 +58,7 @@ export async function run(req, res, at) {
   if (cron && !(now.weekday === 1 && now.hour === 7)) return res.status(200).json({ ok: true, sent: false, skipped: 'not_monday_7am_eastern' });
 
   let players;
-  try { players = loadPlayers(); } catch (e) { return res.status(500).json({ error: 'data_unreadable' }); }
+  try { players = await loadPlayers(); } catch (e) { return res.status(500).json({ error: 'data_unreadable' }); }
   const d = collegeWeekFor(players, now.date);
   if (!d) return res.status(200).json({ ok: true, sent: false, skipped: 'no_games' });
   const email = buildCollegeWeeklyEmail(d, process.env.SITE_URL);
