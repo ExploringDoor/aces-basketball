@@ -11,6 +11,8 @@
 // Donations roll up: a gift to a player counts toward that player, their team, and the org.
 // The per-shot charge is always recomputed server-side from the stored pledge × admin-entered makes.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { SITE_TAG, STATEMENT_SUFFIX } from './_site.js';
 import { fbConfigured, fbAdminConfigured, fsGet, fsCreate, fsQuery, fsQueryStrict, fsPatch, fsPatchVerified } from './_firestore.js';
 import { SHOOTATHON, LIMITS, intOrNull, normalizePledge, pledgeDescription, computePledgeCents, coverFeeCents } from './_shootathon.js';
@@ -210,6 +212,10 @@ export async function fundraiserSnapshot() {
 // ── GET ────────────────────────────────────────────────────────────────────
 // Last good public snapshot seen by this warm server instance (fallback when Firestore can't be read).
 let LAST_GOOD = null;
+// Last resort when Firestore can't be read and this instance has nothing: the totals as of 12/8 4:58 PM
+// (no donor names), so the page shows the fundraiser instead of "One moment". Marked stale.
+let FALLBACK = null;
+try { FALLBACK = JSON.parse(readFileSync(join(process.cwd(), 'api', '_pledge_fallback.json'), 'utf8')); } catch (e) { FALLBACK = null; }
 export function _resetSnapshotCache() { LAST_GOOD = null; }   // tests: each test starts with a fresh server
 
 async function handleGet(req, res) {
@@ -280,6 +286,7 @@ async function handleGet(req, res) {
   const busy = () => {
     res.setHeader('Cache-Control', 'no-store');
     if (LAST_GOOD && Date.now() - LAST_GOOD.at < 6 * 3600 * 1000) return res.status(200).json(Object.assign({}, LAST_GOOD.body, { stale: true }));
+    if (FALLBACK && FALLBACK.open) return res.status(200).json(Object.assign({}, FALLBACK, { stale: true, ready: providerReady() }));
     return res.status(503).json({ error: 'busy' });
   };
   let event;

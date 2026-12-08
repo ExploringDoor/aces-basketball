@@ -703,6 +703,7 @@ function route(){
   else if(team&&teamBy(team)){ renderTeam(team); nd.onclick=function(){ openDonate('team',team); }; }
   else { renderOrg(); nd.onclick=function(){ openDonate('org',''); }; }
   var top=$('top'); top.innerHTML='';
+  if(CFG.stale){ var sb=document.createElement('div'); sb.className='matchbar'; sb.textContent='Online gifts are paused for a few minutes while we fix a problem. Totals are from earlier today. Please check back shortly.'; top.appendChild(sb); if(LOAD_TRIES<30){ LOAD_TRIES++; setTimeout(function(){ fetch('/api/pledge').then(function(r){ return r.ok?r.json():null; }).then(function(c){ if(c&&c.open&&!c.stale){ CFG=c; route(); } }).catch(function(){}); }, 30000); } }
   if(CFG.match_text){ var mb=document.createElement('div'); mb.className='matchbar'; mb.textContent=CFG.match_text; top.appendChild(mb); }
   var e=qs('e'); if(e&&ERR_PARAMS[e]){ var b=document.createElement('div'); b.className='container'; b.innerHTML='<div class="alert" role="alert">'+esc(ERR_PARAMS[e])+'</div>'; top.appendChild(b); }
   $('wrap').insertAdjacentHTML('beforeend',trustBlock());

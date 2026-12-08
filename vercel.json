@@ -23,6 +23,9 @@
     },
     "api/college-weekly.js": {
       "includeFiles": "public/data/cl-alumni.json"
+    },
+    "api/pledge.js": {
+      "includeFiles": "api/_pledge_fallback.json"
     }
   },
   "crons": [
