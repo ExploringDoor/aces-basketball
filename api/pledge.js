@@ -289,9 +289,14 @@ async function handleGet(req, res) {
   }
   let pledges;
   try { pledges = await fsQueryStrict('pledges', 'event_id', 'EQUAL', SHOOTATHON.eventId); } catch (e) { return busy(); }
+  // An open fundraiser that already has gifts never really has zero pledges: an empty answer is a
+  // throttled read (seen 12/8 during a quota hit), so don't show or remember "$0 raised".
+  if (!pledges.length && LAST_GOOD && (LAST_GOOD.body.supporter_count || 0) > 0) return busy();
+  if (!pledges.length && Number(event.raised_floor_cents || 0) > 0) return busy();
   const snap = buildSnapshot(event, pledges);
   const body = Object.assign({ open: true, ready: providerReady(), title: event.title || SHOOTATHON.title, blurb: event.blurb || '', event_date: event.event_date || '', about: event.about || '', match_text: event.match_text || '', booster_name: SHOOTATHON.boosterName, booster_ein: SHOOTATHON.boosterEin }, snap);
-  LAST_GOOD = { at: Date.now(), body };
+  if (pledges.length) LAST_GOOD = { at: Date.now(), body };
+  else { res.setHeader('Cache-Control', 'no-store'); return res.status(200).json(body); }
   res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=600');
   return res.status(200).json(body);
 }
