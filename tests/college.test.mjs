@@ -129,5 +129,55 @@ await test('?asof= from someone without the cron secret does nothing', async () 
   assert.equal(sent.length, before);
 });
 
+const { findReunions, gameBadges, normTeam } = await import('../src/shared/trackerLogic.js');
+
+await test('reunions: two tracked teams on the same date, each listing the other; teammates share a side', () => {
+  const g = (date, opp, extra = {}) => Object.assign({ date, opp, site: 'H' }, extra);
+  const ps = [
+    P({ name: 'A One', hs: 'Conestoga', college: 'Wilkes', games: [g('2027-01-20', 'Scranton', { time: '8:00 PM' }), g('2027-01-22', 'Drew')] }),
+    P({ name: 'B Two', hs: 'Radnor', college: 'Scranton', games: [g('2027-01-20', 'Wilkes'), g('2027-01-22', 'Catholic')] }),
+    P({ name: 'C Three', hs: 'Radnor', college: 'Scranton', games: [g('2027-01-20', 'Wilkes')] }),
+    P({ name: 'D Four', hs: 'Ridley', college: 'Drew', games: [g('2027-01-23', 'Wilkes')] }),   // dates don't line up: no reunion
+  ];
+  const r = findReunions(ps);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].date, '2027-01-20');
+  const names = [r[0].a, r[0].b].map((side) => side.map((x) => x.p.name).sort().join('+')).sort();
+  assert.deepEqual(names, ['A One', 'B Two+C Three']);
+  assert.equal(normTeam('York (PA)'), normTeam('York (Pa.)'));
+  assert.equal(normTeam('Penn St. Brandywine'), normTeam('Penn State Brandywine'));
+});
+
+await test('highlights: double-double, season high (3+ games, 10+ pts), freshman debut and first points', () => {
+  const box = (pts, reb, ast, min = 20) => ({ min, pts, reb, ast, stl: 0, blk: 0, fg: '0-0', tp: '0-0', ft: '0-0' });
+  const p = P({ cls: 'Fr.', games: [
+    { date: '2026-11-01', opp: 'A', site: 'H', result: 'W 1-0', url: 'https://x', box: { dnp: true } },
+    { date: '2026-11-03', opp: 'B', site: 'H', result: 'W 1-0', url: 'https://x', box: box(0, 2, 1) },
+    { date: '2026-11-05', opp: 'C', site: 'H', result: 'W 1-0', url: 'https://x', box: box(4, 1, 0) },
+    { date: '2026-11-07', opp: 'D', site: 'H', result: 'W 1-0', url: 'https://x', box: box(14, 11, 2) },
+  ] });
+  const b = gameBadges(p);
+  assert.deepEqual(b.get('2026-11-03|B'), ['College debut']);
+  assert.deepEqual(b.get('2026-11-05|C'), ['First college points']);
+  assert.deepEqual(b.get('2026-11-07|D'), ['Double-double', 'Season high']);
+  assert.equal(b.has('2026-11-01|A'), false);
+});
+
+await test('the email shows a reunion in Coming up and tags on last week\'s games', () => {
+  const ps = [
+    P({ name: 'Ace One', college: 'Wilkes', gp: 3, pts: 45, reb: 30, ast: 3, games: [
+      { date: '2026-11-25', opp: 'X', site: 'H', result: 'W 1-0', url: 'https://x.test/1', box: { min: 30, pts: 10, reb: 10, ast: 1 } },
+      { date: '2026-11-28', opp: 'Y', site: 'H', result: 'W 1-0', url: 'https://x.test/2', box: { min: 30, pts: 12, reb: 10, ast: 1 } },
+      { date: '2026-12-01', opp: 'Z', site: 'H', result: 'W 1-0', url: 'https://x.test/3', box: { min: 30, pts: 23, reb: 10, ast: 1 } },
+      { date: '2026-12-09', opp: 'Scranton', site: 'A', time: '7:00 PM' },
+    ] }),
+    P({ name: 'Rival Guy', hs: 'Radnor', college: 'Scranton', games: [{ date: '2026-12-09', opp: 'Wilkes', site: 'H', time: '7:00 PM' }] }),
+  ];
+  const e = buildCollegeWeeklyEmail(collegeWeekFor(ps, '2026-12-07'));
+  assert.match(e.html, /Reunion: vs Rival Guy \(Radnor/);
+  assert.match(e.html, /Double-double/);
+  assert.match(e.html, /Season high/);
+});
+
 console.log(`college: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

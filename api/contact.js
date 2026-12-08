@@ -4,11 +4,13 @@
 //
 //   POST { name, email, phone?, topic, message, hp }   hp is a honeypot and must be empty.
 //   Alumni sign up (Next Level and Alumni pages) adds: topic 'Alumni update', classYear, played, alumniList.
+//   Alumni Tracker tip (bottom of /tracker) adds: topic 'Alumni Tracker', player, hs, classYear, college; message optional.
 //   -> { ok } | 400 { error: bad_name | bad_email | bad_message } | 429 slow_down | 502 send_failed
 import { sendMail, emailConfigured } from './_email.js';
 
 export const CONTACT_TO = 'aceshoops@gmail.com';
-export const TOPICS = ['Donating', 'Volunteering', 'Sponsorship', 'General question', 'Alumni update'];
+export const TOPICS = ['Donating', 'Volunteering', 'Sponsorship', 'General question', 'Alumni update', 'Alumni Tracker'];
+export const CENTRAL_LEAGUE = ['Conestoga', 'Garnet Valley', 'Harriton', 'Haverford', 'Lower Merion', 'Marple Newtown', 'Penncrest', 'Radnor', 'Ridley', 'Springfield', 'Strath Haven', 'Upper Darby'];
 
 const json = (res, code, body) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(body)); };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -39,21 +41,33 @@ export function cleanContact(body) {
     c.played = oneLine(body.played, 200);
     c.alumniList = body.alumniList === true;
   }
+  if (topic === 'Alumni Tracker') {
+    const y = oneLine(body.classYear, 4);
+    c.player = oneLine(body.player, 80);
+    c.hs = CENTRAL_LEAGUE.includes(body.hs) ? body.hs : '';
+    c.classYear = /^20\d\d$/.test(y) ? y : '';
+    c.college = oneLine(body.college, 120);
+    // The note is optional here: the tip itself is the message.
+    if (c.message.length < 5) c.message = `${c.player || 'A player'}${c.hs ? ` (${c.hs}${c.classYear ? ` '${c.classYear.slice(2)}` : ''})` : ''} plays at ${c.college || 'a college'}.`;
+  }
   return c;
 }
 
 export function contactEmail(c) {
   const alum = c.topic === 'Alumni update';
-  const subject = alum ? `Alumni update: ${c.name}${c.classYear ? ` '${c.classYear.slice(2)}` : ''}` : `Website message: ${c.topic} from ${c.name}`;
+  const tip = c.topic === 'Alumni Tracker';
+  const subject = alum ? `Alumni update: ${c.name}${c.classYear ? ` '${c.classYear.slice(2)}` : ''}`
+    : tip ? `Alumni Tracker tip: ${c.player}${c.hs ? ` (${c.hs}${c.classYear ? ` '${c.classYear.slice(2)}` : ''})` : ''} at ${c.college}`
+    : `Website message: ${c.topic} from ${c.name}`;
   const row = (k, v) => v ? `<tr><td style="padding:6px 14px 6px 0;color:#888;font-size:13px;vertical-align:top">${k}</td><td style="padding:6px 0;font-size:15px;color:#222">${v}</td></tr>` : '';
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px">
 <div style="background:#840036;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;font-size:18px;font-weight:bold">New message from aceshoops.com</div>
 <div style="border:1px solid #e5e0d8;border-top:0;padding:18px 20px;border-radius:0 0 8px 8px">
-<table style="border-collapse:collapse">${row('Name', esc(c.name))}${row('Email', esc(c.email))}${row('Phone', esc(c.phone))}${row('About', esc(c.topic))}${alum ? row('Class of', esc(c.classYear)) + row('Played after LM', esc(c.played)) + row('Alumni list', c.alumniList ? 'Yes, add me' : 'No') : ''}</table>
+<table style="border-collapse:collapse">${row('Name', esc(c.name))}${row('Email', esc(c.email))}${row('Phone', esc(c.phone))}${row('About', esc(c.topic))}${alum ? row('Class of', esc(c.classYear)) + row('Played after LM', esc(c.played)) + row('Alumni list', c.alumniList ? 'Yes, add me' : 'No') : ''}${tip ? row('Player', esc(c.player)) + row('High school', esc(c.hs)) + row('Class of', esc(c.classYear)) + row('College', esc(c.college)) : ''}</table>
 <div style="margin-top:14px;padding:14px 16px;background:#f7f4ef;border-radius:6px;font-size:15px;line-height:1.6;color:#222;white-space:pre-wrap">${esc(c.message)}</div>
 <p style="color:#888;font-size:12px;margin:16px 0 0">Hit Reply to answer ${esc(c.name)} directly.</p>
 </div></div>`;
-  const text = `New message from aceshoops.com\n\nName: ${c.name}\nEmail: ${c.email}\n${c.phone ? `Phone: ${c.phone}\n` : ''}About: ${c.topic}\n${alum ? `Class of: ${c.classYear}\nPlayed after LM: ${c.played}\nAlumni list: ${c.alumniList ? 'Yes, add me' : 'No'}\n` : ''}\n${c.message}\n`;
+  const text = `New message from aceshoops.com\n\nName: ${c.name}\nEmail: ${c.email}\n${c.phone ? `Phone: ${c.phone}\n` : ''}About: ${c.topic}\n${alum ? `Class of: ${c.classYear}\nPlayed after LM: ${c.played}\nAlumni list: ${c.alumniList ? 'Yes, add me' : 'No'}\n` : ''}${tip ? `Player: ${c.player}\nHigh school: ${c.hs}\nClass of: ${c.classYear}\nCollege: ${c.college}\n` : ''}\n${c.message}\n`;
   return { subject, html, text };
 }
 

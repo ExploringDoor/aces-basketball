@@ -8,6 +8,8 @@
 // The week: the last full Monday to Sunday before `today` (on a Monday, that's the 7 days that
 // just ended), then the coming Monday to Sunday for "coming up".
 
+import { findReunions, reunionOpponents, gameBadges, honorsOf } from '../src/shared/trackerLogic.js';
+
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -55,7 +57,14 @@ const statBits = (b) => {
 export function collegeWeekFor(allPlayers, today) {
   const w = weekWindow(today);
   const lm = (allPlayers || []).filter((p) => p && p.hs === 'Lower Merion');
+  const reunions = findReunions((allPlayers || []).filter(Boolean));
+  const lastName = (p) => p.name.split(' ').slice(-1)[0];
   const rows = lm.map((p) => {
+    const badges = gameBadges(p);
+    const foesMap = reunionOpponents(p, reunions);
+    const foes = (g) => foesMap.get(`${g.date}|${g.opp}`) || [];
+    const tags = (g) => [...(badges.get(`${g.date}|${g.opp}`) || []), ...(foes(g).length ? ['vs ' + foes(g).map(lastName).join(' and ')] : [])];
+    const honors = honorsOf(p).filter((h) => h.date >= w.start && h.date <= w.end);
     const week = games(p).filter((g) => g.date >= w.start && g.date <= w.end);
     const next = games(p).filter((g) => g.date >= w.nextStart && g.date <= w.nextEnd && !g.result);
     const playedBoxes = week.filter((g) => g.box && !g.box.dnp).map((g) => g.box);
@@ -63,7 +72,7 @@ export function collegeWeekFor(allPlayers, today) {
     const best = week.filter((g) => g.box && !g.box.dnp).sort((a, b) => (b.box.pts || 0) - (a.box.pts || 0))[0] || null;
     const gp = Number(p.gp) || 0;
     return {
-      p, week, next, best,
+      p, week, next, best, tags, foes, honors,
       played: playedBoxes.length,
       pts: sum('pts'), reb: sum('reb'), ast: sum('ast'),
       season: gp ? { gp, ppg: p.pts / gp, rpg: p.reb / gp, apg: p.ast / gp } : null,
@@ -107,7 +116,9 @@ export function buildCollegeWeeklyEmail(d, siteUrl = 'https://www.aceshoops.com'
         if (!g.box) right = '<span style="color:#888">box score not in yet</span>';
         else if (g.box.dnp) right = '<span style="color:#888">did not play</span>';
         else right = `<strong>${ptsWord(g.box.pts)}</strong>, ${g.box.reb ?? 0} reb, ${g.box.ast ?? 0} ast<div style="color:#888;font-size:12px">${esc(statBits(g.box))}</div>`;
-        return `<tr><td style="${cell};padding-right:10px">${left}</td><td style="${cell};text-align:right">${right}</td></tr>`;
+        const t = r.tags(g);
+        const tagLine = t.length ? `<div style="margin-top:4px">${t.map((x) => `<span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#8a6d1f;background:#fbf3dc;border:1px solid #ecd9a0;border-radius:10px;padding:1px 7px;margin:0 4px 2px 0">${esc(x)}</span>`).join('')}</div>` : '';
+        return `<tr><td style="${cell};padding-right:10px">${left}${tagLine}</td><td style="${cell};text-align:right">${right}</td></tr>`;
       }).join('');
       if (r.played > 1) {
         gamesHtml += `<tr><td colspan="2" style="${cell};color:#555">Week: ${r.played} games, ${one(r.pts / r.played)} pts, ${one(r.reb / r.played)} reb, ${one(r.ast / r.played)} ast a game</td></tr>`;
@@ -115,12 +126,21 @@ export function buildCollegeWeeklyEmail(d, siteUrl = 'https://www.aceshoops.com'
     }
     const season = r.season ? `Season: ${one(r.season.ppg)} PPG, ${one(r.season.rpg)} RPG, ${one(r.season.apg)} APG in ${plural(r.season.gp, 'game', 'games')}` : 'Season: hasn’t played yet';
     const next = r.next.length
-      ? r.next.map((g) => `${esc(shortDay(g.date))} ${siteWord(g.site)} ${esc(g.opp)}${g.time && g.time !== 'TBA' ? `, ${esc(g.time)}` : ''}`).join('<br>')
+      ? r.next.map((g) => {
+        const f = r.foes(g);
+        const reunion = f.length ? ` <span style="color:#8a6d1f;font-weight:700">Reunion: vs ${f.map((x) => `${esc(x.name)} (${esc(x.hs)}${esc(yy(x))})`).join(' and ')}</span>` : '';
+        return `${esc(shortDay(g.date))} ${siteWord(g.site)} ${esc(g.opp)}${g.time && g.time !== 'TBA' ? `, ${esc(g.time)}` : ''}${reunion}`;
+      }).join('<br>')
       : 'No games this week';
+    const honorsHtml = r.honors.length ? `<div style="margin-top:8px;font-size:13px;color:#8a6d1f;font-weight:700">${r.honors.map((h) => esc(h.text)).join('<br>')}</div>` : '';
+    const photo = p.photo && /^\/[\w\/.-]+$/.test(p.photo) ? `<img src="${esc(site + p.photo)}" width="48" height="48" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:12px;border:2px solid #c9a44a">` : '';
     return `
       <div style="margin:20px 0 0;padding:16px 0 0;border-top:3px solid #840036">
+        <table style="border-collapse:collapse"><tr>${photo ? `<td style="vertical-align:middle;padding:0">${photo}</td>` : ''}<td style="vertical-align:middle;padding:0">
         <div style="font-size:17px;font-weight:700;color:#840036">${esc(p.name)}<span style="color:#999;font-weight:400">${esc(yy(p))}</span></div>
         <div style="color:#555;font-size:13px;margin-top:2px">${esc(p.college)} (${esc(p.division)})${p.cls ? ` · ${esc(p.cls)}` : ''}${p.num ? ` · #${esc(p.num)}` : ''}</div>
+        </td></tr></table>
+        ${honorsHtml}
         <table style="width:100%;border-collapse:collapse;margin-top:8px">${gamesHtml}</table>
         <div style="color:#777;font-size:12.5px;margin-top:6px">${esc(season)}</div>
         <div style="margin-top:10px;font-size:13px;line-height:1.6"><span style="font-weight:700;color:#222">Coming up:</span><br><span style="color:#444">${next}</span></div>

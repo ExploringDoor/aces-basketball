@@ -67,6 +67,20 @@ await test('alumni fields are ignored on ordinary messages, and a bad class year
   assert.equal(m.subject, 'Alumni update: Pat Parent');
   assert.ok(m.text.includes('Alumni list: No'));
 });
+await test('an Alumni Tracker tip carries player, school, class and college; the note is optional', async () => {
+  const r = await call({ name: 'Pat Parent', email: 'pat@example.com', topic: 'Alumni Tracker', player: 'Joe Hooper', hs: 'Springfield', classYear: '2025', college: 'Ursinus', message: '' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const m = fake.mails()[0];
+  assert.equal(m.subject, "Alumni Tracker tip: Joe Hooper (Springfield '25) at Ursinus");
+  assert.ok(m.html.includes('High school') && m.html.includes('Springfield') && m.html.includes('Ursinus'));
+  assert.ok(m.text.includes('Joe Hooper (Springfield \'25) plays at Ursinus.'));
+});
+await test('an Alumni Tracker tip drops a school outside the Central League', async () => {
+  await call({ name: 'Pat Parent', email: 'pat@example.com', topic: 'Alumni Tracker', player: 'Joe Hooper', hs: '<script>', classYear: '2025', college: 'Ursinus', message: '' });
+  const m = fake.mails()[0];
+  assert.equal(m.subject, 'Alumni Tracker tip: Joe Hooper at Ursinus');
+  assert.ok(!m.html.includes('<script>'));
+});
 await test('SendGrid down → 502 send_failed so the page can say so', async () => {
   fake.state.opts.fail.sendgrid = 500;
   const r = await call(good);

@@ -1079,7 +1079,8 @@
   "tpa": 13,
   "ftm": 6,
   "fta": 6,
-  "grad": 2025
+  "grad": 2025,
+  "photo": "/players/thumbs/carson-kasmer.jpg"
  },
  "charlie-thornton": {
   "name": "Charlie Thornton",
@@ -2745,7 +2746,8 @@
   "tpa": 6,
   "ftm": 34,
   "fta": 47,
-  "grad": 2022
+  "grad": 2022,
+  "photo": "/players/thumbs/demetrius-lilley.jpg"
  },
  "jackson-hicke": {
   "name": "Jackson Hicke",
@@ -3805,7 +3807,8 @@
   "tpa": 17,
   "ftm": 15,
   "fta": 24,
-  "grad": 2024
+  "grad": 2024,
+  "photo": "/players/thumbs/john-mobley.jpg"
  },
  "rowan-miller": {
   "name": "Rowan Miller",
@@ -4407,7 +4410,8 @@
   "tpa": 57,
   "ftm": 13,
   "fta": 20,
-  "grad": 2023
+  "grad": 2023,
+  "photo": "/players/thumbs/sam-brown.jpg"
  },
  "sam-gibbs": {
   "name": "Sam Gibbs",
@@ -7105,7 +7109,14 @@
   "tpa": 40,
   "ftm": 28,
   "fta": 33,
-  "grad": 2025
+  "grad": 2025,
+  "honors": [
+   {
+    "date": "2026-11-23",
+    "text": "CACC Player of the Week",
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/roster/matt-gardler/4381"
+   }
+  ]
  },
  "michael-mita": {
   "name": "Michael Mita",

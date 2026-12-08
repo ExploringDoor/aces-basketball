@@ -6,7 +6,9 @@
 // runtime, so a daily update only changes that file. Every box line, result and link
 // comes from the college's official athletics site.
 import { useEffect, useMemo, useState } from "react";
-import { Spade, teamLogos } from "../shared";
+import { Spade, teamLogos, Avatar } from "../shared";
+import { findReunions, reunionOpponents, gameBadges, honorsOf } from "../shared/trackerLogic";
+import TrackerTipForm from "../shared/TrackerTipForm";
 
 const OSW = "'Oswald',sans-serif";
 const SANS = "'Source Sans 3',sans-serif";
@@ -53,6 +55,25 @@ function Logo({ hs, size = 34 }) {
     </div>
   );
 }
+
+// His photo when we have one (Lower Merion grads), otherwise his high school's logo.
+function Face({ p, size = 34 }) {
+  if (p && p.photo) return <Avatar name={p.name} photo={p.photo} size={size} highlight />;
+  return <Logo hs={p && p.hs} size={size} />;
+}
+
+// Little gold tags: highlights ("Double-double") and reunions ("vs Ben Robinson").
+function Tags({ items, style }) {
+  if (!items || !items.length) return null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 5, ...style }}>
+      {items.map((t) => (
+        <span key={t} style={{ fontFamily: OSW, fontSize: 10.5, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--gold)", border: "1px solid rgba(201,164,74,0.45)", background: "rgba(201,164,74,0.08)", borderRadius: 999, padding: "2px 8px", lineHeight: 1.4, whiteSpace: "nowrap" }}>{t}</span>
+      ))}
+    </div>
+  );
+}
+const lastName = (p) => p.name.split(" ").slice(-1)[0];
 
 function Card({ title, note, children, id }) {
   return (
@@ -120,11 +141,23 @@ export default function AlumniTrackerPage() {
     const top = players.filter((p) => p.gp).sort((a, b) => b.ppg - a.ppg)[0] || null;
     const schools = [...new Set(players.map((p) => p.hs))].sort();
     const asof = players.map((p) => p.stats_asof || "").sort().pop();
-    return { upcoming: games, thisWeek: games.length, latest: latest.slice(0, 12), top, schools, asof };
+    const reunions = findReunions(players);
+    const badges = new Map(players.map((p) => [p.id, gameBadges(p)]));
+    const meets = new Map(players.map((p) => [p.id, reunionOpponents(p, reunions)]));
+    return { upcoming: games, thisWeek: games.length, latest: latest.slice(0, 12), top, schools, asof, reunions, badges, meets };
   }, [players, today, weekEnd]);
 
   const byName = useMemo(() => (players ? [...players].sort((a, b) => a.name.localeCompare(b.name)) : []), [players]);
   const current = (players || []).find((p) => p.id === pick) || byName[0] || null;
+  // Tags for one player's game: highlights first, then who he faces from our list.
+  const tagsFor = (p, g) => {
+    if (!view) return [];
+    const k = `${g.date}|${g.opp}`;
+    const out = [...((view.badges.get(p.id) || new Map()).get(k) || [])];
+    const foes = (view.meets.get(p.id) || new Map()).get(k);
+    if (foes && foes.length) out.push("vs " + foes.map(lastName).join(" and "));
+    return out;
+  };
 
   const tableRows = useMemo(() => {
     if (!players) return [];
@@ -200,12 +233,13 @@ export default function AlumniTrackerPage() {
                       {g.time && <div style={{ color: "rgba(255,255,255,0.45)", letterSpacing: 0.5 }}>{g.time}</div>}
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                      <Logo hs={p.hs} size={32} />
+                      <Face p={p} size={32} />
                       <div style={{ minWidth: 0 }}>
                         {ps.map((q) => (
                           <div key={q.id} style={{ fontFamily: SANS, fontSize: 15, fontWeight: 700, color: isLM(q) ? "var(--gold)" : "#fff", lineHeight: 1.3 }}>{q.name} <span style={{ fontWeight: 400, color: MUTED, fontSize: 13 }}>({schoolTag(q)})</span></div>
                         ))}
                         <div style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.7)", lineHeight: 1.35 }}>{p.college} {siteWord(g.site)} {g.opp}</div>
+                        <Tags items={tagsFor(p, g).filter((t) => t.startsWith("vs ")).map((t) => "Reunion " + t)} />
                       </div>
                     </div>
                   </div>
@@ -224,10 +258,14 @@ export default function AlumniTrackerPage() {
                       style={{ display: "grid", gridTemplateColumns: "54px minmax(0,1fr) auto", gap: 10, alignItems: "center", padding: "10px 6px", borderBottom: LINE, textDecoration: "none", color: "inherit", borderLeft: isLM(p) ? "3px solid var(--gold)" : "3px solid transparent" }}>
                       <div style={{ fontFamily: OSW, fontSize: 12.5, letterSpacing: 1, color: "rgba(255,255,255,0.5)", textTransform: "uppercase" }}>{shortDay(g.date)}</div>
                       <div style={{ minWidth: 0 }}>
-                        <div className="trk-who" style={{ fontFamily: SANS, fontSize: 15, fontWeight: 700, color: isLM(p) ? "var(--gold)" : "#fff", lineHeight: 1.3 }}>{p.name} <span style={{ fontWeight: 400, color: MUTED, fontSize: 13 }}>({schoolTag(p)})</span></div>
+                        <div className="trk-who" style={{ fontFamily: SANS, fontSize: 15, fontWeight: 700, color: isLM(p) ? "var(--gold)" : "#fff", lineHeight: 1.3, display: "flex", alignItems: "center", gap: 8 }}>
+                          {p.photo && <Face p={p} size={30} />}
+                          <span>{p.name} <span style={{ fontWeight: 400, color: MUTED, fontSize: 13 }}>({schoolTag(p)})</span></span>
+                        </div>
                         <div style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.7)", lineHeight: 1.35 }}>
                           {p.college} <span style={{ color: resultColor(g.result), fontWeight: 600 }}>{g.result}</span> {siteWord(g.site)} {g.opp}
                         </div>
+                        <Tags items={tagsFor(p, g)} />
                       </div>
                       <div style={{ textAlign: "right", fontFamily: OSW, lineHeight: 1.15, fontVariantNumeric: "tabular-nums" }}>
                         <div style={{ fontSize: 22, fontWeight: 700, color: "#fff" }}>{b.pts ?? 0}<span style={{ fontSize: 11, letterSpacing: 1, color: MUTED, marginLeft: 3 }}>PTS</span></div>
@@ -238,6 +276,55 @@ export default function AlumniTrackerPage() {
                 })}
               </Card>
             </div>
+
+            {/* Central League reunions: two of our grads on the same floor */}
+            {view.reunions.length > 0 && (() => {
+              const next = view.reunions.filter((r) => r.date >= today && !r.a[0].g.result);
+              const past = view.reunions.filter((r) => r.a[0].g.result).reverse();
+              const side = (list) => list.map(({ p }) => (
+                <span key={p.id} style={{ whiteSpace: "nowrap" }}><strong style={{ color: isLM(p) ? "var(--gold)" : "#fff" }}>{p.name}</strong> <span style={{ color: MUTED, fontSize: 12.5 }}>({schoolTag(p)})</span></span>
+              ));
+              const line = (x) => { const b = x.g.box; return !b ? "" : b.dnp ? "DNP" : `${b.pts ?? 0} pts`; };
+              const row = (r, done) => {
+                const res = r.a[0].g.result || "";
+                const m = /^([WL]) (\d+)-(\d+)(.*)$/.exec(res);
+                const winner = m ? (m[1] === "W" ? r.teamA : r.teamB) : "";
+                const score = m ? (m[1] === "W" ? `${m[2]}-${m[3]}` : `${m[3]}-${m[2]}`) + m[4] : "";
+                return (
+                  <div key={r.key} style={{ display: "grid", gridTemplateColumns: "74px minmax(0,1fr)", gap: 10, padding: "10px 6px", borderBottom: LINE, borderLeft: [...r.a, ...r.b].some((x) => isLM(x.p)) ? "3px solid var(--gold)" : "3px solid transparent" }}>
+                    <div style={{ fontFamily: OSW, fontSize: 12.5, letterSpacing: 1, color: done ? "rgba(255,255,255,0.5)" : "var(--gold)", textTransform: "uppercase", lineHeight: 1.25 }}>
+                      {r.date === today ? "Today" : longDay(r.date)}
+                      {!done && r.a[0].g.time && <div style={{ color: "rgba(255,255,255,0.45)", letterSpacing: 0.5 }}>{r.a[0].g.time}</div>}
+                    </div>
+                    <div style={{ minWidth: 0, fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.75)", lineHeight: 1.45 }}>
+                      <div style={{ fontFamily: OSW, fontSize: 15, fontWeight: 600, color: "#fff", letterSpacing: 0.5 }}>{r.teamA} <span style={{ color: MUTED, fontWeight: 400 }}>vs</span> {r.teamB}</div>
+                      <div>{side(r.a)} <span style={{ color: MUTED }}>vs</span> {side(r.b)}</div>
+                      {done && m && (
+                        <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)" }}>
+                          <span style={{ color: WIN, fontWeight: 600 }}>{winner} won {score}</span>
+                          {" · "}{[...r.a, ...r.b].map((x) => `${lastName(x.p)} ${line(x)}`).filter((t) => !t.endsWith(" ")).join(", ")}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              };
+              return (
+                <div style={{ marginTop: 22 }}>
+                  <Card title="Central League reunions" note="When two of our grads share the floor">
+                    {next.length === 0 && <Empty>No more reunions on the schedule this season.</Empty>}
+                    {next.slice(0, 8).map((r) => row(r, false))}
+                    {next.length > 8 && <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.4)", padding: "8px 6px 0" }}>{next.length - 8} more later this season. Each one shows on the player's schedule below.</div>}
+                    {past.length > 0 && (
+                      <>
+                        <div style={{ fontFamily: OSW, fontSize: 11, letterSpacing: 2.5, color: "var(--gold)", textTransform: "uppercase", padding: "16px 6px 4px" }}>Already played</div>
+                        {past.map((r) => row(r, true))}
+                      </>
+                    )}
+                  </Card>
+                </div>
+              );
+            })()}
 
             {/* Season stats */}
             <div style={{ marginTop: 22 }}>
@@ -269,7 +356,7 @@ export default function AlumniTrackerPage() {
                       background: isLM(p) ? "rgba(132,0,54,0.16)" : i % 2 ? "transparent" : "rgba(255,255,255,0.02)",
                       borderLeft: isLM(p) ? "3px solid var(--gold)" : "3px solid transparent", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                      <span className="trk-hide-sm"><Logo hs={p.hs} size={34} /></span>
+                      {p.photo ? <Face p={p} size={34} /> : <span className="trk-hide-sm"><Logo hs={p.hs} size={34} /></span>}
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontFamily: SANS, fontSize: 15, fontWeight: 700, color: isLM(p) ? "var(--gold)" : "#fff", lineHeight: 1.25 }}>{p.name}</div>
                         <div style={{ fontFamily: SANS, fontSize: 12.5, color: MUTED, lineHeight: 1.3 }}>({schoolTag(p)})</div>
@@ -297,7 +384,7 @@ export default function AlumniTrackerPage() {
                   </select>
 
                   <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 18, flexWrap: "wrap" }}>
-                    <Logo hs={current.hs} size={58} />
+                    <Face p={current} size={58} />
                     <div style={{ minWidth: 0, flex: "1 1 220px" }}>
                       <div style={{ fontFamily: OSW, fontSize: 24, fontWeight: 700, color: isLM(current) ? "var(--gold)" : "#fff", letterSpacing: 0.5, lineHeight: 1.15 }}>{current.name}</div>
                       <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>
@@ -306,6 +393,13 @@ export default function AlumniTrackerPage() {
                       <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.55)", marginTop: 2 }}>
                         {current.gp ? `${one(current.ppg)} PPG · ${one(current.rpg)} RPG · ${one(current.apg)} APG in ${current.gp} ${current.gp === 1 ? "game" : "games"}` : "Hasn't played yet this season"}
                       </div>
+                      {honorsOf(current).length > 0 && (
+                        <div style={{ fontFamily: SANS, fontSize: 13.5, color: "var(--gold)", marginTop: 4 }}>
+                          {honorsOf(current).map((h) => (
+                            <div key={h.date + h.text}>{safeUrl(h.url) ? <a href={h.url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>{h.text}</a> : h.text}, {shortDay(h.date)}</div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div style={{ display: "flex", gap: 14, fontFamily: OSW, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase" }}>
                       {safeUrl(current.schedule_url) && <a href={current.schedule_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)", textDecoration: "none" }}>Official schedule ›</a>}
@@ -335,6 +429,7 @@ export default function AlumniTrackerPage() {
                               <td style={{ whiteSpace: "normal", width: "100%", lineHeight: 1.3 }}>
                                 <div style={{ fontFamily: OSW, fontSize: 11.5, letterSpacing: 1, color: "rgba(255,255,255,0.45)", textTransform: "uppercase" }}>{shortDay(g.date)}</div>
                                 {link ? <a className="trk-link" href={link} target="_blank" rel="noopener noreferrer">{opp}</a> : opp}
+                                <Tags items={tagsFor(current, g)} style={{ marginTop: 4 }} />
                               </td>
                               <td style={{ fontWeight: g.result ? 700 : 400, color: g.result ? resultColor(g.result) : undefined }}>
                                 {g.result ? (link ? <a className="trk-link" href={link} target="_blank" rel="noopener noreferrer" title="Open the official box score">{g.result}</a> : g.result) : (g.time || "")}
@@ -355,11 +450,9 @@ export default function AlumniTrackerPage() {
               </div>
             )}
 
-            <p style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.4)", lineHeight: 1.7, marginTop: 26, maxWidth: 720 }}>
-              Know a Central League grad playing college basketball who isn't here? Send us a note on the <a href="/support" style={{ color: "var(--gold)", textDecoration: "none" }}>Support the Aces</a> page and we'll add him.
-            </p>
           </>
         )}
+        <div style={{ marginTop: 40 }}><TrackerTipForm id="tracker-tell-us" /></div>
       </div>
     </section>
   );
