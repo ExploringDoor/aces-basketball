@@ -29,6 +29,12 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const shortDay = (s) => { const d = asDate(s); return `${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; };
 const longDay = (s) => { const d = asDate(s); return `${DOW[d.getUTCDay()]} ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; };
+// "7:30 PM" -> minutes after midnight, for ordering games on the same day. TBA/unknown sorts last.
+const tipMinutes = (t) => {
+  const m = /(\d{1,2})(?::(\d{2}))?\s*([AP])\.?M/i.exec(String(t || ""));
+  if (!m) return /noon/i.test(String(t || "")) ? 720 : 24 * 60;
+  return ((Number(m[1]) % 12) + (m[3].toUpperCase() === "P" ? 12 : 0)) * 60 + Number(m[2] || 0);
+};
 const siteWord = (s) => (s === "A" ? "at" : "vs");
 const safeUrl = (u) => (typeof u === "string" && u.startsWith("https://") ? u : "");
 const yy = (p) => (p.grad ? `’${String(p.grad).slice(-2)}` : "");
@@ -101,7 +107,7 @@ export default function AlumniTrackerPage() {
         if (g.box && !g.box.dnp) latest.push({ p, g });
       }
     }
-    upcoming.sort((a, b) => a.g.date.localeCompare(b.g.date) || a.p.name.localeCompare(b.p.name));
+    upcoming.sort((a, b) => a.g.date.localeCompare(b.g.date) || tipMinutes(a.g.time) - tipMinutes(b.g.time) || a.p.name.localeCompare(b.p.name));
     // Teammates (Hicke and Mueller at Princeton) share one row per game.
     const games = [];
     const byGame = new Map();
