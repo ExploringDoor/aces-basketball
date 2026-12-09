@@ -7,15 +7,13 @@
 // "Home Team", "Away Score", "Home Score", Status "FINAL"|"Upcoming", ...}]. On 12/8/26 every
 // Central League final was up there by 8:48 PM (7:00 tips); MaxPreps still had 5 of 6 missing at 10:20.
 //
-// Text: a real SMS through Twilio, from the Armed Forces SlugFest number in Adam's Twilio account
-// (Adam, 12/8: "just use zombie slugfest # from twilio ... it's only like 4 texts a week"). Env:
-// TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_MESSAGING_SERVICE_SID (the SlugFest service with the
-// approved campaign) or TWILIO_FROM, and CL_TEXT_PHONE (Adam's cell, +1...). The number lives only in
-// env (this repo is public). Without Twilio set up it falls back to an email to CL_TEXT_TO (a carrier
-// email-to-text address; T-Mobile and Verizon both dropped ours on 12/8). Neither = nothing is sent.
-// Replies to these texts go to the SlugFest number's own inbox, so they're send-only.
-//
-// Each game is texted once: before sending, a marker file cl-finals/sent/<game> goes into the Blob
+// Delivery: an EMAIL to Adam (Adam, 12/8: "just email me the final scores then"), to CL_EMAIL_TO, else
+// ADMIN_EMAIL (the address that already gets the nightly donation summary and the Monday college email).
+// The score is in the subject so the phone notification shows it. (Carrier email-to-text failed on
+// 12/8 and Twilio needed a token Adam would have to paste in. The Twilio path below still works if
+// TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_MESSAGING_SERVICE_SID or TWILIO_FROM, and
+// CL_TEXT_PHONE are ever all set; then it texts instead.)
+// Each game is sent once: before sending, a marker file cl-finals/sent/<game> goes into the Blob
 // store; if the send then fails the marker is removed so the next run tries again. Marker first means
 // a Blob outage can never turn into the same score texted every 5 minutes.
 // Only games dated today or yesterday (Eastern) are texted, so the first run doesn't send the season.
@@ -24,7 +22,7 @@
 // Auth: Vercel cron (Authorization: Bearer CRON_SECRET). An admin (x-admin-key) may GET ?preview=1 to
 // see what would be sent right now without sending or marking anything.
 import { put, list, del } from '@vercel/blob';
-import { sendMail, emailConfigured } from './_email.js';
+import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { easternParts } from './_college.js';
 
@@ -92,6 +90,13 @@ export function textsFor(games) {
   });
 }
 
+// one email with every new final: the score(s) in the subject, one per line in the body
+export function emailFor(games) {
+  const lines = games.map(lineOf);
+  const subject = games.length === 1 ? `Final: ${lines[0]}` : `Central League finals: ${lines.join('; ')}`;
+  return { games, subject, text: lines.join('\n') + '\n\nCentral League final' + (games.length === 1 ? '' : 's') + ', as posted on Beyond the Arc.' };
+}
+
 export function twilioConfig(env = process.env) {
   const sid = env.TWILIO_ACCOUNT_SID || '', token = env.TWILIO_AUTH_TOKEN || '', service = env.TWILIO_MESSAGING_SERVICE_SID || '';
   const from = env.TWILIO_FROM || '', to = env.CL_TEXT_PHONE || '';
@@ -148,7 +153,7 @@ export async function run(req, res, at) {
   const now = easternParts(at);
   if (cron && now.hour >= 2 && now.hour < 11) return res.status(200).json({ ok: true, skipped: 'quiet hours' });
   const tw = twilioConfig();
-  const to = process.env.CL_TEXT_TO || '';
+  const to = process.env.CL_EMAIL_TO || ADMIN_EMAIL || '';
   if (!preview && !tw && (!to || !emailConfigured())) return res.status(200).json({ ok: true, skipped: 'not configured' });
 
   let rows;
@@ -157,8 +162,8 @@ export async function run(req, res, at) {
   let sent;
   try { sent = await sentKeys(); } catch (e) { return res.status(200).json({ ok: false, error: 'blob_list' }); }
   const fresh = finals.filter((g) => !sent.has(g.key));
-  const texts = textsFor(fresh);
-  if (preview) return res.status(200).json({ ok: true, today: now.date, finals: finals.length, fresh: fresh.length, via: tw ? 'twilio' : 'email', texts: texts.map((t) => (tw ? t.sms : t.subject + ' / ' + t.text)) });
+  const texts = tw ? textsFor(fresh) : fresh.length ? [emailFor(fresh)] : [];
+  if (preview) return res.status(200).json({ ok: true, today: now.date, finals: finals.length, fresh: fresh.length, via: tw ? 'twilio' : 'email', texts: texts.map((t) => (tw ? t.sms : t.subject)) });
 
   const done = [], failed = [];
   for (const t of texts) {

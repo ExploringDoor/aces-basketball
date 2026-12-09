@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 process.env.CRON_SECRET = 'test-cron-secret';
-const { isoOf, leagueFinals, lineOf, textsFor, gameKey, run, twilioConfig, sendSms } = await import('../api/cl-finals.js');
+const { isoOf, leagueFinals, lineOf, textsFor, emailFor, gameKey, run, twilioConfig, sendSms } = await import('../api/cl-finals.js');
 
 let pass = 0, fail = 0;
 async function test(name, fn) {
@@ -78,6 +78,15 @@ await test('no phone set: the cron sends nothing', async () => {
   assert.equal(r.body.skipped, 'not configured');
 });
 
+
+await test('email: one final puts the score in the subject; several go in one email, one per line', () => {
+  const one = emailFor([{ away: 'Haverford', as: 52, home: 'Ridley', hs: 41 }]);
+  assert.equal(one.subject, 'Final: Haverford 52, Ridley 41');
+  assert.ok(one.text.startsWith('Haverford 52, Ridley 41\n'));
+  const two = emailFor([{ away: 'Haverford', as: 52, home: 'Ridley', hs: 41 }, { away: 'Conestoga', as: 50, home: 'Lower Merion', hs: 55 }]);
+  assert.equal(two.subject, 'Central League finals: Haverford 52, Ridley 41; Lower Merion 55, Conestoga 50');
+  assert.ok(two.text.startsWith('Haverford 52, Ridley 41\nLower Merion 55, Conestoga 50\n'));
+});
 
 await test('Twilio only counts as set up with the account, token, a sender and a +1 phone', () => {
   const base = { TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tok', TWILIO_MESSAGING_SERVICE_SID: 'MG1', CL_TEXT_PHONE: '+16105550100' };
