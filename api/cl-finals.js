@@ -17,7 +17,9 @@
 // store; if the send then fails the marker is removed so the next run tries again. Marker first means
 // a Blob outage can never turn into the same score texted every 5 minutes.
 // Only games dated today or yesterday (Eastern) are texted, so the first run doesn't send the season.
-// Runs between 11 AM and 2 AM Eastern; other runs do nothing.
+// Checks only Tuesday and Thursday nights, every 5 minutes from 8:00 to 10:00 PM Eastern (Adam, 12/8:
+// "I only want it to check the site every 5 minutes from 8-10 PM EST every Tuesday and Thursday").
+// The cron (UTC) is wider so it covers both standard and daylight time; inWindow() does the gating.
 //
 // Auth: Vercel cron (Authorization: Bearer CRON_SECRET). An admin (x-admin-key) may GET ?preview=1 to
 // see what would be sent right now without sending or marking anything.
@@ -140,6 +142,12 @@ async function sentKeys() {
   return keys;
 }
 
+// Tuesday or Thursday, 8:00 to 10:00 PM Eastern (10:00 itself included). Eastern minutes = UTC minutes.
+export function inWindow(at) {
+  const p = easternParts(at), min = at.getUTCMinutes();
+  return (p.weekday === 2 || p.weekday === 4) && (p.hour === 20 || p.hour === 21 || (p.hour === 22 && min === 0));
+}
+
 export default function handler(req, res) { return run(req, res, new Date()); }
 
 export async function run(req, res, at) {
@@ -151,7 +159,7 @@ export async function run(req, res, at) {
   if (!preview && !cron) return res.status(400).json({ error: 'preview_only' });
 
   const now = easternParts(at);
-  if (cron && now.hour >= 2 && now.hour < 11) return res.status(200).json({ ok: true, skipped: 'quiet hours' });
+  if (cron && !inWindow(at)) return res.status(200).json({ ok: true, skipped: 'outside Tue/Thu 8-10 PM' });
   const tw = twilioConfig();
   const to = process.env.CL_EMAIL_TO || ADMIN_EMAIL || '';
   if (!preview && !tw && (!to || !emailConfigured())) return res.status(200).json({ ok: true, skipped: 'not configured' });

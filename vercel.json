@@ -58,7 +58,7 @@
     },
     {
       "path": "/api/cl-finals",
-      "schedule": "*/5 * * * *"
+      "schedule": "*/5 0-3 * * 3,5"
     }
   ],
   "headers": [

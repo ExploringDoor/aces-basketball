@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 process.env.CRON_SECRET = 'test-cron-secret';
-const { isoOf, leagueFinals, lineOf, textsFor, emailFor, gameKey, run, twilioConfig, sendSms } = await import('../api/cl-finals.js');
+const { isoOf, leagueFinals, lineOf, textsFor, emailFor, gameKey, run, twilioConfig, sendSms, inWindow } = await import('../api/cl-finals.js');
 
 let pass = 0, fail = 0;
 async function test(name, fn) {
@@ -62,19 +62,19 @@ await test('game keys are file safe and stable', () => {
   assert.equal(gameKey('2026-12-08', 'Marple Newtown', "St. Joe's"), '2026-12-08_marple-newtown_at_st-joe-s');
 });
 
-await test('strangers get 401; the cron does nothing in the middle of the night', async () => {
+await test('strangers get 401; the cron does nothing outside Tuesday and Thursday 8 to 10 PM', async () => {
   const r1 = fakeRes();
   await run({ headers: {}, query: {} }, r1, new Date('2026-12-09T02:00:00Z'));
   assert.equal(r1.code, 401);
   const r2 = fakeRes();
   await run({ headers: { authorization: 'Bearer test-cron-secret' }, query: {} }, r2, new Date('2026-12-09T09:00:00Z'));   // 4 AM Eastern
-  assert.equal(r2.body.skipped, 'quiet hours');
+  assert.equal(r2.body.skipped, 'outside Tue/Thu 8-10 PM');
 });
 
 await test('no phone set: the cron sends nothing', async () => {
   delete process.env.CL_TEXT_TO;
   const r = fakeRes();
-  await run({ headers: { authorization: 'Bearer test-cron-secret' }, query: {} }, r, new Date('2026-12-09T01:00:00Z'));   // 8 PM Eastern
+  await run({ headers: { authorization: 'Bearer test-cron-secret' }, query: {} }, r, new Date('2026-12-09T01:00:00Z'));   // Tue 8 PM Eastern
   assert.equal(r.body.skipped, 'not configured');
 });
 
@@ -86,6 +86,18 @@ await test('email: one final puts the score in the subject; several go in one em
   const two = emailFor([{ away: 'Haverford', as: 52, home: 'Ridley', hs: 41 }, { away: 'Conestoga', as: 50, home: 'Lower Merion', hs: 55 }]);
   assert.equal(two.subject, 'Central League finals: Haverford 52, Ridley 41; Lower Merion 55, Conestoga 50');
   assert.ok(two.text.startsWith('Haverford 52, Ridley 41\nLower Merion 55, Conestoga 50\n'));
+});
+
+await test('the window: Tue and Thu, 8:00 through 10:00 PM Eastern, standard and daylight time', () => {
+  assert.equal(inWindow(new Date('2026-12-09T01:00:00Z')), true, 'Tue 12/8 8:00 PM EST');
+  assert.equal(inWindow(new Date('2026-12-09T02:55:00Z')), true, 'Tue 9:55 PM');
+  assert.equal(inWindow(new Date('2026-12-09T03:00:00Z')), true, 'Tue 10:00 PM');
+  assert.equal(inWindow(new Date('2026-12-09T03:05:00Z')), false, 'Tue 10:05 PM');
+  assert.equal(inWindow(new Date('2026-12-09T00:55:00Z')), false, 'Tue 7:55 PM');
+  assert.equal(inWindow(new Date('2026-12-11T01:30:00Z')), true, 'Thu 12/10 8:30 PM');
+  assert.equal(inWindow(new Date('2026-12-10T01:30:00Z')), false, 'Wed 8:30 PM');
+  assert.equal(inWindow(new Date('2027-03-17T00:30:00Z')), true, 'Tue 3/16 8:30 PM EDT');
+  assert.equal(inWindow(new Date('2027-03-17T02:30:00Z')), false, 'Tue 3/16 10:30 PM EDT');
 });
 
 await test('Twilio only counts as set up with the account, token, a sender and a +1 phone', () => {
