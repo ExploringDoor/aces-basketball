@@ -7,9 +7,13 @@
 // "Home Team", "Away Score", "Home Score", Status "FINAL"|"Upcoming", ...}]. On 12/8/26 every
 // Central League final was up there by 8:48 PM (7:00 tips); MaxPreps still had 5 of 6 missing at 10:20.
 //
-// Text: an email to the phone's carrier gateway (CL_TEXT_TO, e.g. <number>@tmomail.net), sent
-// through SendGrid like every other Aces email. The number lives only in that env var (this repo is
-// public). No CL_TEXT_TO = nothing is sent.
+// Text: a real SMS through Twilio, from the Armed Forces SlugFest number in Adam's Twilio account
+// (Adam, 12/8: "just use zombie slugfest # from twilio ... it's only like 4 texts a week"). Env:
+// TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_MESSAGING_SERVICE_SID (the SlugFest service with the
+// approved campaign) or TWILIO_FROM, and CL_TEXT_PHONE (Adam's cell, +1...). The number lives only in
+// env (this repo is public). Without Twilio set up it falls back to an email to CL_TEXT_TO (a carrier
+// email-to-text address; T-Mobile and Verizon both dropped ours on 12/8). Neither = nothing is sent.
+// Replies to these texts go to the SlugFest number's own inbox, so they're send-only.
 //
 // Each game is texted once: before sending, a marker file cl-finals/sent/<game> goes into the Blob
 // store; if the send then fails the marker is removed so the next run tries again. Marker first means
@@ -27,7 +31,7 @@ import { easternParts } from './_college.js';
 export const FEED_URL = process.env.CL_FEED_URL ||
   'https://script.google.com/macros/s/AKfycbwUAsDqLhhFAwlGltZZQMfKUttXu8epBpL3cyp3HCS_wAl5bj_gqclkvXC7SQZXcRtQ/exec';
 const PREFIX = process.env.CL_FINALS_PREFIX || 'cl-finals/sent/';   // tests use their own
-const MAX_CHARS = 150;   // one text
+const MAX_CHARS = 135;   // the score lines in one text (the header line makes it fit in one 160 character SMS)
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -81,7 +85,31 @@ export function textsFor(games) {
     if (cur.length && next.map(lineOf).join('\n').length > MAX_CHARS) { out.push(cur); cur = [g]; } else cur = next;
   }
   if (cur.length) out.push(cur);
-  return out.map((gs) => ({ games: gs, subject: gs.length > 1 ? 'Central League finals' : 'Central League final', text: gs.map(lineOf).join('\n') }));
+  return out.map((gs) => {
+    const subject = gs.length > 1 ? 'Central League finals' : 'Central League final';
+    const text = gs.map(lineOf).join('\n');
+    return { games: gs, subject, text, sms: gs.length > 1 ? `${subject}\n${text}` : `${subject}: ${text}` };
+  });
+}
+
+export function twilioConfig(env = process.env) {
+  const sid = env.TWILIO_ACCOUNT_SID || '', token = env.TWILIO_AUTH_TOKEN || '', service = env.TWILIO_MESSAGING_SERVICE_SID || '';
+  const from = env.TWILIO_FROM || '', to = env.CL_TEXT_PHONE || '';
+  return sid && token && (service || from) && /^\+1\d{10}$/.test(to) ? { sid, token, service, from, to } : null;
+}
+// true when Twilio took the message
+export async function sendSms(c, body) {
+  const form = new URLSearchParams({ To: c.to, Body: body });
+  if (c.service) form.set('MessagingServiceSid', c.service); else form.set('From', c.from);
+  try {
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(c.sid)}/Messages.json`, {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + Buffer.from(`${c.sid}:${c.token}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+    });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); console.log('cl-finals: twilio refused', r.status, j && j.code); }
+    return r.ok;
+  } catch (e) { return false; }
 }
 
 export async function loadFeed() {
@@ -119,8 +147,9 @@ export async function run(req, res, at) {
 
   const now = easternParts(at);
   if (cron && now.hour >= 2 && now.hour < 11) return res.status(200).json({ ok: true, skipped: 'quiet hours' });
+  const tw = twilioConfig();
   const to = process.env.CL_TEXT_TO || '';
-  if (!preview && (!to || !emailConfigured())) return res.status(200).json({ ok: true, skipped: 'not configured' });
+  if (!preview && !tw && (!to || !emailConfigured())) return res.status(200).json({ ok: true, skipped: 'not configured' });
 
   let rows;
   try { rows = await loadFeed(); } catch (e) { return res.status(200).json({ ok: false, error: 'feed', detail: String(e && e.message || e) }); }
@@ -129,7 +158,7 @@ export async function run(req, res, at) {
   try { sent = await sentKeys(); } catch (e) { return res.status(200).json({ ok: false, error: 'blob_list' }); }
   const fresh = finals.filter((g) => !sent.has(g.key));
   const texts = textsFor(fresh);
-  if (preview) return res.status(200).json({ ok: true, today: now.date, finals: finals.length, fresh: fresh.length, texts: texts.map((t) => ({ subject: t.subject, text: t.text })) });
+  if (preview) return res.status(200).json({ ok: true, today: now.date, finals: finals.length, fresh: fresh.length, via: tw ? 'twilio' : 'email', texts: texts.map((t) => (tw ? t.sms : t.subject + ' / ' + t.text)) });
 
   const done = [], failed = [];
   for (const t of texts) {
@@ -144,9 +173,9 @@ export async function run(req, res, at) {
       if (marked.length) await del(marked.map((g) => PREFIX + g.key)).catch(() => {});
       failed.push(t.text); continue;
     }
-    const ok = await sendMail({ to, subject: t.subject, text: t.text });
+    const ok = tw ? await sendSms(tw, t.sms) : await sendMail({ to, subject: t.subject, text: t.text });
     if (ok) done.push(t.text);
     else { await del(marked.map((g) => PREFIX + g.key)).catch(() => {}); failed.push(t.text); }
   }
-  return res.status(200).json({ ok: !failed.length, today: now.date, sent: done.length, failed: failed.length });
+  return res.status(200).json({ ok: !failed.length, today: now.date, via: tw ? 'twilio' : 'email', sent: done.length, failed: failed.length });
 }

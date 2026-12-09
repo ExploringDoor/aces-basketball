@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 process.env.CRON_SECRET = 'test-cron-secret';
-const { isoOf, leagueFinals, lineOf, textsFor, gameKey, run } = await import('../api/cl-finals.js');
+const { isoOf, leagueFinals, lineOf, textsFor, gameKey, run, twilioConfig, sendSms } = await import('../api/cl-finals.js');
 
 let pass = 0, fail = 0;
 async function test(name, fn) {
@@ -42,7 +42,7 @@ await test('the winner comes first, home or away', () => {
   assert.equal(lineOf({ away: 'Conestoga', as: 50, home: 'Lower Merion', hs: 55 }), 'Lower Merion 55, Conestoga 50');
 });
 
-await test('one game one text; a busy night is split so no text runs past 150 characters', () => {
+await test('one game one text; a busy night is split so every text fits in one 160 character SMS', () => {
   const one = textsFor([{ away: 'Haverford', as: 52, home: 'Ridley', hs: 41 }]);
   assert.equal(one.length, 1);
   assert.equal(one[0].subject, 'Central League final');
@@ -51,7 +51,9 @@ await test('one game one text; a busy night is split so no text runs past 150 ch
     .map(([away, as, home, hs]) => ({ away, as, home, hs }));
   const t = textsFor(six);
   assert.ok(t.length >= 2, 'split');
-  assert.ok(t.every((x) => x.text.length <= 150));
+  assert.ok(t.every((x) => x.sms.length <= 160), t.map((x) => x.sms.length).join(','));
+  assert.equal(one[0].sms, 'Central League final: Haverford 52, Ridley 41');
+  assert.ok(t[0].sms.startsWith('Central League finals\n'));
   assert.equal(t.flatMap((x) => x.games).length, 6, 'every game in exactly one text');
   assert.equal(t[0].subject, 'Central League finals');
 });
@@ -74,6 +76,34 @@ await test('no phone set: the cron sends nothing', async () => {
   const r = fakeRes();
   await run({ headers: { authorization: 'Bearer test-cron-secret' }, query: {} }, r, new Date('2026-12-09T01:00:00Z'));   // 8 PM Eastern
   assert.equal(r.body.skipped, 'not configured');
+});
+
+
+await test('Twilio only counts as set up with the account, token, a sender and a +1 phone', () => {
+  const base = { TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tok', TWILIO_MESSAGING_SERVICE_SID: 'MG1', CL_TEXT_PHONE: '+16105550100' };
+  assert.ok(twilioConfig(base));
+  assert.equal(twilioConfig({ ...base, TWILIO_AUTH_TOKEN: '' }), null);
+  assert.equal(twilioConfig({ ...base, TWILIO_MESSAGING_SERVICE_SID: '' }), null);
+  assert.ok(twilioConfig({ ...base, TWILIO_MESSAGING_SERVICE_SID: '', TWILIO_FROM: '+12405550100' }));
+  assert.equal(twilioConfig({ ...base, CL_TEXT_PHONE: '610-555-0100' }), null);
+});
+
+await test('the SMS goes to Twilio through the messaging service, to the phone, with basic auth', async () => {
+  const calls = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => { calls.push({ url: String(url), opts }); return { ok: true, status: 201, json: async () => ({}) }; };
+  try {
+    const ok = await sendSms({ sid: 'AC1', token: 'tok', service: 'MG1', to: '+16105550100' }, 'Central League final: Haverford 52, Ridley 41');
+    assert.equal(ok, true);
+    assert.equal(calls[0].url, 'https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json');
+    assert.equal(calls[0].opts.headers.Authorization, 'Basic ' + Buffer.from('AC1:tok').toString('base64'));
+    const body = new URLSearchParams(calls[0].opts.body);
+    assert.equal(body.get('To'), '+16105550100');
+    assert.equal(body.get('MessagingServiceSid'), 'MG1');
+    assert.equal(body.get('From'), null);
+    globalThis.fetch = async () => ({ ok: false, status: 400 });
+    assert.equal(await sendSms({ sid: 'AC1', token: 'tok', from: '+12405550100', to: '+16105550100' }, 'x'), false);
+  } finally { globalThis.fetch = real; }
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
