@@ -1,0 +1,152 @@
+// Vercel Serverless Function: /api/cl-finals   (cron every 5 minutes, see vercel.json)
+// Central League final scores texted to Adam as soon as they're posted. Adam, 12/8/26: "I want to
+// get the central league scores after each game sent to me as fast as they are posted" ... "text me".
+//
+// Source: Beyond the Arc's master schedule (beyondthearkbasketball.com/master-schedules) reads a
+// public Google Apps Script feed: [{Date "12/8/26", League "CAL"|"PCL"|"IA"|"NL", "Away Team",
+// "Home Team", "Away Score", "Home Score", Status "FINAL"|"Upcoming", ...}]. On 12/8/26 every
+// Central League final was up there by 8:48 PM (7:00 tips); MaxPreps still had 5 of 6 missing at 10:20.
+//
+// Text: an email to the phone's carrier gateway (CL_TEXT_TO, e.g. <number>@tmomail.net), sent
+// through SendGrid like every other Aces email. The number lives only in that env var (this repo is
+// public). No CL_TEXT_TO = nothing is sent.
+//
+// Each game is texted once: before sending, a marker file cl-finals/sent/<game> goes into the Blob
+// store; if the send then fails the marker is removed so the next run tries again. Marker first means
+// a Blob outage can never turn into the same score texted every 5 minutes.
+// Only games dated today or yesterday (Eastern) are texted, so the first run doesn't send the season.
+// Runs between 11 AM and 2 AM Eastern; other runs do nothing.
+//
+// Auth: Vercel cron (Authorization: Bearer CRON_SECRET). An admin (x-admin-key) may GET ?preview=1 to
+// see what would be sent right now without sending or marking anything.
+import { put, list, del } from '@vercel/blob';
+import { sendMail, emailConfigured } from './_email.js';
+import { keyGate } from './_staffauth.js';
+import { easternParts } from './_college.js';
+
+export const FEED_URL = process.env.CL_FEED_URL ||
+  'https://script.google.com/macros/s/AKfycbwUAsDqLhhFAwlGltZZQMfKUttXu8epBpL3cyp3HCS_wAl5bj_gqclkvXC7SQZXcRtQ/exec';
+const PREFIX = process.env.CL_FINALS_PREFIX || 'cl-finals/sent/';   // tests use their own
+const MAX_CHARS = 150;   // one text
+
+function ctEq(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+const isCron = (req) => { const c = process.env.CRON_SECRET || ''; return !!c && ctEq(req.headers['authorization'] || '', `Bearer ${c}`); };
+const isAdmin = (req) => keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]);
+
+// "12/8/26" -> "2026-12-08" (null if it isn't a date)
+export function isoOf(s) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  return `${y}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
+}
+const dayBefore = (iso) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 40);
+const score = (s) => (/^\d{1,3}$/.test(String(s).trim()) ? Number(s) : null);
+
+// Central League finals from the feed, dated `today` or the day before (Eastern ISO dates).
+export function leagueFinals(rows, today) {
+  const days = new Set([today, dayBefore(today)]);
+  const out = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || String(r.League).trim().toUpperCase() !== 'CAL') continue;
+    if (String(r.Status).trim().toUpperCase() !== 'FINAL') continue;
+    const date = isoOf(r.Date);
+    if (!date || !days.has(date)) continue;
+    const away = clean(r['Away Team']), home = clean(r['Home Team']);
+    const as = score(r['Away Score']), hs = score(r['Home Score']);
+    if (!away || !home || as == null || hs == null) continue;
+    out.push({ date, away, home, as, hs, key: gameKey(date, away, home) });
+  }
+  return out;
+}
+export const gameKey = (date, away, home) => `${date}_${away}_at_${home}`.toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+
+// "Haverford 52, Ridley 41": the winner first
+export function lineOf(g) {
+  return g.as >= g.hs ? `${g.away} ${g.as}, ${g.home} ${g.hs}` : `${g.home} ${g.hs}, ${g.away} ${g.as}`;
+}
+// one text per group of finals that fits in MAX_CHARS
+export function textsFor(games) {
+  const out = [];
+  let cur = [];
+  for (const g of games) {
+    const next = [...cur, g];
+    if (cur.length && next.map(lineOf).join('\n').length > MAX_CHARS) { out.push(cur); cur = [g]; } else cur = next;
+  }
+  if (cur.length) out.push(cur);
+  return out.map((gs) => ({ games: gs, subject: gs.length > 1 ? 'Central League finals' : 'Central League final', text: gs.map(lineOf).join('\n') }));
+}
+
+export async function loadFeed() {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(FEED_URL, { headers: { accept: 'application/json' }, signal: ctl.signal, redirect: 'follow' });
+    if (!r.ok) throw new Error('feed http ' + r.status);
+    const j = await r.json();
+    if (!Array.isArray(j)) throw new Error('feed not a list');
+    return j;
+  } finally { clearTimeout(t); }
+}
+
+async function sentKeys() {
+  const keys = new Set();
+  let cursor;
+  do {
+    const r = await list({ prefix: PREFIX, cursor, limit: 1000 });
+    for (const b of r.blobs) keys.add(b.pathname.slice(PREFIX.length));
+    cursor = r.hasMore ? r.cursor : undefined;
+  } while (cursor);
+  return keys;
+}
+
+export default function handler(req, res) { return run(req, res, new Date()); }
+
+export async function run(req, res, at) {
+  res.setHeader('Cache-Control', 'no-store');
+  const cron = isCron(req);
+  const admin = !cron && await isAdmin(req);
+  if (!cron && !admin) return res.status(401).json({ error: 'unauthorized' });
+  const preview = admin && String((req.query || {}).preview || '') === '1';
+  if (!preview && !cron) return res.status(400).json({ error: 'preview_only' });
+
+  const now = easternParts(at);
+  if (cron && now.hour >= 2 && now.hour < 11) return res.status(200).json({ ok: true, skipped: 'quiet hours' });
+  const to = process.env.CL_TEXT_TO || '';
+  if (!preview && (!to || !emailConfigured())) return res.status(200).json({ ok: true, skipped: 'not configured' });
+
+  let rows;
+  try { rows = await loadFeed(); } catch (e) { return res.status(200).json({ ok: false, error: 'feed', detail: String(e && e.message || e) }); }
+  const finals = leagueFinals(rows, now.date);
+  let sent;
+  try { sent = await sentKeys(); } catch (e) { return res.status(200).json({ ok: false, error: 'blob_list' }); }
+  const fresh = finals.filter((g) => !sent.has(g.key));
+  const texts = textsFor(fresh);
+  if (preview) return res.status(200).json({ ok: true, today: now.date, finals: finals.length, fresh: fresh.length, texts: texts.map((t) => ({ subject: t.subject, text: t.text })) });
+
+  const done = [], failed = [];
+  for (const t of texts) {
+    // marker first (see the top of the file)
+    const marked = [];
+    try {
+      for (const g of t.games) {
+        await put(PREFIX + g.key, JSON.stringify({ line: lineOf(g), at: Date.now() }), { access: 'public', addRandomSuffix: false, contentType: 'application/json' });
+        marked.push(g);
+      }
+    } catch (e) {
+      if (marked.length) await del(marked.map((g) => PREFIX + g.key)).catch(() => {});
+      failed.push(t.text); continue;
+    }
+    const ok = await sendMail({ to, subject: t.subject, text: t.text });
+    if (ok) done.push(t.text);
+    else { await del(marked.map((g) => PREFIX + g.key)).catch(() => {}); failed.push(t.text); }
+  }
+  return res.status(200).json({ ok: !failed.length, today: now.date, sent: done.length, failed: failed.length });
+}
