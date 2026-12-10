@@ -396,9 +396,9 @@ export const teamLogos = {
 };
 
 // ─── Standings (2026-27) ──────────────────────────────────────
-// UPDATE IN-SEASON: bump confW/confL (Central League games) and W/L (overall)
-// after each result; set streak like "W3" or "L1". Sorting is automatic.
-// Last updated 12/9/26 from Beyond the Arc's Central League results (scores checked against MaxPreps).
+// These are only the fallback: the live table comes from /api/scores, which /api/standings-sync
+// keeps up to date by itself from Beyond the Arc's results (every 15 minutes on game days).
+// Last hand update 12/9/26 (Beyond the Arc, scores checked against MaxPreps).
 export const standings = [
   { team: "Lower Merion",   confW: 1, confL: 0, w: 2, l: 0, streak: "W2" },
   { team: "Conestoga",      confW: 0, confL: 1, w: 1, l: 1, streak: "L1" },
@@ -517,7 +517,7 @@ export function applyLive(data) {
   const st = (data && data.standings) || {};
   standings.forEach((t, i) => {
     const v = st[t.team] || codeStandings[i];
-    Object.assign(t, { confW: v.confW, confL: v.confL, w: v.w, l: v.l, streak: codeStandings[i].streak });
+    Object.assign(t, { confW: v.confW, confL: v.confL, w: v.w, l: v.l, streak: v.streak || codeStandings[i].streak });
   });
   // Lower Merion's row always follows its real results once games are played.
   const lm = standings.find((t) => t.team === "Lower Merion"), r = computeRecord();

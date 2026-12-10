@@ -28,8 +28,9 @@ import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { easternParts } from './_college.js';
 
-export const FEED_URL = process.env.CL_FEED_URL ||
-  'https://script.google.com/macros/s/AKfycbwUAsDqLhhFAwlGltZZQMfKUttXu8epBpL3cyp3HCS_wAl5bj_gqclkvXC7SQZXcRtQ/exec';
+import { FEED_URL, isoOf, loadFeed } from './_btafeed.js';
+export { FEED_URL, isoOf, loadFeed };
+
 const PREFIX = process.env.CL_FINALS_PREFIX || 'cl-finals/sent/';   // tests use their own
 const MAX_CHARS = 135;   // the score lines in one text (the header line makes it fit in one 160 character SMS)
 
@@ -43,13 +44,6 @@ function ctEq(a, b) {
 const isCron = (req) => { const c = process.env.CRON_SECRET || ''; return !!c && ctEq(req.headers['authorization'] || '', `Bearer ${c}`); };
 const isAdmin = (req) => keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]);
 
-// "12/8/26" -> "2026-12-08" (null if it isn't a date)
-export function isoOf(s) {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(String(s || '').trim());
-  if (!m) return null;
-  const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
-  return `${y}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
-}
 const dayBefore = (iso) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 const clean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 40);
 const score = (s) => (/^\d{1,3}$/.test(String(s).trim()) ? Number(s) : null);
@@ -117,18 +111,6 @@ export async function sendSms(c, body) {
     if (!r.ok) { const j = await r.json().catch(() => ({})); console.log('cl-finals: twilio refused', r.status, j && j.code); }
     return r.ok;
   } catch (e) { return false; }
-}
-
-export async function loadFeed() {
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 12000);
-  try {
-    const r = await fetch(FEED_URL, { headers: { accept: 'application/json' }, signal: ctl.signal, redirect: 'follow' });
-    if (!r.ok) throw new Error('feed http ' + r.status);
-    const j = await r.json();
-    if (!Array.isArray(j)) throw new Error('feed not a list');
-    return j;
-  } finally { clearTimeout(t); }
 }
 
 async function sentKeys() {

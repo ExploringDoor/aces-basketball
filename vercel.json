@@ -29,6 +29,9 @@
     },
     "api/cl-finals.js": {
       "maxDuration": 60
+    },
+    "api/standings-sync.js": {
+      "maxDuration": 60
     }
   },
   "crons": [
@@ -59,6 +62,10 @@
     {
       "path": "/api/cl-finals",
       "schedule": "*/5 0-3 * * 3,5"
+    },
+    {
+      "path": "/api/standings-sync",
+      "schedule": "*/15 0-6,16-23 * 1,2,3,11,12 *"
     }
   ],
   "headers": [

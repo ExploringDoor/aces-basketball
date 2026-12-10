@@ -19,12 +19,17 @@
 //   { action: "set", iso, us, them }           save a final score
 //   { action: "clear", iso }                   remove a score
 //   { action: "standings", rows: { team: {...} } }   replace the league table
+// The table also fills itself in: /api/standings-sync (cron) works it out from Beyond the Arc's
+// results and saves it here as an "auto" standings change, only when a new final changes it.
+// A table a coach saves by hand stays up until the next result changes the auto one.
 import { put, list } from "@vercel/blob";
 import { keyGate } from './_staffauth.js';
 import { attitudeFinals } from './_attitude.js';
+import { CL_TEAMS } from './_standings.js';
 
 const PREFIX = process.env.SCORES_PREFIX || "scores/live-"; // tests use their own prefix
-const TEAMS = ["Lower Merion", "Conestoga", "Garnet Valley", "Harriton", "Haverford", "Marple Newtown", "Penncrest", "Radnor", "Ridley", "Springfield", "Strath Haven", "Upper Darby"];
+const TEAMS = CL_TEAMS;   // the stored table is encoded by index: never reorder
+const STREAK = /^[WL]\d{1,2}$/;
 
 function ctEq(a, b) {
   a = String(a || ""); b = String(b || "");
@@ -39,11 +44,22 @@ const configured = () => !!process.env.BLOB_READ_WRITE_TOKEN;
 const EV = () => `${PREFIX}ev/`;
 const isoToName = (iso) => iso.replace(/:/g, ".");
 const nameToIso = (n) => n.replace(/\./g, ":");
-const encStandings = (rows) => TEAMS.map((t, i) => (rows[t] ? `${i}.${rows[t].confW}.${rows[t].confL}.${rows[t].w}.${rows[t].l}` : "")).filter(Boolean).join("_") || "none";
-const decStandings = (s) => {
+// "0.1.0.2.0.W2_1.0.1.1.1.L1": team index, league W, league L, W, L, then the streak when there is one
+export const encStandings = (rows) => TEAMS.map((t, i) => {
+  const r = rows[t];
+  if (!r) return "";
+  return `${i}.${r.confW}.${r.confL}.${r.w}.${r.l}` + (STREAK.test(String(r.streak || "")) ? `.${r.streak}` : "");
+}).filter(Boolean).join("_") || "none";
+export const decStandings = (s) => {
   const out = {};
   if (s === "none") return out;
-  for (const part of s.split("_")) { const [i, a, b, c, d] = part.split(".").map(Number); if (TEAMS[i]) out[TEAMS[i]] = { confW: a, confL: b, w: c, l: d }; }
+  for (const part of s.split("_")) {
+    const bits = part.split(".");
+    const [i, a, b, c, d] = bits.slice(0, 5).map(Number);
+    if (!TEAMS[i]) continue;
+    out[TEAMS[i]] = { confW: a, confL: b, w: c, l: d };
+    if (STREAK.test(bits[5] || "")) out[TEAMS[i]].streak = bits[5];
+  }
   return out;
 };
 
@@ -52,7 +68,7 @@ const eventName = (ev) => {
   const stamp = `${ev.t}-${Math.random().toString(36).slice(2, 8)}`;
   if (ev.type === "set") return `${EV()}${stamp}~set~${isoToName(ev.iso)}~${ev.us}~${ev.them}`;
   if (ev.type === "clear") return `${EV()}${stamp}~clear~${isoToName(ev.iso)}`;
-  return `${EV()}${stamp}~standings~${encStandings(ev.rows)}`;
+  return `${EV()}${stamp}~standings~${encStandings(ev.rows)}${ev.auto ? "~auto" : ""}`;
 };
 const parseEvent = (pathname) => {
   const name = pathname.slice(EV().length);
@@ -61,7 +77,7 @@ const parseEvent = (pathname) => {
   if (!Number.isFinite(t)) return null;
   if (type === "set") return { t, stamp, type, iso: nameToIso(rest[0]), us: Number(rest[1]), them: Number(rest[2]) };
   if (type === "clear") return { t, stamp, type, iso: nameToIso(rest[0]) };
-  if (type === "standings") return { t, stamp, type, rows: decStandings(rest[0] || "none") };
+  if (type === "standings") return { t, stamp, type, rows: decStandings(rest[0] || "none"), auto: rest[1] === "auto" };
   return null;
 };
 
@@ -82,13 +98,31 @@ function reduce(evs) {
   for (const e of evs) {
     if (e.type === "set") d.games[e.iso] = { us: e.us, them: e.them, at: new Date(e.t).toISOString() };
     else if (e.type === "clear") delete d.games[e.iso];
-    else if (e.type === "standings") d.standings = e.rows;
+    else if (e.type === "standings") { d.standings = e.rows; if (e.auto) d.autoStandings = e.rows; }
     d.updated = new Date(e.t).toISOString();
   }
   return d;
 }
 
 const readCurrent = async () => ({ data: reduce(await events()) });
+
+// The cron's table: saved only when it differs from the last one the cron saved (so a coach's
+// hand edit isn't wiped every 15 minutes, only by the next real result).
+// It never saves a table where a team has FEWER games than the last one (a feed that lost rows
+// mustn't wipe records); a fixed score (W and L swapped) has the same count and goes through.
+export function autoStandingsAction(last, rows) {
+  if (last && encStandings(last) === encStandings(rows)) return "same";
+  if (last && TEAMS.some((t) => last[t] && rows[t] && rows[t].w + rows[t].l < last[t].w + last[t].l)) return "fewer_games";
+  return "save";
+}
+export async function syncAutoStandings(rows) {
+  const d = reduce(await events());
+  const act = autoStandingsAction(d.autoStandings, rows);
+  if (act === "same") return { changed: false };
+  if (act === "fewer_games") return { changed: false, held: act };
+  const out = await save({ type: "standings", rows, auto: true });
+  return { changed: true, standings: out.standings };
+}
 
 // Save one change. The reply includes it even if the listing hasn't caught up yet.
 async function save(ev) {
@@ -117,7 +151,8 @@ export default async function handler(req, res) {
         finals = (await Promise.race([attitudeFinals(), new Promise((r) => setTimeout(() => r(null), 4000))])) || {};
       } catch { finals = {}; }
       res.setHeader("Cache-Control", "public, s-maxage=10, stale-while-revalidate=30");
-      return res.status(200).json({ ...data, finals });
+      const { autoStandings, ...pub } = data;
+      return res.status(200).json({ ...pub, finals });
     } catch (e) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(502).json({ error: "read_failed" });
@@ -147,11 +182,12 @@ export default async function handler(req, res) {
         const r = rows[t]; if (!r) continue;
         const v = { confW: int(r.confW), confL: int(r.confL), w: int(r.w), l: int(r.l) };
         if (Object.values(v).some((x) => x == null)) return res.status(400).json({ error: "bad_standings", team: t });
+        if (STREAK.test(String(r.streak || ""))) v.streak = r.streak;
         next[t] = v;
       }
       out = await save({ type: "standings", rows: next });
     }
-    if (out) return res.status(200).json(out);
+    if (out) { const { autoStandings, ...pub } = out; return res.status(200).json(pub); }
     return res.status(400).json({ error: "unknown_action" });
   } catch (e) {
     if (process.env.SCORES_DEBUG) console.error("scores save failed:", e && e.name, e && e.message);
