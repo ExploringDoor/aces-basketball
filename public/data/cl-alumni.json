@@ -566,7 +566,7 @@
   "num": "10",
   "schedule_url": "https://gowilkesu.com/sports/mens-basketball/schedule",
   "stats_url": "https://gowilkesu.com/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-06",
@@ -698,7 +698,19 @@
     "date": "2026-12-09",
     "opp": "Muhlenberg",
     "site": "A",
-    "time": "7:00 PM"
+    "result": "W 61-59 OT",
+    "box": {
+     "min": 42,
+     "fg": "4-8",
+     "tp": "1-3",
+     "ft": "1-2",
+     "reb": 2,
+     "ast": 2,
+     "stl": 2,
+     "blk": 0,
+     "pts": 10
+    },
+    "url": "https://gowilkesu.com/sports/mens-basketball/stats/2026-2027/muhlenberg-college/boxscore/8817"
    },
    {
     "date": "2026-12-20",
@@ -803,20 +815,20 @@
     "time": "4:00 PM"
    }
   ],
-  "gp": 7,
-  "gs": 6,
-  "min": 203,
-  "pts": 32,
-  "reb": 21,
-  "ast": 24,
-  "stl": 9,
+  "gp": 8,
+  "gs": 7,
+  "min": 245,
+  "pts": 42,
+  "reb": 23,
+  "ast": 26,
+  "stl": 11,
   "blk": 0,
-  "fgm": 13,
-  "fga": 26,
-  "tpm": 2,
-  "tpa": 12,
-  "ftm": 4,
-  "fta": 8,
+  "fgm": 17,
+  "fga": 34,
+  "tpm": 3,
+  "tpa": 15,
+  "ftm": 5,
+  "fta": 10,
   "grad": 2024
  },
  "carson-kasmer": {
@@ -2009,7 +2021,7 @@
     "date": "2026-12-08",
     "opp": "Bryant and Stratton",
     "site": "H",
-    "time": "7:00 PM"
+    "result": "W 103-66"
    },
    {
     "date": "2026-12-12",
@@ -2139,7 +2151,7 @@
   "num": "20",
   "schedule_url": "https://gomessiah.com/sports/mens-basketball/schedule",
   "stats_url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-06",
@@ -2289,7 +2301,19 @@
     "date": "2026-12-09",
     "opp": "Neumann",
     "site": "A",
-    "time": "6:00 PM"
+    "result": "W 79-78",
+    "box": {
+     "min": 21,
+     "fg": "2-8",
+     "tp": "1-4",
+     "ft": "2-2",
+     "reb": 6,
+     "ast": 1,
+     "stl": 0,
+     "blk": 0,
+     "pts": 7
+    },
+    "url": "https://gomessiah.com/sports/mens-basketball/stats/2026-27/neumann-university/boxscore/12953"
    },
    {
     "date": "2026-12-12",
@@ -2388,20 +2412,20 @@
     "time": "6:00 PM"
    }
   ],
-  "gp": 8,
-  "gs": 8,
-  "min": 190,
-  "pts": 57,
-  "reb": 39,
-  "ast": 11,
+  "gp": 9,
+  "gs": 9,
+  "min": 211,
+  "pts": 64,
+  "reb": 45,
+  "ast": 12,
   "stl": 3,
   "blk": 4,
-  "fgm": 22,
-  "fga": 48,
-  "tpm": 6,
-  "tpa": 20,
-  "ftm": 7,
-  "fta": 12,
+  "fgm": 24,
+  "fga": 56,
+  "tpm": 7,
+  "tpa": 24,
+  "ftm": 9,
+  "fta": 14,
   "grad": 2026
  },
  "demetrius-lilley": {
@@ -2413,7 +2437,7 @@
   "num": "14",
   "schedule_url": "https://binghamtonbearcats.com/sports/mens-basketball/schedule",
   "stats_url": "https://binghamtonbearcats.com/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-02",
@@ -2609,7 +2633,19 @@
     "date": "2026-12-08",
     "opp": "Delaware State",
     "site": "A",
-    "time": "7:30 PM"
+    "result": "L 57-74",
+    "box": {
+     "min": 20,
+     "fg": "3-7",
+     "tp": "0-0",
+     "ft": "2-4",
+     "reb": 9,
+     "ast": 0,
+     "stl": 0,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://binghamtonbearcats.com/sports/mens-basketball/stats/2026-27/delaware-state-university/boxscore/15843"
    },
    {
     "date": "2026-12-18",
@@ -2732,20 +2768,20 @@
     "time": "TBA"
    }
   ],
-  "gp": 10,
-  "gs": 10,
-  "min": 313,
-  "pts": 113,
-  "reb": 153,
+  "gp": 11,
+  "gs": 11,
+  "min": 333,
+  "pts": 121,
+  "reb": 162,
   "ast": 12,
   "stl": 3,
   "blk": 2,
-  "fgm": 39,
-  "fga": 77,
+  "fgm": 42,
+  "fga": 84,
   "tpm": 1,
   "tpa": 6,
-  "ftm": 34,
-  "fta": 47,
+  "ftm": 36,
+  "fta": 51,
   "grad": 2022,
   "photo": "/players/thumbs/demetrius-lilley.jpg"
  },
@@ -2962,7 +2998,7 @@
     "date": "2026-12-08",
     "opp": "Bryant and Stratton",
     "site": "H",
-    "time": "7:00 PM"
+    "result": "W 103-66"
    },
    {
     "date": "2026-12-12",
@@ -3092,7 +3128,7 @@
   "num": "",
   "schedule_url": "https://unionathletics.com/sports/mens-basketball/schedule",
   "stats_url": "https://unionathletics.com/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-11",
@@ -3158,7 +3194,11 @@
     "date": "2026-12-08",
     "opp": "RIT",
     "site": "A",
-    "time": "3:00 PM"
+    "result": "W 78-72",
+    "box": {
+     "dnp": true
+    },
+    "url": "https://unionathletics.com/sports/mens-basketball/stats/2026-27/rit/boxscore/27765"
    },
    {
     "date": "2026-12-12",
@@ -3819,7 +3859,7 @@
   "num": "0",
   "schedule_url": "https://montclairathletics.com/sports/mens-basketball/schedule",
   "stats_url": "https://montclairathletics.com/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-06",
@@ -3933,7 +3973,19 @@
     "date": "2026-12-09",
     "opp": "Rutgers-Newark",
     "site": "H",
-    "time": "7:30 PM"
+    "result": "W 105-85",
+    "box": {
+     "min": 12,
+     "fg": "3-6",
+     "tp": "0-2",
+     "ft": "1-2",
+     "reb": 0,
+     "ast": 4,
+     "stl": 1,
+     "blk": 0,
+     "pts": 7
+    },
+    "url": "https://montclairathletics.com/sports/mens-basketball/stats/2026-2027/rutgers-newark/boxscore/21322"
    },
    {
     "date": "2026-12-12",
@@ -4050,20 +4102,20 @@
     "time": "TBA"
    }
   ],
-  "gp": 6,
+  "gp": 7,
   "gs": 0,
-  "min": 63,
-  "pts": 24,
+  "min": 75,
+  "pts": 31,
   "reb": 5,
-  "ast": 13,
-  "stl": 7,
+  "ast": 17,
+  "stl": 8,
   "blk": 0,
-  "fgm": 9,
-  "fga": 27,
+  "fgm": 12,
+  "fga": 33,
   "tpm": 3,
-  "tpa": 17,
-  "ftm": 3,
-  "fta": 6,
+  "tpa": 19,
+  "ftm": 4,
+  "fta": 8,
   "grad": 2026
  },
  "sam-brown": {
@@ -4075,7 +4127,7 @@
   "num": "11",
   "schedule_url": "https://davidsonwildcats.com/sports/mens-basketball/schedule",
   "stats_url": "https://davidsonwildcats.com/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-02",
@@ -4261,7 +4313,19 @@
     "date": "2026-12-09",
     "opp": "Campbell",
     "site": "H",
-    "time": "7:30 PM"
+    "result": "W 80-70",
+    "box": {
+     "min": 36,
+     "fg": "8-15",
+     "tp": "7-12",
+     "ft": "3-3",
+     "reb": 2,
+     "ast": 1,
+     "stl": 2,
+     "blk": 0,
+     "pts": 26
+    },
+    "url": "https://davidsonwildcats.com/sports/mens-basketball/stats/2026-27/campbell/boxscore/11466"
    },
    {
     "date": "2026-12-12",
@@ -4396,20 +4460,20 @@
     "time": "TBA"
    }
   ],
-  "gp": 10,
-  "gs": 10,
-  "min": 293,
-  "pts": 118,
-  "reb": 29,
+  "gp": 11,
+  "gs": 11,
+  "min": 329,
+  "pts": 147,
+  "reb": 31,
   "ast": 37,
-  "stl": null,
-  "blk": null,
-  "fgm": 43,
-  "fga": 99,
-  "tpm": 19,
-  "tpa": 57,
-  "ftm": 13,
-  "fta": 20,
+  "stl": 10,
+  "blk": 0,
+  "fgm": 52,
+  "fga": 115,
+  "tpm": 27,
+  "tpa": 70,
+  "ftm": 16,
+  "fta": 23,
   "grad": 2023,
   "photo": "/players/thumbs/sam-brown.jpg"
  },
@@ -4422,7 +4486,7 @@
   "num": "15",
   "schedule_url": "https://bardathletics.com/sports/mens-basketball/schedule",
   "stats_url": "https://bardathletics.com/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-06",
@@ -4548,7 +4612,19 @@
     "date": "2026-12-09",
     "opp": "USMMA",
     "site": "H",
-    "time": "7:00 PM"
+    "result": "L 77-85 OT",
+    "box": {
+     "min": 24,
+     "fg": "3-7",
+     "tp": "2-5",
+     "ft": "0-0",
+     "reb": 2,
+     "ast": 1,
+     "stl": 1,
+     "blk": 0,
+     "pts": 8
+    },
+    "url": "https://bardathletics.com/sports/mens-basketball/stats/2026-27/usmma-campus-fan-appreciation-/boxscore/10654"
    },
    {
     "date": "2026-12-12",
@@ -4653,18 +4729,18 @@
     "time": "TBA"
    }
   ],
-  "gp": 5,
+  "gp": 6,
   "gs": 2,
-  "min": 91,
-  "pts": 20,
-  "reb": 7,
-  "ast": 4,
-  "stl": 2,
+  "min": 115,
+  "pts": 28,
+  "reb": 9,
+  "ast": 5,
+  "stl": 3,
   "blk": 1,
-  "fgm": 6,
-  "fga": 17,
-  "tpm": 5,
-  "tpa": 12,
+  "fgm": 9,
+  "fga": 24,
+  "tpm": 7,
+  "tpa": 17,
   "ftm": 3,
   "fta": 3,
   "grad": 2025
@@ -5156,7 +5232,7 @@
     "date": "2026-12-08",
     "opp": "Montgomery County CC",
     "site": "A",
-    "time": "7:00 PM"
+    "result": "L 67-70"
    },
    {
     "date": "2026-12-10",
@@ -5704,7 +5780,7 @@
     "date": "2026-12-08",
     "opp": "Montgomery County CC",
     "site": "A",
-    "time": "7:00 PM"
+    "result": "L 67-70"
    },
    {
     "date": "2026-12-10",
@@ -6840,7 +6916,7 @@
   "num": "13",
   "schedule_url": "https://athletics.holyfamily.edu/sports/mens-basketball/schedule",
   "stats_url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-13",
@@ -6972,7 +7048,19 @@
     "date": "2026-12-08",
     "opp": "Jefferson",
     "site": "H",
-    "time": "8:00 PM"
+    "result": "L 69-87",
+    "box": {
+     "min": 37,
+     "fg": "2-8",
+     "tp": "1-6",
+     "ft": "2-2",
+     "reb": 4,
+     "ast": 5,
+     "stl": 0,
+     "blk": 0,
+     "pts": 7
+    },
+    "url": "https://athletics.holyfamily.edu/sports/mens-basketball/stats/2026-27/jefferson/boxscore/5193"
    },
    {
     "date": "2026-12-12",
@@ -7095,20 +7183,20 @@
     "time": "3:00 PM"
    }
   ],
-  "gp": 7,
-  "gs": 7,
-  "min": 226,
-  "pts": 100,
-  "reb": 39,
-  "ast": 29,
+  "gp": 8,
+  "gs": 8,
+  "min": 263,
+  "pts": 107,
+  "reb": 43,
+  "ast": 34,
   "stl": 10,
   "blk": 1,
-  "fgm": 27,
-  "fga": 59,
-  "tpm": 18,
-  "tpa": 40,
-  "ftm": 28,
-  "fta": 33,
+  "fgm": 29,
+  "fga": 67,
+  "tpm": 19,
+  "tpa": 46,
+  "ftm": 30,
+  "fta": 35,
   "grad": 2025,
   "honors": [
    {
@@ -7685,7 +7773,7 @@
   "num": "5",
   "schedule_url": "https://kuseahawks.com/sports/mens-basketball/schedule",
   "stats_url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-10-30",
@@ -7889,7 +7977,19 @@
     "date": "2026-12-09",
     "opp": "South Florida Bible",
     "site": "H",
-    "time": "6:00 PM"
+    "result": "W 90-59",
+    "box": {
+     "min": 28,
+     "fg": "7-16",
+     "tp": "2-5",
+     "ft": "1-1",
+     "reb": 2,
+     "ast": 4,
+     "stl": 1,
+     "blk": 0,
+     "pts": 17
+    },
+    "url": "https://kuseahawks.com/sports/mens-basketball/stats/2026-27/south-florida-bible-college/boxscore/15281"
    },
    {
     "date": "2026-12-12",
@@ -8024,20 +8124,20 @@
     "time": "TBA"
    }
   ],
-  "gp": 11,
-  "gs": 11,
-  "min": 288,
-  "pts": 166,
-  "reb": 20,
-  "ast": 26,
-  "stl": 7,
+  "gp": 12,
+  "gs": 12,
+  "min": 316,
+  "pts": 183,
+  "reb": 22,
+  "ast": 30,
+  "stl": 8,
   "blk": 1,
-  "fgm": 47,
-  "fga": 132,
-  "tpm": 24,
-  "tpa": 64,
-  "ftm": 48,
-  "fta": 55,
+  "fgm": 54,
+  "fga": 148,
+  "tpm": 26,
+  "tpa": 69,
+  "ftm": 49,
+  "fta": 56,
   "grad": 2023
  },
  "sean-benson": {
@@ -8301,7 +8401,7 @@
   "num": "10",
   "schedule_url": "https://athletics.desales.edu/sports/mens-basketball/schedule",
   "stats_url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27",
-  "stats_asof": "2026-12-08",
+  "stats_asof": "2026-12-10",
   "games": [
    {
     "date": "2026-11-07",
@@ -8433,7 +8533,19 @@
     "date": "2026-12-09",
     "opp": "FDU-Florham",
     "site": "H",
-    "time": "7:00 PM"
+    "result": "L 50-60",
+    "box": {
+     "min": 20,
+     "fg": "2-3",
+     "tp": "2-3",
+     "ft": "0-0",
+     "reb": 1,
+     "ast": 3,
+     "stl": 1,
+     "blk": 0,
+     "pts": 6
+    },
+    "url": "https://athletics.desales.edu/sports/mens-basketball/stats/2026-27/fdu-florham/boxscore/10297"
    },
    {
     "date": "2026-12-11",
@@ -8556,18 +8668,18 @@
     "time": "TBA"
    }
   ],
-  "gp": 7,
-  "gs": 1,
-  "min": 126,
-  "pts": 16,
-  "reb": 17,
-  "ast": 15,
-  "stl": 2,
+  "gp": 8,
+  "gs": 2,
+  "min": 146,
+  "pts": 22,
+  "reb": 18,
+  "ast": 18,
+  "stl": 3,
   "blk": 2,
-  "fgm": 5,
-  "fga": 16,
-  "tpm": 4,
-  "tpa": 11,
+  "fgm": 7,
+  "fga": 19,
+  "tpm": 6,
+  "tpa": 14,
   "ftm": 2,
   "fta": 5,
   "grad": 2025
