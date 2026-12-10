@@ -267,7 +267,7 @@ function TeamSheet({ team, place, feed, feedState, onClose, onTeam }) {
 
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: 22, flexWrap: "wrap" }}>
             <span style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.38)" }}>
-              {isLM ? "Results from this site's schedule." : "Scores from Beyond the Arc."} Updated after every game.
+              Updated after every game.
             </span>
             {isLM && <a href="/schedule" onClick={onClose} style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "var(--gold)", textDecoration: "none" }}>Full Aces schedule ›</a>}
           </div>

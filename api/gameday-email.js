@@ -22,7 +22,23 @@ import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { loadFeed as realLoadFeed } from './_btafeed.js';
 import { easternParts } from './_college.js';
-import { gamedayFor, buildGamedayEmail } from './_gameday.js';
+import { gamedayFor, buildGamedayEmail, inlineLogos } from './_gameday.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// The logo files for the inline pictures: the copies bundled with this function (vercel.json
+// includeFiles), else the ones the site serves. A logo that can't be read stays a web link.
+async function logoAttachments(slugs, site) {
+  const out = [];
+  for (const slug of slugs) {
+    let buf = null;
+    try { buf = readFileSync(join(process.cwd(), 'public', 'email-logos', `${slug}.png`)); } catch (e) {
+      try { const r = await fetch(`${site}/email-logos/${slug}.png`); if (r.ok) buf = Buffer.from(await r.arrayBuffer()); } catch (e2) { /* stays a link */ }
+    }
+    if (buf && buf.length) out.push({ content: buf.toString('base64'), filename: `${slug}.png`, type: 'image/png', disposition: 'inline', content_id: `logo-${slug}` });
+  }
+  return out;
+}
 
 export const SEND_HOUR = 8;
 const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$/i;
@@ -83,11 +99,17 @@ export async function run(req, res, at, deps = {}) {
 
   const to = gamedayRecipients(process.env, ADMIN_EMAIL, { test: test || !cron });
   if (!configured() || !to.length) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
+  const site = String(process.env.SITE_URL || 'https://www.aceshoops.com').replace(/\/+$/, '');
+  const { html: inlined, slugs } = inlineLogos(email.html, site);
+  const attachments = await (deps.logoAttachments || logoAttachments)(slugs, site);
+  // any logo that couldn't be attached goes back to a web link
+  const have = new Set(attachments.map((a) => a.content_id));
+  const html = inlined.replace(/cid:logo-([a-z0-9-]+)/g, (m, slug) => (have.has(`logo-${slug}`) ? m : `${site}/email-logos/${slug}.png`));
   let delivered = 0;
   for (const addr of to) {
-    if (await send({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++;
+    if (await send({ to: addr, subject: email.subject, html, text: email.text, attachments })) delivered++;
   }
-  console.log('gameday-email', JSON.stringify({ date, test, now: sendNow, recipients: to.length, delivered, games: d.games.length }));
+  console.log('gameday-email', JSON.stringify({ date, test, now: sendNow, recipients: to.length, delivered, games: d.games.length, logos: attachments.length }));
   if (!delivered) return res.status(502).json({ error: 'send_failed' });
   return res.status(200).json({ ok: true, sent: true, test, date, recipients: to.length, delivered, games: d.games.length });
 }

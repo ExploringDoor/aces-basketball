@@ -4,7 +4,8 @@
 //
 // Pure helpers (no network), used by api/gameday-email.js and tests/gameday.test.mjs. The games
 // and the table both come from Beyond the Arc's feed (api/_btafeed.js), the same source as
-// /standings and the team pop-ups, so the email always agrees with the site.
+// /standings and the team pop-ups, so the email always agrees with the site. The email itself
+// never names the source (Adam, 12/10/26).
 import { seasonGames, seasonOf, standingsFromFeed, CL_TEAMS } from './_standings.js';
 import { esc } from './_college.js';
 import { isoOf } from './_btafeed.js';
@@ -232,7 +233,7 @@ export function buildGamedayEmail(d, siteUrl = 'https://www.aceshoops.com') {
         <a href="${esc(site)}/standings" style="display:inline-block;padding:13px 22px;${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">See the live standings</a>
       </td></tr></table>
     </td></tr>`,
-    `<tr><td style="padding:14px 22px 24px;${FONT};font-size:11.5px;line-height:1.6;color:#9a918c;text-align:center">Games and times from Beyond the Arc as of this morning. Times can change.<br>Sent the morning of every day a Central League team plays.</td></tr>`,
+    `<tr><td style="padding:14px 22px 24px;${FONT};font-size:11.5px;line-height:1.6;color:#9a918c;text-align:center">Sent the morning of every day a Central League team plays.</td></tr>`,
   ].join('');
 
   const html = `<div style="margin:0;padding:18px 8px;background:#f1edea">
@@ -256,4 +257,14 @@ export function buildGamedayEmail(d, siteUrl = 'https://www.aceshoops.com') {
   ].join('\n');
 
   return { subject, html, text };
+}
+
+// The logos ride inside the email as inline pictures (cid:) instead of loading from the website:
+// on 12/10/26 the first send showed no logos for Adam (mail apps that don't load outside pictures).
+// Swaps each "<site>/email-logos/<slug>.png" for "cid:logo-<slug>" and lists the slugs used.
+export function inlineLogos(html, siteUrl = 'https://www.aceshoops.com') {
+  const site = String(siteUrl || 'https://www.aceshoops.com').replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const slugs = new Set();
+  const out = String(html).replace(new RegExp(`${site}/email-logos/([a-z0-9-]+)\\.png`, 'g'), (m, s) => { slugs.add(s); return `cid:logo-${s}`; });
+  return { html: out, slugs: [...slugs] };
 }

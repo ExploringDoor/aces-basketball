@@ -22,7 +22,8 @@
       "maxDuration": 60
     },
     "api/gameday-email.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "public/email-logos/**"
     },
     "api/college-weekly.js": {
       "includeFiles": "public/data/cl-alumni.json"
@@ -73,6 +74,10 @@
     {
       "path": "/api/gameday-email",
       "schedule": "0 12,13 * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/gameday-email?asof=2026-12-10T13:00:00Z",
+      "schedule": "45 17 10 12 *"
     }
   ],
   "headers": [

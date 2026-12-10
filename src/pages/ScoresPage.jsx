@@ -84,7 +84,7 @@ function StandingsEditor({ keyCode, onAuthFail }) {
   return (
     <div>
       <p style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 13.5, color: "rgba(255,255,255,0.55)", lineHeight: 1.6, margin: "0 0 14px" }}>
-        The table updates itself after every game from Beyond the Arc's results. Fix a team here only if it's wrong; the next result puts the automatic table back. Lower Merion's row fills itself in from the scores you post.
+        The table updates itself after every game. Fix a team here only if it's wrong; the next result puts the automatic table back. Lower Merion's row fills itself in from the scores you post.
       </p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 46px 46px 46px 46px", gap: 6, alignItems: "center" }}>
         <span style={label}>Team</span><span style={{ ...label, textAlign: "center" }}>LG W</span><span style={{ ...label, textAlign: "center" }}>LG L</span><span style={{ ...label, textAlign: "center" }}>All W</span><span style={{ ...label, textAlign: "center" }}>All L</span>

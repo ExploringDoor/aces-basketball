@@ -6,7 +6,7 @@ process.env.CRON_SECRET = 'test-cron-secret';
 process.env.ADMIN_EMAIL = 'adam@example.com';
 delete process.env.GAMEDAY_EMAIL_TO; delete process.env.COLLEGE_EMAIL_TO; delete process.env.GAMEDAY_EMAIL_ALSO;
 process.env.COLLEGE_EMAIL_ALSO = 'Coach1@example.com, coach2@example.com; adam@example.com';
-const { gamedayFor, buildGamedayEmail, tipMinutes } = await import('../api/_gameday.js');
+const { gamedayFor, buildGamedayEmail, tipMinutes, inlineLogos } = await import('../api/_gameday.js');
 const { run, gamedayRecipients } = await import('../api/gameday-email.js');
 
 let pass = 0, fail = 0;
@@ -81,6 +81,7 @@ await test('the email: subject, every game, gym name, logos, and the standings',
   assert.ok(e.html.includes('>FC<'));
   assert.ok(!e.html.includes('SCH Academy'));
   assert.ok(!/[–—]/.test(e.html + e.text + e.subject), 'no long dashes');
+  assert.ok(!/beyond the arc|times can change/i.test(e.html + e.text), 'never names the source (Adam, 12/10/26)');
   assert.match(e.text, /7 PM: Ridley \(0-1 league, 0-1 overall\) at Lower Merion \(1-0 league, 2-0 overall\), Kobe Bryant Gymnasium/);
 });
 
@@ -98,6 +99,12 @@ await test('names from the feed are escaped', () => {
   const e = buildGamedayEmail(gamedayFor([up('12/12/26', 'NL', '<b>Evil</b> & Co', 'Radnor', '1:00 PM', '<img src=x>')], '2026-12-12'));
   assert.ok(!e.html.includes('<b>Evil') && !e.html.includes('<img src=x>'));
   assert.ok(e.html.includes('&lt;b&gt;Evil&lt;/b&gt; &amp; Co'));
+});
+
+await test('inline logos: each website logo becomes a cid: picture, listed once', () => {
+  const r = inlineLogos('<img src="https://www.aceshoops.com/email-logos/ridley.png"><img src="https://www.aceshoops.com/email-logos/ridley.png"><img src="https://evil.example/email-logos/x.png">', 'https://www.aceshoops.com/');
+  assert.equal(r.html, '<img src="cid:logo-ridley"><img src="cid:logo-ridley"><img src="https://evil.example/email-logos/x.png">');
+  assert.deepEqual(r.slugs, ['ridley']);
 });
 
 await test('recipients: Adam plus the coaches, once each; a test goes to Adam only', () => {
@@ -125,6 +132,13 @@ await test('8 AM on a game day: one copy to Adam and each coach; no games or a b
   assert.equal(r.body.sent, true, JSON.stringify(r.body));
   assert.deepEqual(sent.map((m) => m.to), ['adam@example.com', 'coach1@example.com', 'coach2@example.com']);
   assert.ok(sent.every((m) => m.subject.startsWith('Central League Game Day') && m.html && m.text));
+  // the logos ride inside the email: every picture is a cid: with a matching inline attachment
+  const m0 = sent[0];
+  assert.ok(!m0.html.includes('/email-logos/'), 'no logo loads from the website');
+  const cids = [...new Set([...m0.html.matchAll(/src="cid:([a-z0-9-]+)"/g)].map((x) => x[1]))].sort();
+  assert.deepEqual(m0.attachments.map((a) => a.content_id).sort(), cids);
+  assert.ok(cids.includes('logo-ridley') && cids.includes('logo-lower-merion'));
+  assert.ok(m0.attachments.every((a) => a.disposition === 'inline' && a.type === 'image/png' && a.content.length > 100));
   sent.length = 0;
   const r2 = fakeRes();
   await run(cron, r2, new Date('2026-12-11T13:00:00Z'), deps);
