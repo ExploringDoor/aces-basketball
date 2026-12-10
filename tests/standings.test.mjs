@@ -147,5 +147,26 @@ await test('an empty or broken feed saves nothing', async () => {
   assert.equal(calls, 0);
 });
 
+const games = await import('../api/cl-games.js');
+await test('/api/cl-games: every game this season, played and coming up, cached at the edge', async () => {
+  const r = fakeRes();
+  await games.run({ method: 'GET' }, r, new Date('2026-12-10T01:00:00Z'), { loadFeed: async () => FEED });
+  assert.equal(r.code, 200);
+  assert.match(r.headers['Cache-Control'], /s-maxage=300/);
+  assert.equal(r.body.season, '2026-27');
+  assert.equal(r.body.games.length, 19, '18 finals + the Ridley game coming up');
+  const up = r.body.games.find((g) => !g.final);
+  assert.deepEqual([up.away, up.home, up.as, up.hs, up.league], ['Ridley', 'Lower Merion', null, null, true]);
+  const r2 = fakeRes();
+  await games.run({ method: 'GET' }, r2, new Date('2026-12-10T01:00:00Z'), { loadFeed: async () => { throw new Error('down'); } });
+  assert.equal(r2.code, 502);
+  assert.equal(r2.headers['Cache-Control'], 'no-store', 'a broken feed is never cached');
+});
+
+await test('a game listed upcoming and then final counts once, as the final', () => {
+  const g = standingsFromFeed([row('12/10/26', 'CAL', 'Ridley', '', 'Lower Merion', '', 'Upcoming'), row('12/10/26', 'CAL', 'Ridley', 40, 'Lower Merion', 60)], '2026-27');
+  assert.deepEqual([g['Lower Merion'].confW, g['Lower Merion'].w, g.Ridley.confL], [1, 1, 1]);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

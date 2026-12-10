@@ -246,6 +246,7 @@ export default function App() {
   // Each page has a real address (aceshoops.com/schedule). Old links in the
   // /#schedule style still work: they are switched to the new address on load.
   const [page, setPage] = useState(initialPage);
+  const pageRef = useRef(page); pageRef.current = page;
   const [mobileOpen, setMobileOpen] = useState(false);
   const tabsRef = useRef(null);
   const gliderRef = useRef(null);
@@ -268,7 +269,12 @@ export default function App() {
   }, []);
   // Back and forward buttons.
   useEffect(() => {
-    const onPop = () => { clearTimeout(navTimer.current); setPage(pageFromLocation()); setMobileOpen(false); window.scrollTo(0, 0); };
+    const onPop = () => {
+      const next = pageFromLocation();
+      // Back inside the same page (the team pop-up on /standings): that page handles it; don't jump to the top.
+      if (next === pageRef.current) return;
+      clearTimeout(navTimer.current); setPage(next); setMobileOpen(false); window.scrollTo(0, 0);
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);

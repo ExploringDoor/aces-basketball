@@ -22,25 +22,34 @@ const inSeason = (date, season) => !!date && seasonOf(date) === season;
 const score = (s) => (/^\d{1,3}$/.test(String(s == null ? '' : s).trim()) ? Number(s) : null);
 const name = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
 
-// The season's finals involving a Central League team, oldest first, each game once.
-export function seasonFinals(rows, season) {
-  const seen = new Set(), out = [];
+// The season's games involving a Central League team (played and coming up), oldest first, each
+// game once: { date, time, away, home, as, hs (null until final), final, league, loc }.
+export function seasonGames(rows, season) {
+  const seen = new Map(), out = [];
   (Array.isArray(rows) ? rows : []).forEach((r, i) => {
-    if (!r || String(r.Status).trim().toUpperCase() !== 'FINAL') return;
+    if (!r) return;
     const date = isoOf(r.Date);
     if (!inSeason(date, season)) return;
     const away = name(r['Away Team']), home = name(r['Home Team']);
-    const as = score(r['Away Score']), hs = score(r['Home Score']);
-    if (!away || !home || away === home || as == null || hs == null || as === hs) return;
+    if (!away || !home || away === home) return;
     if (!CL_TEAMS.includes(away) && !CL_TEAMS.includes(home)) return;
-    const key = [date, ...[away, home].sort()].join('|');
-    if (seen.has(key)) return;
-    seen.add(key);
+    let as = score(r['Away Score']), hs = score(r['Home Score']);
+    const final = String(r.Status).trim().toUpperCase() === 'FINAL' && as != null && hs != null && as !== hs;
+    if (String(r.Status).trim().toUpperCase() === 'FINAL' && !final) return;   // a final with a broken score: leave it out
+    if (!final) { as = null; hs = null; }
     const league = String(r.League || '').trim().toUpperCase() === 'CAL' && CL_TEAMS.includes(away) && CL_TEAMS.includes(home);
-    out.push({ date, away, home, as, hs, league, i });
+    const g = { date, time: name(r.Time).slice(0, 20), away, home, as, hs, final, league, loc: name(r.Location).slice(0, 80), i };
+    // a game listed twice counts once; if one copy has the final score, that copy wins
+    const key = [date, ...[away, home].sort()].join('|');
+    const had = seen.get(key);
+    if (had) { if (final && !had.final) Object.assign(had, g, { i: had.i }); return; }
+    seen.set(key, g);
+    out.push(g);
   });
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.i - b.i);
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.i - b.i).map(({ i, ...g }) => g);
 }
+// Just the finals.
+export const seasonFinals = (rows, season) => seasonGames(rows, season).filter((g) => g.final);
 
 // { team: { confW, confL, w, l, streak } } for all 12 teams ("" streak before a team's first game)
 export function standingsFromFeed(rows, season) {
