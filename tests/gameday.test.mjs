@@ -1,0 +1,139 @@
+// Offline tests: the Central League Game Day email (api/_gameday.js, api/gameday-email.js).
+// Zero network. Run: npm test   (or: node tests/gameday.test.mjs)
+import assert from 'node:assert/strict';
+
+process.env.CRON_SECRET = 'test-cron-secret';
+process.env.ADMIN_EMAIL = 'adam@example.com';
+delete process.env.GAMEDAY_EMAIL_TO; delete process.env.COLLEGE_EMAIL_TO; delete process.env.GAMEDAY_EMAIL_ALSO;
+process.env.COLLEGE_EMAIL_ALSO = 'Coach1@example.com, coach2@example.com; adam@example.com';
+const { gamedayFor, buildGamedayEmail, tipMinutes } = await import('../api/_gameday.js');
+const { run, gamedayRecipients } = await import('../api/gameday-email.js');
+
+let pass = 0, fail = 0;
+async function test(name, fn) {
+  try { await fn(); pass++; console.log('  ✓', name); } catch (e) { fail++; console.log('  ✗', name, '\n       ', String(e && e.stack || e).split('\n').slice(0, 3).join('\n       ')); }
+}
+const row = (Date, League, away, as, home, hs, Status = 'FINAL', Time = '7:00 PM', Location = '') => ({ Date, League, 'Away Team': away, 'Home Team': home, 'Away Score': String(as), 'Home Score': String(hs), Status, Time, Location: Location || home });
+const up = (Date, League, away, home, Time = '7:00 PM', Location = '') => row(Date, League, away, '', home, '', 'Upcoming', Time, Location);
+function fakeRes() {
+  const r = { code: 0, body: null, headers: {} };
+  r.setHeader = (k, v) => { r.headers[k] = v; };
+  r.status = (c) => { r.code = c; return r; };
+  r.json = (b) => { r.body = b; return r; };
+  return r;
+}
+
+// The 12/8/26 league openers (as Beyond the Arc had them), then 12/10's slate.
+const FEED = [
+  row('12/4/26', 'NL', 'Chester', 52, 'Lower Merion', 63),
+  row('12/8/26', 'CAL', 'Garnet Valley', 71, 'Upper Darby', 68),
+  row('12/8/26', 'CAL', 'Haverford', 52, 'Ridley', 41),
+  row('12/8/26', 'CAL', 'Springfield', 47, 'Strath Haven', 35),
+  row('12/8/26', 'CAL', 'Radnor', 65, 'Marple Newtown', 42),
+  row('12/8/26', 'CAL', 'Harriton', 59, 'Penncrest', 58),
+  row('12/8/26', 'CAL', 'Conestoga', 50, 'Lower Merion', 55),
+  up('12/10/26', 'CAL', 'Ridley', 'Lower Merion'),
+  up('12/10/26', 'CAL', 'Haverford', 'Garnet Valley'),
+  up('12/10/26', 'CAL', 'Upper Darby', 'Conestoga'),
+  up('12/10/26', 'NL', 'Radnor', 'Friends Central', '4:00 PM'),
+  up('12/10/26', 'NL', 'SCH Academy', 'Episcopal', '4:00 PM'),          // no Central League team: left out
+  up('12/15/26', 'CAL', 'Lower Merion', 'Haverford', '6:00 PM'),
+];
+
+await test('tip times sort as times of day; TBA has none', () => {
+  assert.equal(tipMinutes('7:00 PM'), 1140);
+  assert.equal(tipMinutes('12:30 PM'), 750);
+  assert.equal(tipMinutes('10:30 AM'), 630);
+  assert.equal(tipMinutes('TBA'), null);
+});
+
+await test('a day with no Central League game has no email', () => {
+  assert.equal(gamedayFor(FEED, '2026-12-11'), null);
+});
+
+await test("today's games: the Aces first, then league games, then non-league", () => {
+  const d = gamedayFor(FEED, '2026-12-10');
+  assert.deepEqual(d.games.map((g) => `${g.away}@${g.home}`), ['Ridley@Lower Merion', 'Upper Darby@Conestoga', 'Haverford@Garnet Valley', 'Radnor@Friends Central']);
+  assert.ok(d.games[0].aces);
+  assert.equal(d.games[3].league, false);
+});
+
+await test('two teams with no league losses get the "Both unbeaten" tag, nobody else', () => {
+  const d = gamedayFor(FEED, '2026-12-10');
+  assert.deepEqual(d.games.filter((g) => g.tag).map((g) => g.home), ['Garnet Valley']);
+});
+
+await test("the table is the one going into the day (a final from today doesn't count) with LM first among ties", () => {
+  const withToday = FEED.concat(row('12/10/26', 'CAL', 'Ridley', 40, 'Lower Merion', 60));
+  const d = gamedayFor(withToday, '2026-12-10');
+  assert.deepEqual(d.table['Lower Merion'], { confW: 1, confL: 0, w: 2, l: 0, streak: 'W2' });
+  assert.equal(d.standings[0].team, 'Lower Merion');
+  assert.deepEqual(d.standings.slice(1, 6).map((t) => t.team), ['Garnet Valley', 'Harriton', 'Haverford', 'Radnor', 'Springfield']);
+  assert.equal(d.asOf, '2026-12-08');
+});
+
+await test('the email: subject, every game, gym name, logos, and the standings', () => {
+  const e = buildGamedayEmail(gamedayFor(FEED, '2026-12-10'), 'https://www.aceshoops.com');
+  assert.equal(e.subject, 'Central League Game Day, Thu Dec 10: Aces host Ridley at 7 PM');
+  for (const t of ['Ridley', 'Upper Darby', 'Conestoga', 'Haverford', 'Garnet Valley', 'Friends Central', 'Kobe Bryant Gymnasium', 'Both unbeaten in the league', 'Also today', 'The standings', 'Thursday, December 10']) assert.ok(e.html.includes(t), t);
+  assert.ok(e.html.includes('https://www.aceshoops.com/email-logos/ridley.png'));
+  assert.ok(!e.html.includes('email-logos/friends-central.png'), 'a school without a logo gets its initials');
+  assert.ok(e.html.includes('>FC<'));
+  assert.ok(!e.html.includes('SCH Academy'));
+  assert.ok(!/[–—]/.test(e.html + e.text + e.subject), 'no long dashes');
+  assert.match(e.text, /7 PM: Ridley \(0-1 league, 0-1 overall\) at Lower Merion \(1-0 league, 2-0 overall\), Kobe Bryant Gymnasium/);
+});
+
+await test('an Aces road game and a day without the Aces read right', () => {
+  const away = buildGamedayEmail(gamedayFor(FEED, '2026-12-15'));
+  assert.equal(away.subject, 'Central League Game Day, Tue Dec 15: Aces at Haverford at 6 PM');
+  assert.ok(away.html.includes('Haverford HS'));
+  const noAces = buildGamedayEmail(gamedayFor([up('12/12/26', 'CAL', 'Radnor', 'Ridley', '2:00 PM')], '2026-12-12'));
+  assert.equal(noAces.subject, 'Central League Game Day, Sat Dec 12: 1 league game today');
+  assert.ok(!noAces.html.includes('THE ACES'));
+  assert.ok(!noAces.html.includes('The standings'), 'no table before anyone has played');
+});
+
+await test('names from the feed are escaped', () => {
+  const e = buildGamedayEmail(gamedayFor([up('12/12/26', 'NL', '<b>Evil</b> & Co', 'Radnor', '1:00 PM', '<img src=x>')], '2026-12-12'));
+  assert.ok(!e.html.includes('<b>Evil') && !e.html.includes('<img src=x>'));
+  assert.ok(e.html.includes('&lt;b&gt;Evil&lt;/b&gt; &amp; Co'));
+});
+
+await test('recipients: Adam plus the coaches, once each; a test goes to Adam only', () => {
+  assert.deepEqual(gamedayRecipients(process.env), ['adam@example.com', 'coach1@example.com', 'coach2@example.com']);
+  assert.deepEqual(gamedayRecipients(process.env, undefined, { test: true }), ['adam@example.com']);
+  assert.deepEqual(gamedayRecipients({ ...process.env, GAMEDAY_EMAIL_ALSO: 'other@example.com' }), ['adam@example.com', 'other@example.com']);
+});
+
+const cron = { headers: { authorization: 'Bearer test-cron-secret' }, query: {} };
+const at8 = new Date('2026-12-10T13:00:00Z');   // 8 AM Eastern (EST)
+await test('strangers get 401; the cron only sends at 8 AM Eastern', async () => {
+  const r1 = fakeRes();
+  await run({ headers: {}, query: {} }, r1, at8, { loadFeed: async () => FEED });
+  assert.equal(r1.code, 401);
+  const r2 = fakeRes();
+  await run(cron, r2, new Date('2026-12-10T12:00:00Z'), { loadFeed: async () => { throw new Error('should not load'); } });
+  assert.equal(r2.body.skipped, 'not_send_hour');
+});
+
+await test('8 AM on a game day: one copy to Adam and each coach; no games or a broken feed sends nothing', async () => {
+  const sent = [];
+  const deps = { loadFeed: async () => FEED, sendMail: async (m) => { sent.push(m); return true; }, emailConfigured: () => true };
+  const r = fakeRes();
+  await run(cron, r, at8, deps);
+  assert.equal(r.body.sent, true, JSON.stringify(r.body));
+  assert.deepEqual(sent.map((m) => m.to), ['adam@example.com', 'coach1@example.com', 'coach2@example.com']);
+  assert.ok(sent.every((m) => m.subject.startsWith('Central League Game Day') && m.html && m.text));
+  sent.length = 0;
+  const r2 = fakeRes();
+  await run(cron, r2, new Date('2026-12-11T13:00:00Z'), deps);
+  assert.equal(r2.body.skipped, 'no_games');
+  const r3 = fakeRes();
+  await run(cron, r3, at8, { ...deps, loadFeed: async () => { throw new Error('feed http 500'); } });
+  assert.equal(r3.code, 502);
+  assert.equal(sent.length, 0);
+});
+
+console.log(`\n${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);

@@ -21,6 +21,9 @@
     "api/donation-digest.js": {
       "maxDuration": 60
     },
+    "api/gameday-email.js": {
+      "maxDuration": 60
+    },
     "api/college-weekly.js": {
       "includeFiles": "public/data/cl-alumni.json"
     },
