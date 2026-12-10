@@ -73,7 +73,7 @@ function Crest({ name, size, ring }) {
 function DateBlock({ iso }) {
   const p = dayParts(iso);
   return (
-    <div style={{ width: 50, flexShrink: 0, textAlign: "center", lineHeight: 1 }}>
+    <div style={{ width: 44, flexShrink: 0, textAlign: "center", lineHeight: 1 }}>
       <div style={{ fontFamily: OSW, fontSize: 10.5, letterSpacing: 1.5, color: "var(--gold)", textTransform: "uppercase" }}>{p.mon}</div>
       <div style={{ fontFamily: OSW, fontSize: 24, fontWeight: 700, color: "#fff", margin: "3px 0 2px" }}>{p.day}</div>
       <div style={{ fontFamily: OSW, fontSize: 10, letterSpacing: 1.2, color: "rgba(255,255,255,0.45)", textTransform: "uppercase" }}>{p.wd}</div>
@@ -94,11 +94,11 @@ function GameRow({ g, onTeam }) {
   const Tag = clickable ? "button" : "div";
   return (
     <Tag onClick={clickable ? () => onTeam(g.opp) : undefined} className={clickable ? "st-game st-tap" : "st-game"} style={{
-      display: "flex", alignItems: "center", gap: "clamp(8px,2.6vw,12px)", width: "100%", textAlign: "left", font: "inherit", color: "inherit",
+      display: "flex", alignItems: "center", gap: "clamp(8px,2.2vw,12px)", width: "100%", textAlign: "left", font: "inherit", color: "inherit",
       background: "none", border: "none", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "12px 6px", cursor: clickable ? "pointer" : "default", borderRadius: 0,
     }}>
       <DateBlock iso={g.date} />
-      <Crest name={g.opp} size={42} />
+      <Crest name={g.opp} size={40} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: SANS, fontWeight: 700, fontSize: 16, lineHeight: 1.18, color: "#fff", overflowWrap: "break-word" }}>
           <span style={{ fontFamily: OSW, fontWeight: 400, fontSize: 12, color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: 1, marginRight: 5 }}>{where(g)}</span>{g.opp}
@@ -109,10 +109,10 @@ function GameRow({ g, onTeam }) {
         </div>
       </div>
       {g.final ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-          <span style={{ width: 28, height: 28, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: OSW, fontWeight: 700, fontSize: 14,
+        <div style={{ display: "flex", alignItems: "center", gap: 7, flexShrink: 0 }}>
+          <span style={{ width: 24, height: 24, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: OSW, fontWeight: 700, fontSize: 12.5,
             color: "#0a0a0a", background: won ? GREEN : RED }}>{won ? "W" : "L"}</span>
-          <span style={{ fontFamily: OSW, fontSize: 19, fontWeight: 600, color: won ? "#fff" : "rgba(255,255,255,0.7)", minWidth: 46, textAlign: "right" }}>{g.us}-{g.them}</span>
+          <span style={{ fontFamily: OSW, fontSize: 18, fontWeight: 600, color: won ? "#fff" : "rgba(255,255,255,0.7)", textAlign: "right" }}>{g.us}-{g.them}</span>
         </div>
       ) : (
         <div style={{ flexShrink: 0, textAlign: "right" }}>
@@ -120,7 +120,7 @@ function GameRow({ g, onTeam }) {
           <div style={{ fontFamily: OSW, fontSize: 10, letterSpacing: 1.4, color: "rgba(255,255,255,0.4)", textTransform: "uppercase", marginTop: 3 }}>{g.neutral ? "Neutral" : g.home ? "Home" : "Away"}</div>
         </div>
       )}
-      {clickable && <span aria-hidden="true" style={{ fontFamily: OSW, fontSize: 18, color: "rgba(255,255,255,0.25)", marginLeft: -2 }}>›</span>}
+      {clickable && <span aria-hidden="true" className="st-chev" style={{ fontFamily: OSW, fontSize: 18, color: "rgba(255,255,255,0.25)", marginLeft: -2 }}>›</span>}
     </Tag>
   );
 }
@@ -180,6 +180,7 @@ function TeamSheet({ team, place, feed, feedState, onClose, onTeam }) {
         @media (prefers-reduced-motion: reduce) { .st-sheet { animation: none; } }
         .st-tap:hover { background: rgba(255,255,255,0.035) !important; }
         .st-tap:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+        @media (max-width: 480px) { .st-chev { display: none; } }
       `}</style>
       <div className="st-sheet" onClick={(e) => e.stopPropagation()} style={{
         width: "100%", maxWidth: 720, borderRadius: 18, overflow: "hidden", background: "#0d0008",
