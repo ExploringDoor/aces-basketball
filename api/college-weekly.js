@@ -2,8 +2,11 @@
 // "Aces in College": every Monday at 7 AM Eastern, one email about how each Lower Merion grad
 // did in college basketball the week before, plus his games this week. Adam, 12/8/26:
 // "a newsletter type of thing to be emailed out after each week showing how each player from
-// LM did in college that week with upcoming games". For now it goes ONLY to Adam
-// (COLLEGE_EMAIL_TO if set, else ADMIN_EMAIL, the address that gets the nightly donation summary).
+// LM did in college that week with upcoming games". It goes to Adam (COLLEGE_EMAIL_TO if set, else
+// ADMIN_EMAIL, the address that gets the nightly donation summary) and, on the real Monday send, to
+// the coaches in COLLEGE_EMAIL_ALSO (comma separated; Adam, 12/9/26: "put Downer, Grugan, Schwartz,
+// Mont, Gallman all on the email"). The addresses live only in Vercel env (this repo is public).
+// Each person gets their own copy. Test sends (?asof=, ?send=1) still go to Adam only.
 //
 // Data: public/data/cl-alumni.json (the Alumni Tracker file), bundled with this function
 // (vercel.json includeFiles), so each deploy (the daily box score update pushes one) carries the
@@ -20,6 +23,15 @@ import { join } from 'node:path';
 import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { collegeWeekFor, buildCollegeWeeklyEmail, easternParts } from './_college.js';
+
+const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$/i;
+/** Who gets the Monday email: Adam first, then (real send only) the coaches, no repeats. */
+export function collegeRecipients(env = process.env, adminEmail = ADMIN_EMAIL, { test = false } = {}) {
+  const split = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
+  const main = split(env.COLLEGE_EMAIL_TO || adminEmail);
+  const list = test ? main : main.concat(split(env.COLLEGE_EMAIL_ALSO));
+  return [...new Set(list)];
+}
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -75,9 +87,13 @@ export async function run(req, res, at) {
   if (admin && String(q.preview || '') === '1') return res.status(200).json({ ok: true, preview: true, subject: email.subject, html: email.html, text: email.text });
   if (admin && String(q.send || '') !== '1') return res.status(400).json({ error: 'say preview=1 or send=1' });
 
-  const to = process.env.COLLEGE_EMAIL_TO || ADMIN_EMAIL;
-  if (!emailConfigured() || !to) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
-  const ok = await sendMail({ to, subject: email.subject, html: email.html, text: email.text });
-  if (!ok) return res.status(502).json({ error: 'send_failed' });
-  return res.status(200).json({ ok: true, sent: true, test, week: d.range, grads: d.grads, games: d.gamesPlayed });
+  // a test (?asof=) or an admin's ?send=1 goes to Adam only; the real Monday cron goes to everyone
+  const to = collegeRecipients(process.env, ADMIN_EMAIL, { test: test || !cron });
+  if (!emailConfigured() || !to.length) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
+  let delivered = 0;
+  for (const addr of to) {
+    if (await sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++;
+  }
+  if (!delivered) return res.status(502).json({ error: 'send_failed' });
+  return res.status(200).json({ ok: true, sent: true, test, recipients: to.length, delivered, week: d.range, grads: d.grads, games: d.gamesPlayed });
 }

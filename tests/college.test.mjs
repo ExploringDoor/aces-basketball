@@ -9,6 +9,7 @@ process.env.ADMIN_EMAIL = 'adam@example.test';
 process.env.CRON_SECRET = 'cron-test-secret';
 process.env.SITE_URL = 'https://www.aceshoops.com';
 delete process.env.COLLEGE_EMAIL_TO;
+delete process.env.COLLEGE_EMAIL_ALSO;
 
 const sent = [];
 globalThis.fetch = async (url, opts) => {
@@ -109,6 +110,26 @@ await test('cron Monday 7 AM Eastern sends ONE email, only to ADMIN_EMAIL, from 
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].personalizations, [{ to: [{ email: 'adam@example.test' }] }]);
   assert.match(sent[0].subject, /^Aces in College, Dec 7 to Dec 13/);
+});
+
+await test('the coaches in COLLEGE_EMAIL_ALSO each get their own copy on the real Monday send', async () => {
+  process.env.COLLEGE_EMAIL_ALSO = 'Coach.One@example.test, coach2@example.test;adam@example.test, not-an-email, coach2@example.test';
+  try {
+    const before = sent.length;
+    const res = mockRes();
+    await run(cronReq(), res, new Date('2026-12-14T12:00:00Z'));
+    assert.equal(res.body.sent, true, JSON.stringify(res.body));
+    assert.equal(res.body.recipients, 3);
+    assert.equal(res.body.delivered, 3);
+    const tos = sent.slice(before).map((m) => m.personalizations.map((p) => p.to.map((x) => x.email)).flat());
+    assert.deepEqual(tos, [['adam@example.test'], ['coach.one@example.test'], ['coach2@example.test']], 'one email each, Adam first, no repeats');
+    // a test run still only goes to Adam
+    const b2 = sent.length;
+    const r2 = mockRes();
+    await run(cronReq({ asof: '2026-12-07T12:00:00Z' }), r2, new Date('2026-12-08T21:00:00Z'));
+    assert.equal(r2.body.recipients, 1);
+    assert.deepEqual(sent.slice(b2).map((m) => m.personalizations[0].to[0].email), ['adam@example.test']);
+  } finally { delete process.env.COLLEGE_EMAIL_ALSO; }
 });
 
 await test('a test cron with ?asof= acts as of that Monday 7 AM and marks the email [TEST]', async () => {
