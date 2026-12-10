@@ -398,19 +398,20 @@ export const teamLogos = {
 // ─── Standings (2026-27) ──────────────────────────────────────
 // UPDATE IN-SEASON: bump confW/confL (Central League games) and W/L (overall)
 // after each result; set streak like "W3" or "L1". Sorting is automatic.
+// Last updated 12/9/26 from Beyond the Arc's Central League results (scores checked against MaxPreps).
 export const standings = [
-  { team: "Lower Merion",   confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Conestoga",      confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Garnet Valley",  confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Harriton",       confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Haverford",      confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Marple Newtown", confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Penncrest",      confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Radnor",         confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Ridley",         confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Springfield",    confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Strath Haven",   confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
-  { team: "Upper Darby",    confW: 0, confL: 0, w: 0, l: 0, streak: "—" },
+  { team: "Lower Merion",   confW: 1, confL: 0, w: 2, l: 0, streak: "W2" },
+  { team: "Conestoga",      confW: 0, confL: 1, w: 1, l: 1, streak: "L1" },
+  { team: "Garnet Valley",  confW: 1, confL: 0, w: 2, l: 0, streak: "W2" },
+  { team: "Harriton",       confW: 1, confL: 0, w: 2, l: 0, streak: "W2" },
+  { team: "Haverford",      confW: 1, confL: 0, w: 2, l: 0, streak: "W2" },
+  { team: "Marple Newtown", confW: 0, confL: 1, w: 2, l: 1, streak: "L1" },
+  { team: "Penncrest",      confW: 0, confL: 1, w: 1, l: 2, streak: "L1" },
+  { team: "Radnor",         confW: 1, confL: 0, w: 1, l: 0, streak: "W1" },
+  { team: "Ridley",         confW: 0, confL: 1, w: 1, l: 1, streak: "L1" },
+  { team: "Springfield",    confW: 1, confL: 0, w: 1, l: 0, streak: "W1" },
+  { team: "Strath Haven",   confW: 0, confL: 1, w: 1, l: 1, streak: "L1" },
+  { team: "Upper Darby",    confW: 0, confL: 1, w: 1, l: 1, streak: "L1" },
 ];
 
 export const scheduleSeason = "2026-27";
