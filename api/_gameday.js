@@ -57,10 +57,24 @@ export function sortedTable(table) {
 }
 
 // What the email says for `date` (YYYY-MM-DD, Eastern). null when no Central League team plays.
-export function gamedayFor(rows, date) {
+// acesGames: the Aces' own schedule (/aces-games.json, built from the site's Schedule page). Its
+// time and gym win for the Aces' game, and a game only it has is added (12/10/26: the Dec 15
+// Haverford game was 6:00 PM on the site and 7:00 PM in the league feed).
+export function gamedayFor(rows, date, acesGames = []) {
   const season = seasonOf(date);
   const all = seasonGames(rows, season);
   const today = all.filter((g) => g.date === date);
+  const mine = (Array.isArray(acesGames) ? acesGames : []).filter((a) =>
+    a && typeof a.iso === 'string' && a.iso.slice(0, 10) === date && typeof a.opp === 'string' && tipMinutes(a.time) != null);
+  for (const a of mine.slice(0, 1)) {
+    const venue = String(a.venue || '').slice(0, 80);
+    const g = today.find((x) => x.away === ACES || x.home === ACES);
+    if (g) { g.time = a.time; if (venue) g.venue = venue; if (a.neutral) g.neutral = true; }
+    else {
+      today.push({ date, time: a.time, away: a.home ? a.opp : ACES, home: a.home ? ACES : a.opp, as: null, hs: null,
+        final: false, league: !!a.conf && CL_TEAMS.includes(a.opp), loc: venue, venue, neutral: !!a.neutral });
+    }
+  }
   if (!today.length) return null;
   // the table going into today: every final before today
   const before = (Array.isArray(rows) ? rows : []).filter((r) => r && (isoOf(r.Date) || '9999') < date);
@@ -96,6 +110,7 @@ function crest(site, name, size, { ring = '#ffffff' } = {}) {
 }
 
 function placeLine(g) {
+  if (g.venue) return g.venue;   // the Aces' own schedule
   if (HOME_GYM[g.home] && (!g.loc || g.loc === g.home)) return HOME_GYM[g.home];
   if (!g.loc || g.loc === g.home) return TEAM_INFO[g.home] ? `${g.home} HS` : g.home;
   return g.loc;   // a neutral site
@@ -118,7 +133,7 @@ function featured(site, g, table) {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px"><tr>
       ${side(g.away)}
       <td width="20%" align="center" valign="middle" style="padding:0 2px">
-        <div style="${HEAVY};color:${GOLD};font-size:20px;letter-spacing:1px">AT</div>
+        <div style="${HEAVY};color:${GOLD};font-size:20px;letter-spacing:1px">${g.neutral ? 'VS' : 'AT'}</div>
       </td>
       ${side(g.home)}
     </tr></table>
@@ -136,7 +151,7 @@ function gameCard(site, g, table) {
     return `<tr>
       <td width="46" valign="middle" style="padding:${top ? '0 0 8px' : '0'}">${crest(site, n, 38)}</td>
       <td valign="middle" style="padding:${top ? '0 0 8px 10px' : '0 0 0 10px'}">
-        <div style="${FONT};font-size:15px;font-weight:700;color:${INK};line-height:1.25">${top ? '' : `<span style="color:${MUTED};font-weight:400;font-size:12px">at&nbsp;</span>`}${esc(n)}</div>
+        <div style="${FONT};font-size:15px;font-weight:700;color:${INK};line-height:1.25">${top ? '' : `<span style="color:${MUTED};font-weight:400;font-size:12px">${g.neutral ? 'vs' : 'at'}&nbsp;</span>`}${esc(n)}</div>
         ${sub ? `<div style="${FONT};font-size:12px;color:${MUTED};line-height:1.35;margin-top:1px">${esc(sub)}</div>` : ''}
       </td>
     </tr>`;
@@ -204,7 +219,7 @@ export function buildGamedayEmail(d, siteUrl = 'https://www.aceshoops.com') {
     ? `${nLeague} league ${nLeague === 1 ? 'game' : 'games'} ${when}${d.games.length > nLeague ? `, plus ${d.games.length - nLeague} more` : ''}`
     : `${d.games.length} ${d.games.length === 1 ? 'game' : 'games'} ${when}`;
 
-  const vsWord = aces ? (aces.home === ACES ? `host ${aces.away}` : `at ${aces.home}`) : '';
+  const vsWord = aces ? (aces.neutral ? `vs ${aces.home === ACES ? aces.away : aces.home}` : aces.home === ACES ? `host ${aces.away}` : `at ${aces.home}`) : '';
   const subject = aces
     ? `Central League Game Day, ${shortDay(d.date)}: Aces ${vsWord}${tipMinutes(aces.time) != null ? ` at ${shortTime(aces.time)}` : ''}`
     : `Central League Game Day, ${shortDay(d.date)}: ${countLine}`;
@@ -226,7 +241,7 @@ export function buildGamedayEmail(d, siteUrl = 'https://www.aceshoops.com') {
   const body = [
     aces ? featured(site, aces, d.table) : '',
     league.length ? sectionHead(aces ? 'Around the league' : 'League games', `${league.length} ${league.length === 1 ? 'game' : 'games'}`) + league.map((g) => gameCard(site, g, d.table)).join('') : '',
-    other.length ? sectionHead('Also today', 'Non-league') + other.map((g) => gameCard(site, g, d.table)).join('') : '',
+    other.length ? sectionHead(aces || league.length ? 'Also today' : `Today's games`, 'Non-league') + other.map((g) => gameCard(site, g, d.table)).join('') : '',
     d.played ? sectionHead('The standings', d.asOf ? `Through ${shortDay(d.asOf)}` : '') + standingsTable(site, d) : '',
     `<tr><td align="center" style="padding:24px 18px 6px">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${MAROON};border-radius:10px">
@@ -244,13 +259,13 @@ export function buildGamedayEmail(d, siteUrl = 'https://www.aceshoops.com') {
 </div>`;
 
   const teamText = (n) => `${n}${d.table[n] ? ` (${rec(d.table[n])})` : ''}`;
-  const gameText = (g) => `${shortTime(g.time)}: ${teamText(g.away)} at ${teamText(g.home)}, ${placeLine(g)}${g.tag ? `. ${g.tag}` : ''}`;
+  const gameText = (g) => `${shortTime(g.time)}: ${teamText(g.away)} ${g.neutral ? 'vs' : 'at'} ${teamText(g.home)}, ${placeLine(g)}${g.tag ? `. ${g.tag}` : ''}`;
   const text = [
     `CENTRAL LEAGUE GAME DAY: ${longDay(d.date)}`,
     countLine.charAt(0).toUpperCase() + countLine.slice(1),
     ...(aces ? ['', 'THE ACES', gameText(aces)] : []),
     ...(league.length ? ['', aces ? 'AROUND THE LEAGUE' : 'LEAGUE GAMES', ...league.map(gameText)] : []),
-    ...(other.length ? ['', 'ALSO TODAY (NON-LEAGUE)', ...other.map(gameText)] : []),
+    ...(other.length ? ['', aces || league.length ? 'ALSO TODAY (NON-LEAGUE)' : "TODAY'S GAMES (NON-LEAGUE)", ...other.map(gameText)] : []),
     ...(d.played ? ['', `STANDINGS${d.asOf ? ` THROUGH ${shortDay(d.asOf).toUpperCase()}` : ''}`, ...d.standings.map((t, i) => `${i + 1}. ${t.team} ${t.confW}-${t.confL} (${t.w}-${t.l})${t.streak ? ` ${t.streak}` : ''}`)] : []),
     '',
     `Live standings and every team's schedule: ${site}/standings`,

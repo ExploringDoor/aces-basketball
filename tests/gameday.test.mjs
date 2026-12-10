@@ -95,6 +95,28 @@ await test('an Aces road game and a day without the Aces read right', () => {
   assert.ok(!noAces.html.includes('The standings'), 'no table before anyone has played');
 });
 
+await test("the Aces' own schedule wins for the Aces' game (time and gym), and adds a game the feed doesn't have", () => {
+  const site = [
+    { iso: '2026-12-15T18:00:00-05:00', opp: 'Haverford', time: '6:00 PM', home: false, neutral: false, conf: true, venue: 'Haverford HS' },
+    { iso: '2026-12-28T09:00:00-07:00', opp: 'University (WA)', time: '11:00 AM', home: false, neutral: true, conf: false, venue: 'Scottsdale Christian Academy' },
+  ];
+  const d = gamedayFor(FEED, '2026-12-15', site);
+  assert.equal(d.games[0].time, '6:00 PM');
+  const e = buildGamedayEmail(d);
+  assert.equal(e.subject, 'Central League Game Day, Tue Dec 15: Aces at Haverford at 6 PM');
+  const trip = gamedayFor(FEED, '2026-12-28', site);
+  assert.deepEqual([trip.games.length, trip.games[0].home, trip.games[0].league, trip.games[0].neutral], [1, 'University (WA)', false, true]);
+  const t = buildGamedayEmail(trip);
+  assert.equal(t.subject, 'Central League Game Day, Mon Dec 28: Aces vs University (WA) at 11 AM');
+  assert.ok(t.html.includes('Scottsdale Christian Academy') && t.html.includes('>VS<'));
+  assert.equal(gamedayFor(FEED, '2026-12-11', site), null, 'no game either place: no email');
+});
+
+await test('a day of only non-league games is titled "Today\'s games"', () => {
+  const e = buildGamedayEmail(gamedayFor([up('12/12/26', 'NL', 'Avon Grove', 'Radnor', '12:30 PM')], '2026-12-12'));
+  assert.ok(e.html.includes("Today's games") && !e.html.includes('Also today'));
+});
+
 await test('names from the feed are escaped', () => {
   const e = buildGamedayEmail(gamedayFor([up('12/12/26', 'NL', '<b>Evil</b> & Co', 'Radnor', '1:00 PM', '<img src=x>')], '2026-12-12'));
   assert.ok(!e.html.includes('<b>Evil') && !e.html.includes('<img src=x>'));
@@ -126,7 +148,7 @@ await test('strangers get 401; the cron only sends at 8 AM Eastern', async () =>
 
 await test('8 AM on a game day: one copy to Adam and each coach; no games or a broken feed sends nothing', async () => {
   const sent = [];
-  const deps = { loadFeed: async () => FEED, sendMail: async (m) => { sent.push(m); return true; }, emailConfigured: () => true };
+  const deps = { loadFeed: async () => FEED, loadAcesGames: async () => [], sendMail: async (m) => { sent.push(m); return true; }, emailConfigured: () => true };
   const r = fakeRes();
   await run(cron, r, at8, deps);
   assert.equal(r.body.sent, true, JSON.stringify(r.body));
@@ -151,7 +173,7 @@ await test('8 AM on a game day: one copy to Adam and each coach; no games or a b
 
 await test('a one-off ?now=<today> sends to everyone right away; any other day it does nothing', async () => {
   const sent = [];
-  const deps = { loadFeed: async () => FEED, sendMail: async (m) => { sent.push(m.to); return true; }, emailConfigured: () => true };
+  const deps = { loadFeed: async () => FEED, loadAcesGames: async () => [], sendMail: async (m) => { sent.push(m.to); return true; }, emailConfigured: () => true };
   const noon = new Date('2026-12-10T17:25:00Z');
   const r = fakeRes();
   await run({ ...cron, query: { now: '2026-12-10' } }, r, noon, deps);

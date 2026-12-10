@@ -41,6 +41,20 @@ async function logoAttachments(slugs, site) {
 }
 
 export const SEND_HOUR = 8;
+
+// The Aces' own schedule as the site publishes it (built from the Schedule page at deploy). Its
+// time and gym win over the league feed for the Aces' game. Missing or slow: the feed alone.
+async function loadAcesGames() {
+  const site = String(process.env.SITE_URL || 'https://www.aceshoops.com').replace(/\/+$/, '');
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(`${site}/aces-games.json`, { headers: { accept: 'application/json' }, signal: ctl.signal });
+    if (!r.ok) return [];
+    const j = await r.json();
+    return Array.isArray(j && j.games) ? j.games : [];
+  } catch (e) { return []; } finally { clearTimeout(t); }
+}
 const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$/i;
 /** Adam first, then (real send only) the coaches, no repeats. */
 export function gamedayRecipients(env = process.env, adminEmail = ADMIN_EMAIL, { test = false } = {}) {
@@ -89,7 +103,7 @@ export async function run(req, res, at, deps = {}) {
 
   let rows;
   try { rows = await loadFeed(); } catch (e) { return res.status(502).json({ ok: false, error: 'feed' }); }
-  const d = gamedayFor(rows, date);
+  const d = gamedayFor(rows, date, await (deps.loadAcesGames || loadAcesGames)());
   if (!d) return res.status(200).json({ ok: true, sent: false, skipped: 'no_games', date });
   const email = buildGamedayEmail(d, process.env.SITE_URL);
   if (test) email.subject = '[TEST] ' + email.subject;
