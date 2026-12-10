@@ -135,5 +135,23 @@ await test('8 AM on a game day: one copy to Adam and each coach; no games or a b
   assert.equal(sent.length, 0);
 });
 
+await test('a one-off ?now=<today> sends to everyone right away; any other day it does nothing', async () => {
+  const sent = [];
+  const deps = { loadFeed: async () => FEED, sendMail: async (m) => { sent.push(m.to); return true; }, emailConfigured: () => true };
+  const noon = new Date('2026-12-10T17:25:00Z');
+  const r = fakeRes();
+  await run({ ...cron, query: { now: '2026-12-10' } }, r, noon, deps);
+  assert.equal(r.body.sent, true, JSON.stringify(r.body));
+  assert.equal(r.body.test, false);
+  assert.deepEqual(sent, ['adam@example.com', 'coach1@example.com', 'coach2@example.com']);
+  const r2 = fakeRes();
+  await run({ ...cron, query: { now: '2026-12-10' } }, r2, new Date('2027-12-10T17:25:00Z'), deps);
+  assert.equal(r2.body.skipped, 'now_is_another_day');
+  const r3 = fakeRes();
+  await run({ headers: {}, query: { now: '2026-12-10' } }, r3, noon, deps);
+  assert.equal(r3.code, 401, 'only the cron can do it');
+  assert.equal(sent.length, 3);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

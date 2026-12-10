@@ -69,6 +69,14 @@
     {
       "path": "/api/standings-sync",
       "schedule": "*/15 0-6,16-23 * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/gameday-email",
+      "schedule": "0 12,13 * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/gameday-email?now=2026-12-10",
+      "schedule": "25 17 10 12 *"
     }
   ],
   "headers": [

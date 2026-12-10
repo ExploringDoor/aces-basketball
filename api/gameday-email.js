@@ -11,8 +11,9 @@
 //
 // Data: Beyond the Arc's feed (api/_btafeed.js), the same source as /standings.
 //
-// Cron runs at 12:00 and 13:00 UTC; only the run that lands at 8 AM Eastern sends (one of them,
-// whichever matches daylight saving time). A day with no Central League game sends nothing.
+// Cron runs at 12:00 and 13:00 UTC, November to March; only the run that lands at 8 AM Eastern
+// sends (one of them, whichever matches daylight saving time). Adam picked 8 AM and kept the
+// records on each team (12/10/26). A day with no Central League game sends nothing.
 //
 // Auth: Vercel cron sends `Authorization: Bearer <CRON_SECRET>`. An admin (x-admin-key) may call
 // GET ?preview=1 (add &date=YYYY-MM-DD for another day) to see the email without sending, or
@@ -59,7 +60,15 @@ export async function run(req, res, at, deps = {}) {
   let test = false;
   if (cron && q.asof) { const t = Date.parse(String(q.asof)); if (Number.isFinite(t)) { at = new Date(t); test = true; } }
   const now = easternParts(at);
-  if (cron && now.hour !== SEND_HOUR) return res.status(200).json({ ok: true, sent: false, skipped: 'not_send_hour' });
+  // A one-off cron entry can say ?now=YYYY-MM-DD to send that day's email to everyone right away
+  // (Adam, 12/10/26: "Send it out now to all coaches"). Only honored on that date (Eastern), so an
+  // entry left behind can never send on another day.
+  let sendNow = false;
+  if (cron && q.now) {
+    if (String(q.now) !== now.date) return res.status(200).json({ ok: true, sent: false, skipped: 'now_is_another_day' });
+    sendNow = true;
+  }
+  if (cron && !sendNow && now.hour !== SEND_HOUR) return res.status(200).json({ ok: true, sent: false, skipped: 'not_send_hour' });
   const date = admin && /^\d{4}-\d{2}-\d{2}$/.test(String(q.date || '')) ? String(q.date) : now.date;
 
   let rows;
@@ -78,6 +87,7 @@ export async function run(req, res, at, deps = {}) {
   for (const addr of to) {
     if (await send({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++;
   }
+  console.log('gameday-email', JSON.stringify({ date, test, now: sendNow, recipients: to.length, delivered, games: d.games.length }));
   if (!delivered) return res.status(502).json({ error: 'send_failed' });
   return res.status(200).json({ ok: true, sent: true, test, date, recipients: to.length, delivered, games: d.games.length });
 }
