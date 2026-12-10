@@ -311,9 +311,11 @@ export default function StandingsPage() {
   };
 
   // Computed every render: live scores and the league table can change while the page is open.
-  // Sort by league win pct, then league wins, then name. GB vs first place.
+  // Sort by league win pct, then league wins; teams tied on that list Lower Merion first (Adam,
+  // 12/10/26: "Put LM at top"), then by name. GB vs first place.
+  const lmFirst = (t) => (t.team === "Lower Merion" ? 1 : 0);
   const sorted = [...standings].sort((a, b) =>
-    pct(b.confW, b.confL) - pct(a.confW, a.confL) || b.confW - a.confW || a.team.localeCompare(b.team)
+    pct(b.confW, b.confL) - pct(a.confW, a.confL) || b.confW - a.confW || lmFirst(b) - lmFirst(a) || a.team.localeCompare(b.team)
   );
   const leader = sorted[0];
   const gamesBack = (t) => {
