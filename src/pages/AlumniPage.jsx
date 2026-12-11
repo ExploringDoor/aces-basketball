@@ -160,6 +160,17 @@ export default function AlumniPage() {
                 <div><span style={{ fontFamily:"'Oswald',sans-serif", fontSize:10, letterSpacing:2, color:"rgba(255,255,255,0.35)", textTransform:"uppercase" }}>Pro / Career</span><div style={{ fontFamily:"'Source Sans 3',sans-serif", fontSize:14, color:"rgba(255,255,255,0.72)", marginTop:3 }}>{selected.pro}</div></div>
               )}
             </div>
+            {selected.achievements?.length > 0 && (
+              <div style={{ borderTop:"1px solid rgba(255,255,255,0.07)", paddingTop:18, marginTop:18 }}>
+                <div style={{ fontFamily:"'Oswald',sans-serif", fontSize:10, letterSpacing:2, color:"var(--gold)", textTransform:"uppercase", marginBottom:10 }}>Accomplishments</div>
+                {selected.achievements.map((f,i)=>(
+                  <div key={i} style={{ display:"flex", gap:10, marginBottom:8 }}>
+                    <span style={{ color:"var(--gold)", flexShrink:0 }}>▸</span>
+                    <span style={{ fontFamily:"'Source Sans 3',sans-serif", fontSize:13.5, color:"rgba(255,255,255,0.78)", lineHeight:1.6 }}>{f}</span>
+                  </div>
+                ))}
+              </div>
+            )}
             {selected.funFacts?.length > 0 && (
               <div style={{ borderTop:"1px solid rgba(255,255,255,0.07)", paddingTop:18, marginTop:18 }}>
                 <div style={{ fontFamily:"'Oswald',sans-serif", fontSize:10, letterSpacing:2, color:"rgba(255,255,255,0.35)", textTransform:"uppercase", marginBottom:10 }}>Did You Know</div>

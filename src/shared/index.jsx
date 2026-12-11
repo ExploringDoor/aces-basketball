@@ -345,6 +345,20 @@ export const alumni = [
       "1998 Central League MVP at Lower Merion, averaging over 20 points and 10 rebounds per game.",
       "Never missed a game at Brown, starting all 110 straight, and was inducted into the Brown Athletic Hall of Fame in 2018.",
     ] },
+  // From the newspaper box scores Adam sent 12/11/26 (Inquirer + Morning Call, 1996 to 1998).
+  { name: "Phil Mellet", classYear: "'98", college: "", pro: "",
+    stats: "A three-year varsity player (1995-96 to 1997-98), a sophomore on the 1996 PIAA state championship team, and the MVP of the 1997 Coatesville Tournament as a senior.",
+    achievements: [
+      "1996 PIAA state champion as a sophomore on the Kobe Bryant team.",
+      "1997 Coatesville Tournament MVP: 18 points in a 55-54 win over Coatesville, then 17 points with five 3-pointers in the 67-58 final over Allentown Allen.",
+      "Double figures as a senior against Coatesville (18), Allentown Allen (17), Upper Darby (14), Bishop Hendricken of Rhode Island (13), Engineering & Science (11) and Conestoga (10).",
+      "11 points in the 65-56 District 1 first round win over Upper Dublin in 1998.",
+      "One of four holdovers from the 1996 title team on the 1997-98 Aces, with Alai Nuualiitia, Emory Dabney and Kareem Barksdale.",
+    ],
+    funFacts: [
+      "His first points in a newspaper box score came as a sophomore in an 89-43 win over Upper Darby in January 1996, the night Kobe Bryant scored 26.",
+      "The Inquirer's high school notebook of Dec 1, 1997 ran the headline \"Aces' Mellet on good side of his coach\" on his improved play and three-point shooting.",
+    ] },
   { name: "Kevin Lonesome", classYear: "'76", college: "Abilene Christian University (D-I)", pro: "HS coaching career — mentored Deron Williams" },
   { name: "Dan Capkin", classYear: "'05", college: "Gettysburg College (D-III)", pro: "D-III & Academic All-American",
     stats: "A four-year starter at Gettysburg who became a Division III All-American and an ESPN Academic All-American.",
