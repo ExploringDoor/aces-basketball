@@ -274,6 +274,164 @@ export function buildGamedayEmail(d, siteUrl = 'https://www.aceshoops.com') {
   return { subject, html, text };
 }
 
+// ---- the night's final scores ---------------------------------------------------------------
+// Adam, 12/10/26: "Send me an email that looks really nice with all the final scores from Central
+// league tonight". Same look as Game Day; records and the table are AFTER the night's games.
+
+// Every game a Central League team played on `date`, with the table after them. null: no games.
+export function finalsFor(rows, date, acesGames = []) {
+  const season = seasonOf(date);
+  const today = seasonGames(rows, season).filter((g) => g.date === date);
+  if (!today.length) return null;
+  const mine = (Array.isArray(acesGames) ? acesGames : []).find((a) => a && typeof a.iso === 'string' && a.iso.slice(0, 10) === date);
+  const upTo = (Array.isArray(rows) ? rows : []).filter((r) => r && (isoOf(r.Date) || '9999') <= date);
+  const table = standingsFromFeed(upTo, season);
+  const games = today.map((g) => {
+    const aces = g.away === ACES || g.home === ACES;
+    const venue = aces && mine ? String(mine.venue || '').slice(0, 80) : '';
+    const winner = g.final ? (g.as > g.hs ? g.away : g.home) : null;
+    const w = winner && table[winner];
+    // a league winner with no league losses after two or more league games
+    const tag = g.league && w && w.confL === 0 && w.confW >= 2 ? `${winner} stays unbeaten` : '';
+    return { ...g, ...(venue ? { venue } : {}), aces, winner, tag };
+  }).sort((a, b) =>
+    Number(b.aces) - Number(a.aces) || Number(b.league) - Number(a.league) || Number(b.final) - Number(a.final) ||
+    (tipMinutes(a.time) ?? 9999) - (tipMinutes(b.time) ?? 9999) || a.home.localeCompare(b.home));
+  return { date, season, games, table, standings: sortedTable(table), allFinal: games.every((g) => g.final) };
+}
+
+const LOSER = '#a39a95';
+
+// The Aces' result, big, at the top.
+function featuredFinal(site, g, table) {
+  const won = g.final && g.winner === ACES;
+  const side = (n) => `<td width="40%" align="center" valign="top" style="padding:0 4px">
+      ${crest(site, n, 72)}
+      <div style="${HEAVY};color:#ffffff;font-size:16px;line-height:1.15;letter-spacing:.5px;text-transform:uppercase;margin-top:10px">${esc(n)}</div>
+      ${table[n] ? `<div style="${FONT};color:rgba(255,255,255,.72);font-size:12px;margin-top:4px">${esc(rec(table[n]))}</div>` : ''}
+    </td>`;
+  // the scores get their own row so they line up even when one name takes two lines
+  const pts = (n, p) => `<td width="40%" align="center" valign="bottom" style="padding:12px 4px 0;${HEAVY};font-size:46px;line-height:1;color:${g.final && g.winner === n ? GOLD : 'rgba(255,255,255,.55)'}">${g.final ? p : '&nbsp;'}</td>`;
+  const kicker = !g.final ? 'THE ACES' : won ? 'ACES WIN' : 'ACES FALL';
+  return `
+  <tr><td style="background:${MAROON};padding:22px 18px 22px">
+    <div style="${FONT};color:${GOLD};font-size:11px;font-weight:700;letter-spacing:3px;text-align:center">${kicker}${g.league ? ' IN LEAGUE PLAY' : ''}</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px"><tr>
+      ${side(g.away)}
+      <td width="20%" align="center" valign="middle" style="padding:0 2px">
+        <div style="${HEAVY};color:${GOLD};font-size:18px;letter-spacing:1px">${g.neutral ? 'VS' : 'AT'}</div>
+      </td>
+      ${side(g.home)}
+    </tr><tr>
+      ${pts(g.away, g.as)}<td width="20%"></td>${pts(g.home, g.hs)}
+    </tr></table>
+    <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:18px auto 0"><tr>
+      <td style="background:#ffffff;border-radius:999px;padding:9px 18px;${FONT};font-size:14px;font-weight:700;color:${MAROON};text-align:center">${g.final ? 'Final' : 'Score not in yet'}<span style="color:#b9a9ae;font-weight:400">&nbsp;&nbsp;|&nbsp;&nbsp;</span>${esc(placeLine(g))}</td>
+    </tr></table>
+  </td></tr>`;
+}
+
+// One final: two team lines, the score on the right, the winner in bold.
+function finalCard(site, g, table) {
+  const line = (n, pts, top) => {
+    const win = g.final && g.winner === n;
+    const sub = table[n] ? `${table[n].confW}-${table[n].confL} league · ${table[n].w}-${table[n].l} overall` : '';
+    const pad = top ? '0 0 9px' : '0';
+    return `<tr>
+      <td width="46" valign="middle" style="padding:${pad}">${crest(site, n, 38)}</td>
+      <td valign="middle" style="padding:${top ? '0 0 9px 10px' : '0 0 0 10px'}">
+        <div style="${FONT};font-size:15px;font-weight:${win || !g.final ? 700 : 400};color:${win || !g.final ? INK : '#5f5853'};line-height:1.25">${top ? '' : `<span style="color:${MUTED};font-weight:400;font-size:12px">${g.neutral ? 'vs' : 'at'}&nbsp;</span>`}${esc(n)}</div>
+        ${sub ? `<div style="${FONT};font-size:12px;color:${MUTED};line-height:1.35;margin-top:1px">${esc(sub)}</div>` : ''}
+      </td>
+      <td width="52" align="right" valign="middle" style="padding:${pad};${HEAVY};font-size:24px;line-height:1;color:${win ? INK : LOSER};white-space:nowrap">${g.final ? pts : ''}</td>
+    </tr>`;
+  };
+  const chip = g.tag ? `<div style="margin-top:10px"><span style="display:inline-block;${FONT};font-size:10.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#7a5b12;background:#fbf2da;border:1px solid #edd9a2;border-radius:999px;padding:3px 10px">${esc(g.tag)}</span></div>` : '';
+  const status = g.final
+    ? `<span style="color:${INK};font-weight:700;letter-spacing:1px">FINAL</span>`
+    : `<span style="color:#b45309;font-weight:700">Score not in yet</span>`;
+  return `
+  <tr><td style="padding:0 18px 10px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${LINE};border-radius:12px;border-collapse:separate;background:#ffffff">
+      <tr><td style="padding:14px 14px 12px;border-left:4px solid ${g.league ? MAROON : '#cfc6c0'};border-radius:12px 0 0 12px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${line(g.away, g.as, true)}${line(g.home, g.hs, false)}</table>
+        <div style="${FONT};font-size:12px;color:${MUTED};margin-top:10px;padding-top:9px;border-top:1px dashed ${LINE}">${status}&nbsp;&nbsp;·&nbsp;&nbsp;${esc(placeLine(g))}</div>
+        ${chip}
+      </td></tr>
+    </table>
+  </td></tr>`;
+}
+
+export function buildFinalsEmail(d, siteUrl = 'https://www.aceshoops.com') {
+  const site = String(siteUrl || 'https://www.aceshoops.com').replace(/\/+$/, '');
+  const aces = d.games.find((g) => g.aces);
+  const league = d.games.filter((g) => !g.aces && g.league);
+  const other = d.games.filter((g) => !g.aces && !g.league);
+  const nLeague = d.games.filter((g) => g.league).length;
+  const nFinal = d.games.filter((g) => g.final).length;
+  const dow = longDay(d.date).split(',')[0];
+  const countLine = (nLeague
+    ? `${nLeague} league ${nLeague === 1 ? 'game' : 'games'}${d.games.length > nLeague ? `, plus ${d.games.length - nLeague} more` : ''}`
+    : `${d.games.length} ${d.games.length === 1 ? 'game' : 'games'}`) + (nFinal < d.games.length ? `, ${nFinal} final so far` : '');
+
+  const other1 = aces ? (aces.home === ACES ? aces.away : aces.home) : '';
+  const acesLine = !aces ? '' : !aces.final ? `Aces ${aces.neutral ? 'vs' : aces.home === ACES ? 'vs' : 'at'} ${other1}`
+    : aces.winner === ACES ? `Aces beat ${other1} ${Math.max(aces.as, aces.hs)}-${Math.min(aces.as, aces.hs)}`
+    : `Aces fall to ${other1} ${Math.max(aces.as, aces.hs)}-${Math.min(aces.as, aces.hs)}`;
+  const subject = `Central League Final Scores, ${shortDay(d.date)}: ${acesLine || countLine}`;
+
+  const header = `
+  <tr><td style="background:#14000a;padding:26px 22px 22px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td valign="middle">
+        <div style="${FONT};color:${GOLD};font-size:11px;font-weight:700;letter-spacing:3px">CENTRAL LEAGUE</div>
+        <div style="${HEAVY};color:#ffffff;font-size:34px;line-height:1;letter-spacing:1px;margin-top:6px">FINAL SCORES</div>
+        <div style="${FONT};color:#e9dfe2;font-size:14px;margin-top:10px">${esc(longDay(d.date))}</div>
+        <div style="${FONT};color:#a8939a;font-size:12.5px;margin-top:2px">${esc(countLine.charAt(0).toUpperCase() + countLine.slice(1))}</div>
+      </td>
+      <td width="74" align="right" valign="middle"><img src="${esc(site)}/email-logos/lower-merion.png" width="70" height="70" alt="Lower Merion Aces" style="width:70px;height:70px;border:0"></td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:${GOLD};height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>`;
+
+  const body = [
+    aces ? featuredFinal(site, aces, d.table) : '',
+    league.length ? sectionHead(aces ? 'Around the league' : 'League games', `${league.length} ${league.length === 1 ? 'game' : 'games'}`) + league.map((g) => finalCard(site, g, d.table)).join('') : '',
+    other.length ? sectionHead(aces || league.length ? 'Also played' : 'The games', 'Non-league') + other.map((g) => finalCard(site, g, d.table)).join('') : '',
+    sectionHead('The standings', `After ${dow}`) + standingsTable(site, d),
+    `<tr><td align="center" style="padding:24px 18px 6px">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${MAROON};border-radius:10px">
+        <a href="${esc(site)}/standings" style="display:inline-block;padding:13px 22px;${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">See the live standings</a>
+      </td></tr></table>
+    </td></tr>`,
+    `<tr><td style="padding:14px 22px 24px;${FONT};font-size:11.5px;line-height:1.6;color:#9a918c;text-align:center">Central League final scores, ${esc(longDay(d.date))}.</td></tr>`,
+  ].join('');
+
+  const html = `<div style="margin:0;padding:18px 8px;background:#f1edea">
+  <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border-collapse:separate">
+    ${header}
+    ${body}
+  </table>
+</div>`;
+
+  const teamText = (n) => `${n}${d.table[n] ? ` (${rec(d.table[n])})` : ''}`;
+  const gameText = (g) => g.final
+    ? `${g.winner === g.away ? teamText(g.away) : teamText(g.home)} ${Math.max(g.as, g.hs)}, ${g.winner === g.away ? teamText(g.home) : teamText(g.away)} ${Math.min(g.as, g.hs)}. ${placeLine(g)}${g.tag ? `. ${g.tag}` : ''}`
+    : `${teamText(g.away)} ${g.neutral ? 'vs' : 'at'} ${teamText(g.home)}: score not in yet`;
+  const text = [
+    `CENTRAL LEAGUE FINAL SCORES: ${longDay(d.date)}`,
+    countLine.charAt(0).toUpperCase() + countLine.slice(1),
+    ...(aces ? ['', 'THE ACES', gameText(aces)] : []),
+    ...(league.length ? ['', aces ? 'AROUND THE LEAGUE' : 'LEAGUE GAMES', ...league.map(gameText)] : []),
+    ...(other.length ? ['', 'NON-LEAGUE', ...other.map(gameText)] : []),
+    '', `STANDINGS AFTER ${dow.toUpperCase()}`, ...d.standings.map((t, i) => `${i + 1}. ${t.team} ${t.confW}-${t.confL} (${t.w}-${t.l})${t.streak ? ` ${t.streak}` : ''}`),
+    '',
+    `Live standings and every team's schedule: ${site}/standings`,
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
 // The logos ride inside the email as inline pictures (cid:) instead of loading from the website:
 // on 12/10/26 the first send showed no logos for Adam (mail apps that don't load outside pictures).
 // Swaps each "<site>/email-logos/<slug>.png" for "cid:logo-<slug>" and lists the slugs used.

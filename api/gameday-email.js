@@ -22,7 +22,7 @@ import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { loadFeed as realLoadFeed } from './_btafeed.js';
 import { easternParts } from './_college.js';
-import { gamedayFor, buildGamedayEmail, inlineLogos } from './_gameday.js';
+import { gamedayFor, buildGamedayEmail, finalsFor, buildFinalsEmail, inlineLogos } from './_gameday.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -98,20 +98,26 @@ export async function run(req, res, at, deps = {}) {
     if (String(q.now) !== now.date) return res.status(200).json({ ok: true, sent: false, skipped: 'now_is_another_day' });
     sendNow = true;
   }
-  if (cron && !sendNow && now.hour !== SEND_HOUR) return res.status(200).json({ ok: true, sent: false, skipped: 'not_send_hour' });
+  // ?finals=YYYY-MM-DD: that night's FINAL SCORES instead (Adam, 12/10/26: "Send me an email that
+  // looks really nice with all the final scores from Central league tonight"). Adam only. From a
+  // one-off cron entry it's only honored on that date (Eastern); an admin may preview it (?finals=1).
+  const finals = !!q.finals;
+  if (cron && finals && String(q.finals) !== now.date) return res.status(200).json({ ok: true, sent: false, skipped: 'finals_is_another_day' });
+  if (cron && !sendNow && !finals && now.hour !== SEND_HOUR) return res.status(200).json({ ok: true, sent: false, skipped: 'not_send_hour' });
   const date = admin && /^\d{4}-\d{2}-\d{2}$/.test(String(q.date || '')) ? String(q.date) : now.date;
 
   let rows;
   try { rows = await loadFeed(); } catch (e) { return res.status(502).json({ ok: false, error: 'feed' }); }
-  const d = gamedayFor(rows, date, await (deps.loadAcesGames || loadAcesGames)());
+  const acesGames = await (deps.loadAcesGames || loadAcesGames)();
+  const d = finals ? finalsFor(rows, date, acesGames) : gamedayFor(rows, date, acesGames);
   if (!d) return res.status(200).json({ ok: true, sent: false, skipped: 'no_games', date });
-  const email = buildGamedayEmail(d, process.env.SITE_URL);
+  const email = finals ? buildFinalsEmail(d, process.env.SITE_URL) : buildGamedayEmail(d, process.env.SITE_URL);
   if (test) email.subject = '[TEST] ' + email.subject;
 
   if (admin && String(q.preview || '') === '1') return res.status(200).json({ ok: true, preview: true, date, subject: email.subject, html: email.html, text: email.text });
   if (admin && String(q.send || '') !== '1') return res.status(400).json({ error: 'say preview=1 or send=1' });
 
-  const to = gamedayRecipients(process.env, ADMIN_EMAIL, { test: test || !cron });
+  const to = gamedayRecipients(process.env, ADMIN_EMAIL, { test: test || finals || !cron });   // finals: Adam only
   if (!configured() || !to.length) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
   const site = String(process.env.SITE_URL || 'https://www.aceshoops.com').replace(/\/+$/, '');
   const { html: inlined, slugs } = inlineLogos(email.html, site);
@@ -123,7 +129,7 @@ export async function run(req, res, at, deps = {}) {
   for (const addr of to) {
     if (await send({ to: addr, subject: email.subject, html, text: email.text, attachments })) delivered++;
   }
-  console.log('gameday-email', JSON.stringify({ date, test, now: sendNow, recipients: to.length, delivered, games: d.games.length, logos: attachments.length }));
+  console.log(finals ? 'finals-email' : 'gameday-email', JSON.stringify({ date, test, now: sendNow, recipients: to.length, delivered, games: d.games.length, logos: attachments.length }));
   if (!delivered) return res.status(502).json({ error: 'send_failed' });
-  return res.status(200).json({ ok: true, sent: true, test, date, recipients: to.length, delivered, games: d.games.length });
+  return res.status(200).json({ ok: true, sent: true, test, finals, date, recipients: to.length, delivered, games: d.games.length });
 }

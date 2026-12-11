@@ -74,6 +74,10 @@
     {
       "path": "/api/gameday-email",
       "schedule": "0 12,13 * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/gameday-email?finals=2026-12-10",
+      "schedule": "46 1 11 12 *"
     }
   ],
   "headers": [

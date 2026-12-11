@@ -6,7 +6,7 @@ process.env.CRON_SECRET = 'test-cron-secret';
 process.env.ADMIN_EMAIL = 'adam@example.com';
 delete process.env.GAMEDAY_EMAIL_TO; delete process.env.COLLEGE_EMAIL_TO; delete process.env.GAMEDAY_EMAIL_ALSO;
 process.env.COLLEGE_EMAIL_ALSO = 'Coach1@example.com, coach2@example.com; adam@example.com';
-const { gamedayFor, buildGamedayEmail, tipMinutes, inlineLogos } = await import('../api/_gameday.js');
+const { gamedayFor, buildGamedayEmail, tipMinutes, inlineLogos, finalsFor, buildFinalsEmail } = await import('../api/_gameday.js');
 const { run, gamedayRecipients } = await import('../api/gameday-email.js');
 
 let pass = 0, fail = 0;
@@ -187,6 +187,56 @@ await test('a one-off ?now=<today> sends to everyone right away; any other day i
   await run({ headers: {}, query: { now: '2026-12-10' } }, r3, noon, deps);
   assert.equal(r3.code, 401, 'only the cron can do it');
   assert.equal(sent.length, 3);
+});
+
+// 12/10/26 night: the final scores email (Adam only)
+const NIGHT = FEED.filter((r) => r.Date !== '12/10/26').concat([
+  row('12/10/26', 'CAL', 'Ridley', 40, 'Lower Merion', 60),
+  row('12/10/26', 'CAL', 'Haverford', 51, 'Garnet Valley', 55),
+  up('12/10/26', 'CAL', 'Upper Darby', 'Conestoga'),
+  row('12/10/26', 'NL', 'Radnor', 48, 'Friends Central', 50, 'FINAL', '4:00 PM'),
+]);
+
+await test('finals: the Aces first, records and table AFTER the night, unbeaten winners tagged', () => {
+  const d = finalsFor(NIGHT, '2026-12-10');
+  assert.deepEqual(d.games.map((g) => `${g.away}@${g.home}`), ['Ridley@Lower Merion', 'Haverford@Garnet Valley', 'Upper Darby@Conestoga', 'Radnor@Friends Central']);
+  assert.equal(d.games[0].winner, 'Lower Merion');
+  assert.equal(d.games[2].winner, null);
+  assert.deepEqual(d.table['Lower Merion'], { confW: 2, confL: 0, w: 3, l: 0, streak: 'W3' });
+  assert.deepEqual(d.games.filter((g) => g.tag).map((g) => g.tag), ['Lower Merion stays unbeaten', 'Garnet Valley stays unbeaten']);
+  assert.equal(d.allFinal, false);
+  assert.equal(finalsFor(NIGHT, '2026-12-11'), null);
+});
+
+await test('finals email: subject, scores, a game not in yet, the table after the night', () => {
+  const e = buildFinalsEmail(finalsFor(NIGHT, '2026-12-10'), 'https://www.aceshoops.com');
+  assert.equal(e.subject, 'Central League Final Scores, Thu Dec 10: Aces beat Ridley 60-40');
+  for (const t of ['FINAL SCORES', 'ACES WIN IN LEAGUE PLAY', 'Kobe Bryant Gymnasium', 'Around the league', 'Also played', 'Score not in yet', '3 league games, plus 1 more, 3 final so far', 'After Thursday', 'Garnet Valley stays unbeaten']) assert.ok(e.html.includes(t), t);
+  assert.ok(e.text.includes('Lower Merion (2-0 league, 3-0 overall) 60, Ridley (0-2 league, 0-2 overall) 40'), e.text);
+  assert.ok(!/beyond the arc/i.test(e.html + e.text));
+  assert.ok(!/[–—]/.test(e.html + e.text), 'no long dashes');
+  const loss = buildFinalsEmail(finalsFor(NIGHT.map((r) => (r['Away Team'] === 'Ridley' && r.Date === '12/10/26' ? { ...r, 'Away Score': '61' } : r)), '2026-12-10'));
+  assert.equal(loss.subject, 'Central League Final Scores, Thu Dec 10: Aces fall to Ridley 61-60');
+});
+
+await test('a one-off ?finals=<today> sends the final scores to Adam only; any other day it does nothing', async () => {
+  const sent = [];
+  const deps = { loadFeed: async () => NIGHT, loadAcesGames: async () => [], sendMail: async (m) => { sent.push(m); return true; }, emailConfigured: () => true };
+  const night = new Date('2026-12-11T01:50:00Z');   // 8:50 PM Eastern, Dec 10
+  const r = fakeRes();
+  await run({ ...cron, query: { finals: '2026-12-10' } }, r, night, deps);
+  assert.equal(r.body.sent, true, JSON.stringify(r.body));
+  assert.equal(r.body.finals, true);
+  assert.deepEqual(sent.map((m) => m.to), ['adam@example.com']);
+  assert.ok(sent[0].subject.startsWith('Central League Final Scores'));
+  assert.ok(sent[0].attachments.length > 3 && !sent[0].html.includes('/email-logos/'));
+  const r2 = fakeRes();
+  await run({ ...cron, query: { finals: '2026-12-10' } }, r2, new Date('2026-12-12T01:50:00Z'), deps);
+  assert.equal(r2.body.skipped, 'finals_is_another_day');
+  const r3 = fakeRes();
+  await run({ headers: {}, query: { finals: '2026-12-10' } }, r3, night, deps);
+  assert.equal(r3.code, 401);
+  assert.equal(sent.length, 1);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
