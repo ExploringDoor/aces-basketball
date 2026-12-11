@@ -111,6 +111,63 @@ function Previews({ previews, games }) {
   );
 }
 
+// Opponent box scores from our Hudl films (Adam, 12/11): their side only, every game we have on them.
+// Row = [num, name, pts, fgm, fga, 3pm, 3pa, ftm, fta, oreb, dreb, ast, stl, blk, to, pf, (start | gp, gs)].
+const BX_COLS = ["PTS", "FG", "3PT", "FT", "REB", "AST", "STL", "BLK", "TO", "PF"];
+const bxCells = (r) => [r[2], `${r[3]}-${r[4]}`, `${r[5]}-${r[6]}`, `${r[7]}-${r[8]}`, r[9] + r[10], r[11], r[12], r[13], r[14], r[15]];
+function BoxTable({ rows, team, season }) {
+  const th = { fontFamily: OSW, fontSize: 10.5, letterSpacing: 1, color: "rgba(255,255,255,0.5)", padding: "7px 7px", textAlign: "right", fontWeight: 500, whiteSpace: "nowrap" };
+  const td = { fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.85)", padding: "7px 7px", textAlign: "right", whiteSpace: "nowrap", borderTop: "1px solid rgba(255,255,255,0.07)", fontVariantNumeric: "tabular-nums" };
+  const first = { position: "sticky", left: 0, background: "#15000b", textAlign: "left", zIndex: 1 };
+  return (
+    <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8 }}>
+      <table style={{ borderCollapse: "collapse", width: "100%", minWidth: season ? 640 : 560 }}>
+        <thead><tr><th style={{ ...th, ...first }}>Player</th>{season && <th style={th}>GP</th>}{season && <th style={th}>PPG</th>}{BX_COLS.map((c) => <th key={c} style={th}>{c}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              <td style={{ ...td, ...first }}><span style={{ color: "var(--gold)", fontFamily: OSW, display: "inline-block", minWidth: 24 }}>{r[0]}</span>{r[1]}{!season && r[16] ? <span style={{ color: "rgba(255,255,255,0.4)" }}> *</span> : null}</td>
+              {season && <td style={td}>{r[16]}</td>}{season && <td style={td}>{r[16] ? (r[2] / r[16]).toFixed(1) : ""}</td>}
+              {bxCells(r).map((v, j) => <td key={j} style={td}>{v}</td>)}
+            </tr>
+          ))}
+          {team && <tr><td style={{ ...td, ...first, fontFamily: OSW, color: "var(--gold)", letterSpacing: 1 }}>TEAM</td>{bxCells(team).map((v, j) => <td key={j} style={{ ...td, color: "var(--gold)", fontWeight: 600 }}>{v}</td>)}</tr>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+function BoxScores({ boxes }) {
+  const [slug, setSlug] = useState(boxes.teams[0] ? boxes.teams[0].slug : "");
+  const t = boxes.teams.find((x) => x.slug === slug) || boxes.teams[0];
+  if (!t) return null;
+  const wins = t.games.filter((g) => g.sf > g.sa).length;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {boxes.teams.map((x) => <button key={x.slug} style={btn(x.slug === t.slug, true)} onClick={() => setSlug(x.slug)}>{x.team} · {x.games.length}</button>)}
+      </div>
+      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <Logo opp={t.team} size={40} />
+        <div>
+          <div style={{ fontFamily: OSW, fontSize: 20, textTransform: "uppercase", letterSpacing: 1 }}>{t.team}</div>
+          <div style={label}>{t.games.length} game{t.games.length === 1 ? "" : "s"} on Hudl · {wins}-{t.games.length - wins} in them</div>
+        </div>
+      </div>
+      <div style={label}>Totals for those games</div>
+      <BoxTable rows={t.players} season />
+      {t.games.map((g, i) => (
+        <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, marginTop: 6 }}>
+          <div style={{ fontFamily: OSW, fontSize: 16, letterSpacing: 0.5 }}>{g.d}: {t.team} {g.sf}, {g.opp || "Opponent"} {g.sa} <span style={{ color: g.sf > g.sa ? "#4ade80" : "#f87171" }}>{g.sf > g.sa ? "W" : "L"}</span></div>
+          <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.45)" }}>Film: {g.title}{g.full ? "" : " · not fully tagged, numbers are short"}</div>
+          <BoxTable rows={g.rows} team={g.team} />
+        </div>
+      ))}
+      <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)" }}>* = starter. From the films on our Hudl, their side only. Updated {whenText(boxes.updated_at)}.</div>
+    </div>
+  );
+}
+
 // Coach sign ins (Adam only: the API sends the log to the admin password or Adam's own). One row per
 // coach with their last sign in, then the most recent sign ins. A sign in = first use of a coach tool
 // (Scouting, Practice plans, Team Playbook) in 20 minutes.
@@ -162,6 +219,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const [editStaff, setEditStaff] = useState(false);
   const [showSignins, setShowSignins] = useState(false);
   const [showPrev, setShowPrev] = useState(false);
+  const [showBoxes, setShowBoxes] = useState(false);
   const [newName, setNewName] = useState("");
   const [setting, setSetting] = useState({});
   const [pic, setPic] = useState(null);
@@ -212,6 +270,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center" }}>
         <button style={btn(true, true)} onClick={makePic} disabled={!data}>Share picture</button>
         {data && data.previews && Object.keys(data.previews).length > 0 && <button style={btn(false, true)} onClick={() => setShowPrev(!showPrev)}>{showPrev ? "Close previews" : "Season previews"}</button>}
+        {data && data.boxes && data.boxes.teams.length > 0 && <button style={btn(false, true)} onClick={() => setShowBoxes(!showBoxes)}>{showBoxes ? "Close box scores" : "Opponent box scores"}</button>}
         <label style={{ ...label, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Just mine</label>
         <label style={{ ...label, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={hidePlayed} onChange={(e) => setHidePlayed(e.target.checked)} /> Hide played games</label>
       </div>
@@ -243,6 +302,13 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
           <div style={label}>Season previews</div>
           <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", margin: "4px 0 6px", lineHeight: 1.5 }}>Every Central League team: City of Basketball Love's preview article and our own short preview. Tap a team. Each one also shows at the top of that team's game reports.</div>
           <Previews previews={data.previews} games={games} />
+        </div>
+      )}
+      {showBoxes && data && data.boxes && (
+        <div style={card}>
+          <div style={label}>Opponent box scores</div>
+          <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", margin: "4px 0 10px", lineHeight: 1.5 }}>Every game we have on Hudl for each team this season. Pick a team. New films are added Sunday and Wednesday nights.</div>
+          <BoxScores boxes={data.boxes} />
         </div>
       )}
       {err && <div style={{ fontFamily: SANS, fontSize: 13, color: "#f87171" }}>{err}</div>}

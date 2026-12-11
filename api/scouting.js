@@ -20,7 +20,7 @@
 // password", replacing the shared scores passcode here.
 //
 // GET  ?opp=<game>  -> { report, preview }        one game's report, and that team's season preview
-// GET               -> { me, staff, assignments, reports: { [slug]: { updated_at, updated_by, pct } }, previews }
+// GET               -> { me, staff, assignments, reports: { [slug]: { updated_at, updated_by, pct } }, previews, boxes }
 //                      staff carries codes only for the admin; signins (coach sign in log) only for
 //                      the admin password or Adam's own
 // POST { action: "check" }                                 -> { ok, me }
@@ -42,6 +42,16 @@ const PREVIEWS = `scouting_meta/${SITE_TAG}_previews`;
 // a missing or unreadable previews doc never breaks the board
 async function loadPreviews() {
   try { const d = await fsGet(PREVIEWS); return cleanPreviews(d && d.teams); } catch { return {}; }
+}
+// Opponent box scores from our Hudl films (Adam, 12/11): written by the Hudl pull, read only here.
+const BOXES = `scouting_meta/${SITE_TAG}_boxscores`;
+async function loadBoxes() {
+  try {
+    const d = await fsGet(BOXES);
+    if (!d || typeof d.json !== 'string' || d.json.length > 950000) return null;
+    const j = JSON.parse(d.json);
+    return j && Array.isArray(j.teams) ? { pulled: String(j.pulled || ''), updated_at: String(d.updated_at || ''), teams: j.teams.slice(0, 40) } : null;
+  } catch { return null; }
 }
 const SLUG_RE = /^[a-z0-9-]{1,80}$/; // a game id, "conestoga-20261208"
 
@@ -74,13 +84,13 @@ export default async function handler(req, res) {
       const [d, previews] = await Promise.all([fsGet(reportPath(slug)), loadPreviews()]);
       return json(res, 200, { report: stripReport(d), preview: previews[teamOfGame(slug)] || null });
     }
-    const [assignments, reports, previews] = await Promise.all([loadAssignments(), fsList('scouting_reports'), loadPreviews()]);
+    const [assignments, reports, previews, boxes] = await Promise.all([loadAssignments(), fsList('scouting_reports'), loadPreviews(), loadBoxes()]);
     const summary = {};
     for (const d of reports) {
       if (d.site !== SITE_TAG || typeof d.id !== 'string' || !d.id.startsWith(`${SITE_TAG}_`)) continue;
       summary[d.id.slice(SITE_TAG.length + 1)] = { updated_at: d.updated_at || '', updated_by: d.updated_by || '', pct: completeness(d) };
     }
-    const out = { me: { name: auth.name, role: auth.role }, staff: staffFor(auth), assignments, reports: summary, previews };
+    const out = { me: { name: auth.name, role: auth.role }, staff: staffFor(auth), assignments, reports: summary, previews, boxes };
     if (seesSignIns(auth.role, auth.name)) out.signins = await loadSignIns();   // Adam only
     return json(res, 200, out);
   }
