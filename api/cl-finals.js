@@ -8,11 +8,13 @@
 // Central League final was up there by 8:48 PM (7:00 tips); MaxPreps still had 5 of 6 missing at 10:20.
 //
 // Delivery: an EMAIL to Adam (Adam, 12/8: "just email me the final scores then"), to CL_EMAIL_TO, else
-// ADMIN_EMAIL (the address that already gets the nightly donation summary and the Monday college email).
-// The score is in the subject so the phone notification shows it. (Carrier email-to-text failed on
-// 12/8 and Twilio needed a token Adam would have to paste in. The Twilio path below still works if
-// TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_MESSAGING_SERVICE_SID or TWILIO_FROM, and
-// CL_TEXT_PHONE are ever all set; then it texts instead.)
+// ADMIN_EMAIL. Since 12/10/26 it's the Final Scores email (api/_gameday.js buildFinalsEmail: the Aces'
+// game up top, every other game with its score, "Score not in yet" for the rest, the table after the
+// night, logos inside). Adam: "do it in the format how you did it with the final email ....then just keep
+// adding to it as they come in". Each new score sends a fresh copy with EVERY score so far, the new one
+// marked JUST IN, under the same subject all night with a References header so the mail app keeps the
+// night in one thread. (Twilio path below still texts instead if TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN,
+// TWILIO_MESSAGING_SERVICE_SID or TWILIO_FROM, and CL_TEXT_PHONE are ever all set.)
 // Each game is sent once: before sending, a marker file cl-finals/sent/<game> goes into the Blob
 // store; if the send then fails the marker is removed so the next run tries again. Marker first means
 // a Blob outage can never turn into the same score texted every 5 minutes.
@@ -27,6 +29,8 @@ import { put, list, del } from '@vercel/blob';
 import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { easternParts } from './_college.js';
+import { finalsFor, buildFinalsEmail } from './_gameday.js';
+import { attachLogos, logoAttachments, loadAcesGames, siteUrl } from './_emailart.js';
 
 import { FEED_URL, isoOf, loadFeed } from './_btafeed.js';
 export { FEED_URL, isoOf, loadFeed };
@@ -86,13 +90,6 @@ export function textsFor(games) {
   });
 }
 
-// one email with every new final: the score(s) in the subject, one per line in the body
-export function emailFor(games) {
-  const lines = games.map(lineOf);
-  const subject = games.length === 1 ? `Final: ${lines[0]}` : `Central League finals: ${lines.join('; ')}`;
-  return { games, subject, text: lines.join('\n') + '\n\nCentral League final' + (games.length === 1 ? '' : 's') + ', as posted on Beyond the Arc.' };
-}
-
 export function twilioConfig(env = process.env) {
   const sid = env.TWILIO_ACCOUNT_SID || '', token = env.TWILIO_AUTH_TOKEN || '', service = env.TWILIO_MESSAGING_SERVICE_SID || '';
   const from = env.TWILIO_FROM || '', to = env.CL_TEXT_PHONE || '';
@@ -113,11 +110,11 @@ export async function sendSms(c, body) {
   } catch (e) { return false; }
 }
 
-async function sentKeys() {
+async function sentKeys(lister = list) {
   const keys = new Set();
   let cursor;
   do {
-    const r = await list({ prefix: PREFIX, cursor, limit: 1000 });
+    const r = await lister({ prefix: PREFIX, cursor, limit: 1000 });
     for (const b of r.blobs) keys.add(b.pathname.slice(PREFIX.length));
     cursor = r.hasMore ? r.cursor : undefined;
   } while (cursor);
@@ -132,7 +129,10 @@ export function inWindow(at) {
 
 export default function handler(req, res) { return run(req, res, new Date()); }
 
-export async function run(req, res, at) {
+// `deps` lets the tests swap the feed, the Blob store and the mailer.
+export async function run(req, res, at, deps = {}) {
+  const feed = deps.loadFeed || loadFeed, putB = deps.put || put, delB = deps.del || del;
+  const send = deps.sendMail || sendMail, configured = deps.emailConfigured || emailConfigured;
   res.setHeader('Cache-Control', 'no-store');
   const cron = isCron(req);
   const admin = !cron && await isAdmin(req);
@@ -142,35 +142,58 @@ export async function run(req, res, at) {
 
   const now = easternParts(at);
   if (cron && !inWindow(at)) return res.status(200).json({ ok: true, skipped: 'outside Tue/Thu 8-10 PM' });
-  const tw = twilioConfig();
+  const tw = deps.twilio !== undefined ? deps.twilio : twilioConfig();
   const to = process.env.CL_EMAIL_TO || ADMIN_EMAIL || '';
-  if (!preview && !tw && (!to || !emailConfigured())) return res.status(200).json({ ok: true, skipped: 'not configured' });
+  if (!preview && !tw && (!to || !configured())) return res.status(200).json({ ok: true, skipped: 'not configured' });
 
   let rows;
-  try { rows = await loadFeed(); } catch (e) { return res.status(200).json({ ok: false, error: 'feed', detail: String(e && e.message || e) }); }
+  try { rows = await feed(); } catch (e) { return res.status(200).json({ ok: false, error: 'feed', detail: String(e && e.message || e) }); }
   const finals = leagueFinals(rows, now.date);
   let sent;
-  try { sent = await sentKeys(); } catch (e) { return res.status(200).json({ ok: false, error: 'blob_list' }); }
+  try { sent = await sentKeys(deps.list || list); } catch (e) { return res.status(200).json({ ok: false, error: 'blob_list' }); }
   const fresh = finals.filter((g) => !sent.has(g.key));
-  const texts = tw ? textsFor(fresh) : fresh.length ? [emailFor(fresh)] : [];
-  if (preview) return res.status(200).json({ ok: true, today: now.date, finals: finals.length, fresh: fresh.length, via: tw ? 'twilio' : 'email', texts: texts.map((t) => (tw ? t.sms : t.subject)) });
+  if (preview) return res.status(200).json({ ok: true, today: now.date, finals: finals.length, fresh: fresh.length, via: tw ? 'twilio' : 'email', new: fresh.map(lineOf) });
+  if (!fresh.length) return res.status(200).json({ ok: true, today: now.date, via: tw ? 'twilio' : 'email', sent: 0 });
 
-  const done = [], failed = [];
-  for (const t of texts) {
-    // marker first (see the top of the file)
+  // marker first (see the top of the file); a send that fails takes its markers back off
+  const mark = async (gs) => {
     const marked = [];
     try {
-      for (const g of t.games) {
-        await put(PREFIX + g.key, JSON.stringify({ line: lineOf(g), at: Date.now() }), { access: 'public', addRandomSuffix: false, contentType: 'application/json' });
+      for (const g of gs) {
+        await putB(PREFIX + g.key, JSON.stringify({ line: lineOf(g), at: Date.now() }), { access: 'public', addRandomSuffix: false, contentType: 'application/json' });
         marked.push(g);
       }
+      return true;
     } catch (e) {
-      if (marked.length) await del(marked.map((g) => PREFIX + g.key)).catch(() => {});
-      failed.push(t.text); continue;
+      if (marked.length) await delB(marked.map((g) => PREFIX + g.key)).catch(() => {});
+      return false;
     }
-    const ok = tw ? await sendSms(tw, t.sms) : await sendMail({ to, subject: t.subject, text: t.text });
-    if (ok) done.push(t.text);
-    else { await del(marked.map((g) => PREFIX + g.key)).catch(() => {}); failed.push(t.text); }
+  };
+  const unmark = (gs) => delB(gs.map((g) => PREFIX + g.key)).catch(() => {});
+
+  const done = [], failed = [];
+  if (tw) {
+    for (const t of textsFor(fresh)) {
+      if (!(await mark(t.games))) { failed.push(t.text); continue; }
+      if (await sendSms(tw, t.sms)) done.push(t.text); else { await unmark(t.games); failed.push(t.text); }
+    }
+    return res.status(200).json({ ok: !failed.length, today: now.date, via: 'twilio', sent: done.length, failed: failed.length });
   }
-  return res.status(200).json({ ok: !failed.length, today: now.date, via: tw ? 'twilio' : 'email', sent: done.length, failed: failed.length });
+
+  // one Final Scores email per night that has a new score (almost always just tonight)
+  const acesGames = await (deps.loadAcesGames || loadAcesGames)();
+  const site = siteUrl();
+  for (const date of [...new Set(fresh.map((g) => g.date))].sort()) {
+    const gs = fresh.filter((g) => g.date === date);
+    const d = finalsFor(rows, date, acesGames);
+    if (!d) continue;
+    if (!(await mark(gs))) { failed.push(date); continue; }
+    const email = buildFinalsEmail(d, site, { live: true, fresh: gs });
+    const { html, attachments } = await attachLogos(email.html, site, deps.logoAttachments || logoAttachments);
+    const ref = `<cl-finals-${date}@aceshoops.com>`;
+    const ok = await send({ to, subject: email.subject, html, text: email.text, attachments, headers: { 'In-Reply-To': ref, References: ref } });
+    console.log('cl-finals', JSON.stringify({ date, new: gs.length, games: d.games.length, final: d.games.filter((g) => g.final).length, delivered: ok, logos: attachments.length }));
+    if (ok) done.push(date); else { await unmark(gs); failed.push(date); }
+  }
+  return res.status(200).json({ ok: !failed.length, today: now.date, via: 'email', sent: done.length, failed: failed.length });
 }

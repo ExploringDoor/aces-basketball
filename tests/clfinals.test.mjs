@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 process.env.CRON_SECRET = 'test-cron-secret';
-const { isoOf, leagueFinals, lineOf, textsFor, emailFor, gameKey, run, twilioConfig, sendSms, inWindow } = await import('../api/cl-finals.js');
+const { isoOf, leagueFinals, lineOf, textsFor, gameKey, run, twilioConfig, sendSms, inWindow } = await import('../api/cl-finals.js');
 
 let pass = 0, fail = 0;
 async function test(name, fn) {
@@ -79,13 +79,52 @@ await test('no phone set: the cron sends nothing', async () => {
 });
 
 
-await test('email: one final puts the score in the subject; several go in one email, one per line', () => {
-  const one = emailFor([{ away: 'Haverford', as: 52, home: 'Ridley', hs: 41 }]);
-  assert.equal(one.subject, 'Final: Haverford 52, Ridley 41');
-  assert.ok(one.text.startsWith('Haverford 52, Ridley 41\n'));
-  const two = emailFor([{ away: 'Haverford', as: 52, home: 'Ridley', hs: 41 }, { away: 'Conestoga', as: 50, home: 'Lower Merion', hs: 55 }]);
-  assert.equal(two.subject, 'Central League finals: Haverford 52, Ridley 41; Lower Merion 55, Conestoga 50');
-  assert.ok(two.text.startsWith('Haverford 52, Ridley 41\nLower Merion 55, Conestoga 50\n'));
+await test('email: each new score sends the Final Scores email with every score so far, the new one marked, one thread', async () => {
+  process.env.CL_EMAIL_TO = 'adam@example.com';
+  const store = new Set(), mails = [];
+  const feedAt = (rows) => async () => rows;
+  const deps = (rows) => ({
+    twilio: null, loadFeed: feedAt(rows), loadAcesGames: async () => [], emailConfigured: () => true,
+    list: async () => ({ blobs: [...store].map((pathname) => ({ pathname })), hasMore: false }),
+    put: async (k) => { store.add(k); }, del: async (ks) => { [].concat(ks).forEach((k) => store.delete(k)); },
+    sendMail: async (m) => { mails.push(m); return true; },
+  });
+  const up = (away, home) => row('12/10/26', 'CAL', away, '', home, '', 'Upcoming');
+  const night1 = [row('12/10/26', 'CAL', 'Haverford', '51', 'Garnet Valley', '55'), row('12/10/26', 'CAL', 'Ridley', '25', 'Lower Merion', '52'), up('Harriton', 'Marple Newtown')];
+  const cron = { headers: { authorization: 'Bearer test-cron-secret' }, query: {} };
+  const r1 = fakeRes();
+  await run(cron, r1, new Date('2026-12-11T01:30:00Z'), deps(night1));   // Thu 8:30 PM Eastern
+  assert.equal(r1.body.sent, 1, JSON.stringify(r1.body));
+  assert.equal(mails.length, 1, 'two new scores, one email');
+  const m1 = mails[0];
+  assert.equal(m1.subject, 'Central League Final Scores, Thu Dec 10');
+  assert.equal(m1.headers.References, '<cl-finals-2026-12-10@aceshoops.com>');
+  assert.ok(m1.html.includes('ACES WIN') && m1.html.includes('Garnet Valley') && m1.html.includes('Score not in yet'));
+  assert.ok(m1.text.includes('JUST IN: Lower Merion 52, Ridley 25; Garnet Valley 55, Haverford 51') || m1.text.includes('JUST IN: Garnet Valley 55, Haverford 51; Lower Merion 52, Ridley 25'), m1.text);
+  assert.ok(m1.attachments.length > 2 && !m1.html.includes('/email-logos/'), 'logos ride inside');
+  assert.ok(!/beyond the arc/i.test(m1.html + m1.text));
+  // nothing new: nothing sent
+  await run(cron, fakeRes(), new Date('2026-12-11T01:35:00Z'), deps(night1));
+  assert.equal(mails.length, 1);
+  // the last game posts: a new copy with all three, only it marked JUST IN, same subject and thread
+  const night2 = night1.slice(0, 2).concat(row('12/10/26', 'CAL', 'Harriton', '71', 'Marple Newtown', '74'));
+  await run(cron, fakeRes(), new Date('2026-12-11T01:40:00Z'), deps(night2));
+  assert.equal(mails.length, 2);
+  const m2 = mails[1];
+  assert.equal(m2.subject, m1.subject);
+  assert.equal(m2.headers.References, m1.headers.References);
+  assert.ok(m2.text.includes('JUST IN: Marple Newtown 74, Harriton 71'), m2.text);
+  assert.ok(!m2.text.includes('JUST IN: Lower Merion'), 'old scores are not marked new');
+  assert.ok(!m2.html.includes('Score not in yet'));
+  assert.equal((m2.html.match(/>JUST IN</g) || []).length, 2, 'the banner and the one card');
+  // a failed send takes its markers back off so the next run tries again
+  const store2 = new Set();
+  const failing = { ...deps(night1), list: async () => ({ blobs: [...store2].map((pathname) => ({ pathname })), hasMore: false }), put: async (k) => { store2.add(k); }, del: async (ks) => { [].concat(ks).forEach((k) => store2.delete(k)); }, sendMail: async () => false };
+  const r3 = fakeRes();
+  await run(cron, r3, new Date('2026-12-11T01:30:00Z'), failing);
+  assert.equal(r3.body.failed, 1);
+  assert.equal(store2.size, 0);
+  delete process.env.CL_EMAIL_TO;
 });
 
 await test('the window: Tue and Thu, 8:00 through 10:00 PM Eastern, standard and daylight time', () => {

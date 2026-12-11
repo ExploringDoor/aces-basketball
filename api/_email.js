@@ -37,7 +37,7 @@ export function emailConfigured() { return !!(SG_KEY && MAIL_FROM); }
 // a failed confirmation email must not fail the payment confirmation.
 // attachments: optional SendGrid attachments, e.g. inline pictures
 // [{ content: base64, filename, type: 'image/png', disposition: 'inline', content_id }] (cid: in the HTML)
-export async function sendMail({ to, subject, html, text, bcc, replyTo, replyName, attachments }) {
+export async function sendMail({ to, subject, html, text, bcc, replyTo, replyName, attachments, headers }) {
   if (!emailConfigured() || !to) return false;
   const personalization = { to: [{ email: to }] };
   const bccList = [].concat(bcc || []).filter(Boolean).filter((e) => e !== to);
@@ -56,6 +56,8 @@ export async function sendMail({ to, subject, html, text, bcc, replyTo, replyNam
           ...(html ? [{ type: 'text/html', value: html }] : []),
         ],
         ...(Array.isArray(attachments) && attachments.length ? { attachments } : {}),
+        // e.g. References, so a night's score emails group into one thread
+        ...(headers && typeof headers === 'object' && Object.keys(headers).length ? { headers } : {}),
       }),
     });
     return r.ok;

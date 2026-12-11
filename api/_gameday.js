@@ -303,7 +303,7 @@ export function finalsFor(rows, date, acesGames = []) {
 const LOSER = '#a39a95';
 
 // The Aces' result, big, at the top.
-function featuredFinal(site, g, table) {
+function featuredFinal(site, g, table, fresh) {
   const won = g.final && g.winner === ACES;
   const side = (n) => `<td width="40%" align="center" valign="top" style="padding:0 4px">
       ${crest(site, n, 72)}
@@ -315,6 +315,7 @@ function featuredFinal(site, g, table) {
   const kicker = !g.final ? 'THE ACES' : won ? 'ACES WIN' : 'ACES FALL';
   return `
   <tr><td style="background:${MAROON};padding:22px 18px 22px">
+    ${fresh ? `<div style="text-align:center;margin-bottom:10px"><span style="display:inline-block;${FONT};font-size:10.5px;font-weight:700;letter-spacing:1.5px;color:${MAROON};background:${GOLD};border-radius:999px;padding:3px 11px">JUST IN</span></div>` : ''}
     <div style="${FONT};color:${GOLD};font-size:11px;font-weight:700;letter-spacing:3px;text-align:center">${kicker}${g.league ? ' IN LEAGUE PLAY' : ''}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px"><tr>
       ${side(g.away)}
@@ -332,7 +333,7 @@ function featuredFinal(site, g, table) {
 }
 
 // One final: two team lines, the score on the right, the winner in bold.
-function finalCard(site, g, table) {
+function finalCard(site, g, table, fresh) {
   const line = (n, pts, top) => {
     const win = g.final && g.winner === n;
     const sub = table[n] ? `${table[n].confW}-${table[n].confL} league · ${table[n].w}-${table[n].l} overall` : '';
@@ -348,7 +349,7 @@ function finalCard(site, g, table) {
   };
   const chip = g.tag ? `<div style="margin-top:10px"><span style="display:inline-block;${FONT};font-size:10.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#7a5b12;background:#fbf2da;border:1px solid #edd9a2;border-radius:999px;padding:3px 10px">${esc(g.tag)}</span></div>` : '';
   const status = g.final
-    ? `<span style="color:${INK};font-weight:700;letter-spacing:1px">FINAL</span>`
+    ? `<span style="color:${INK};font-weight:700;letter-spacing:1px">FINAL</span>${fresh ? `&nbsp;&nbsp;<span style="display:inline-block;font-size:10px;font-weight:700;letter-spacing:1px;color:${MAROON};background:#fbf2da;border:1px solid #edd9a2;border-radius:999px;padding:1px 8px">JUST IN</span>` : ''}`
     : `<span style="color:#b45309;font-weight:700">Score not in yet</span>`;
   return `
   <tr><td style="padding:0 18px 10px">
@@ -362,8 +363,16 @@ function finalCard(site, g, table) {
   </td></tr>`;
 }
 
-export function buildFinalsEmail(d, siteUrl = 'https://www.aceshoops.com') {
+// opts.live: the score alert (api/cl-finals.js): the same subject all night so the mail app keeps the
+// night in one thread, and opts.fresh ([{away, home}]) marks the games that just posted (Adam, 12/10:
+// "do it in the format how you did it with the final email ... then just keep adding to it as they come in").
+export function buildFinalsEmail(d, siteUrl = 'https://www.aceshoops.com', opts = {}) {
   const site = String(siteUrl || 'https://www.aceshoops.com').replace(/\/+$/, '');
+  const low = (x) => String(x || '').toLowerCase();
+  const freshList = Array.isArray(opts.fresh) ? opts.fresh : [];
+  const isFresh = (g) => g.final && freshList.some((f) => f && low(f.away) === low(g.away) && low(f.home) === low(g.home));
+  const lineOf = (g) => `${g.winner === g.away ? g.away : g.home} ${Math.max(g.as, g.hs)}, ${g.winner === g.away ? g.home : g.away} ${Math.min(g.as, g.hs)}`;
+  const justIn = d.games.filter(isFresh);
   const aces = d.games.find((g) => g.aces);
   const league = d.games.filter((g) => !g.aces && g.league);
   const other = d.games.filter((g) => !g.aces && !g.league);
@@ -378,7 +387,7 @@ export function buildFinalsEmail(d, siteUrl = 'https://www.aceshoops.com') {
   const acesLine = !aces ? '' : !aces.final ? `Aces ${aces.neutral ? 'vs' : aces.home === ACES ? 'vs' : 'at'} ${other1}`
     : aces.winner === ACES ? `Aces beat ${other1} ${Math.max(aces.as, aces.hs)}-${Math.min(aces.as, aces.hs)}`
     : `Aces fall to ${other1} ${Math.max(aces.as, aces.hs)}-${Math.min(aces.as, aces.hs)}`;
-  const subject = `Central League Final Scores, ${shortDay(d.date)}: ${acesLine || countLine}`;
+  const subject = opts.live ? `Central League Final Scores, ${shortDay(d.date)}` : `Central League Final Scores, ${shortDay(d.date)}: ${acesLine || countLine}`;
 
   const header = `
   <tr><td style="background:#14000a;padding:26px 22px 22px">
@@ -392,19 +401,21 @@ export function buildFinalsEmail(d, siteUrl = 'https://www.aceshoops.com') {
       <td width="74" align="right" valign="middle"><img src="${esc(site)}/email-logos/lower-merion.png" width="70" height="70" alt="Lower Merion Aces" style="width:70px;height:70px;border:0"></td>
     </tr></table>
   </td></tr>
-  <tr><td style="background:${GOLD};height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>`;
+  <tr><td style="background:${GOLD};height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>` +
+  (justIn.length ? `
+  <tr><td style="background:#fbf2da;padding:12px 22px;border-bottom:1px solid #edd9a2;${FONT};font-size:14px;color:#5a4410"><span style="font-weight:700;letter-spacing:1.5px;font-size:11px;color:${MAROON}">JUST IN</span>&nbsp;&nbsp;${justIn.map((g) => `<b style="color:${INK}">${esc(lineOf(g))}</b>`).join('<br>')}</td></tr>` : '');
 
   const body = [
-    aces ? featuredFinal(site, aces, d.table) : '',
-    league.length ? sectionHead(aces ? 'Around the league' : 'League games', `${league.length} ${league.length === 1 ? 'game' : 'games'}`) + league.map((g) => finalCard(site, g, d.table)).join('') : '',
-    other.length ? sectionHead(aces || league.length ? 'Also played' : 'The games', 'Non-league') + other.map((g) => finalCard(site, g, d.table)).join('') : '',
+    aces ? featuredFinal(site, aces, d.table, isFresh(aces)) : '',
+    league.length ? sectionHead(aces ? 'Around the league' : 'League games', `${league.length} ${league.length === 1 ? 'game' : 'games'}`) + league.map((g) => finalCard(site, g, d.table, isFresh(g))).join('') : '',
+    other.length ? sectionHead(aces || league.length ? 'Also played' : 'The games', 'Non-league') + other.map((g) => finalCard(site, g, d.table, isFresh(g))).join('') : '',
     sectionHead('The standings', `After ${dow}`) + standingsTable(site, d),
     `<tr><td align="center" style="padding:24px 18px 6px">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${MAROON};border-radius:10px">
         <a href="${esc(site)}/standings" style="display:inline-block;padding:13px 22px;${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">See the live standings</a>
       </td></tr></table>
     </td></tr>`,
-    `<tr><td style="padding:14px 22px 24px;${FONT};font-size:11.5px;line-height:1.6;color:#9a918c;text-align:center">Central League final scores, ${esc(longDay(d.date))}.</td></tr>`,
+    `<tr><td style="padding:14px 22px 24px;${FONT};font-size:11.5px;line-height:1.6;color:#9a918c;text-align:center">${opts.live ? 'A new copy comes each time another score posts. The newest one has them all.' : `Central League final scores, ${esc(longDay(d.date))}.`}</td></tr>`,
   ].join('');
 
   const html = `<div style="margin:0;padding:18px 8px;background:#f1edea">
@@ -421,6 +432,7 @@ export function buildFinalsEmail(d, siteUrl = 'https://www.aceshoops.com') {
   const text = [
     `CENTRAL LEAGUE FINAL SCORES: ${longDay(d.date)}`,
     countLine.charAt(0).toUpperCase() + countLine.slice(1),
+    ...(justIn.length ? ['', `JUST IN: ${justIn.map(lineOf).join('; ')}`] : []),
     ...(aces ? ['', 'THE ACES', gameText(aces)] : []),
     ...(league.length ? ['', aces ? 'AROUND THE LEAGUE' : 'LEAGUE GAMES', ...league.map(gameText)] : []),
     ...(other.length ? ['', 'NON-LEAGUE', ...other.map(gameText)] : []),

@@ -32,7 +32,8 @@
       "includeFiles": "api/_pledge_fallback.json"
     },
     "api/cl-finals.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "public/email-logos/**"
     },
     "api/standings-sync.js": {
       "maxDuration": 60
