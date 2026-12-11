@@ -115,7 +115,7 @@ function Previews({ previews, games }) {
 // Row = [num, name, pts, fgm, fga, 3pm, 3pa, ftm, fta, oreb, dreb, ast, stl, blk, to, pf, (start | gp, gs)].
 const BX_COLS = ["PTS", "FG", "3PT", "FT", "REB", "AST", "STL", "BLK", "TO", "PF"];
 const bxCells = (r) => [r[2], `${r[3]}-${r[4]}`, `${r[5]}-${r[6]}`, `${r[7]}-${r[8]}`, r[9] + r[10], r[11], r[12], r[13], r[14], r[15]];
-function BoxTable({ rows, team, season }) {
+function BoxTable({ rows, team, season, onPick }) {
   const th = { fontFamily: OSW, fontSize: 10.5, letterSpacing: 1, color: "rgba(255,255,255,0.5)", padding: "7px 7px", textAlign: "right", fontWeight: 500, whiteSpace: "nowrap" };
   const td = { fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.85)", padding: "7px 7px", textAlign: "right", whiteSpace: "nowrap", borderTop: "1px solid rgba(255,255,255,0.07)", fontVariantNumeric: "tabular-nums" };
   const first = { position: "sticky", left: 0, background: "#15000b", textAlign: "left", zIndex: 1 };
@@ -126,7 +126,7 @@ function BoxTable({ rows, team, season }) {
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
-              <td style={{ ...td, ...first }}><span style={{ color: "var(--gold)", fontFamily: OSW, display: "inline-block", minWidth: 24 }}>{r[0]}</span>{r[1]}{!season && r[16] ? <span style={{ color: "rgba(255,255,255,0.4)" }}> *</span> : null}</td>
+              <td style={{ ...td, ...first, padding: 0 }}><button onClick={() => onPick && onPick(r)} style={{ background: "none", border: 0, color: "inherit", font: "inherit", padding: "7px 7px", cursor: "pointer", textAlign: "left", width: "100%", whiteSpace: "nowrap" }}><span style={{ color: "var(--gold)", fontFamily: OSW, display: "inline-block", minWidth: 24 }}>{r[0]}</span><span style={{ borderBottom: "1px dotted rgba(255,255,255,0.35)" }}>{r[1]}</span>{!season && r[16] ? <span style={{ color: "rgba(255,255,255,0.4)" }}> *</span> : null}</button></td>
               {season && <td style={td}>{r[16]}</td>}{season && <td style={td}>{r[16] ? (r[2] / r[16]).toFixed(1) : ""}</td>}
               {bxCells(r).map((v, j) => <td key={j} style={td}>{v}</td>)}
             </tr>
@@ -137,7 +137,144 @@ function BoxTable({ rows, team, season }) {
     </div>
   );
 }
+// One opponent player's profile (Adam, 12/11: "click on a player ... pop up with his profile with the games").
+const pctOf = (m, a) => (a ? Math.round((100 * m) / a) : 0);
+const per = (n, g) => (g ? (n / g).toFixed(1) : "0.0");
+function ShotCourt({ z }) {
+  const tot = Object.values(z).reduce((t, v) => t + v[1], 0) || 1;
+  const fill = (k) => { const sh = z[k][1] / tot; return z[k][1] ? `rgba(201,164,74,${(0.12 + Math.min(sh, 0.5) * 1.5).toFixed(2)})` : "rgba(255,255,255,0.03)"; };
+  const line = "rgba(255,255,255,0.28)";
+  const T = ({ x, y, k, name }) => (
+    <g>
+      <text x={x} y={y} textAnchor="middle" style={{ fontFamily: OSW, fontSize: 15, fontWeight: 700, fill: z[k][1] ? "#fff" : "rgba(255,255,255,0.3)" }}>{z[k][0]}-{z[k][1]}</text>
+      <text x={x} y={y + 12} textAnchor="middle" style={{ fontFamily: OSW, fontSize: 7.5, letterSpacing: 1, fill: "rgba(255,255,255,0.55)" }}>{name}</text>
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 300 232" style={{ width: "100%", display: "block", borderRadius: 10, background: "#12000a" }} role="img" aria-label="Shots by area of the floor">
+      <rect x="0" y="70" width="95" height="162" fill={fill("wing3")} /><rect x="205" y="70" width="95" height="162" fill={fill("wing3")} />
+      <rect x="95" y="70" width="110" height="162" fill={fill("top3")} />
+      <rect x="0" y="0" width="30" height="70" fill={fill("corner3")} /><rect x="270" y="0" width="30" height="70" fill={fill("corner3")} />
+      <path d="M30,0 L30,70 A130,130 0 0 0 270,70 L270,0 Z" fill="#12000a" /><path d="M30,0 L30,70 A130,130 0 0 0 270,70 L270,0 Z" fill={fill("mid")} stroke={line} strokeWidth="1.5" />
+      <rect x="108" y="0" width="84" height="112" fill="#12000a" /><rect x="108" y="0" width="84" height="112" fill={fill("paint")} stroke={line} strokeWidth="1.5" />
+      <circle cx="150" cy="24" r="27" fill="#12000a" /><circle cx="150" cy="24" r="27" fill={fill("rim")} stroke={line} strokeWidth="1.5" />
+      <line x1="95" y1="140" x2="95" y2="232" stroke={line} strokeWidth="1" strokeDasharray="3 4" /><line x1="205" y1="140" x2="205" y2="232" stroke={line} strokeWidth="1" strokeDasharray="3 4" />
+      <line x1="0" y1="70" x2="30" y2="70" stroke={line} strokeWidth="1" strokeDasharray="3 4" /><line x1="270" y1="70" x2="300" y2="70" stroke={line} strokeWidth="1" strokeDasharray="3 4" />
+      <T x={150} y={24} k="rim" name="RIM" /><T x={150} y={80} k="paint" name="PAINT" /><T x={150} y={134} k="mid" name="MID RANGE" />
+      <T x={150} y={192} k="top3" name="TOP 3" /><T x={48} y={170} k="wing3" name="WING 3s" /><T x={252} y={170} k="wing3" name="WING 3s" />
+      <text x="15" y="30" textAnchor="middle" style={{ fontFamily: OSW, fontSize: 11, fontWeight: 700, fill: z.corner3[1] ? "#fff" : "rgba(255,255,255,0.3)" }}>{z.corner3[0]}-{z.corner3[1]}</text>
+      <text x="285" y="30" textAnchor="middle" style={{ fontFamily: OSW, fontSize: 11, fontWeight: 700, fill: z.corner3[1] ? "#fff" : "rgba(255,255,255,0.3)" }}>{z.corner3[0]}-{z.corner3[1]}</text>
+    </svg>
+  );
+}
+function Meter({ name, m, a }) {
+  const p = pctOf(m, a);
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "92px 1fr 62px", gap: 10, alignItems: "center" }}>
+      <div style={{ ...label, fontSize: 11 }}>{name}</div>
+      <div style={{ height: 10, borderRadius: 5, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}><div style={{ width: `${a ? Math.max(p, 3) : 0}%`, height: "100%", borderRadius: 5, background: "linear-gradient(90deg,#a8843a,#e6c46a)" }} /></div>
+      <div style={{ fontFamily: OSW, fontSize: 15, color: a ? "#fff" : "rgba(255,255,255,0.3)", textAlign: "right" }}>{m}-{a}</div>
+    </div>
+  );
+}
+function playerTags(r, x) {
+  const gp = r[16] || 1, fga = r[4], tpa = r[6], fta = r[8], out = [];
+  if (x.usg >= 28 && fga >= 10) out.push("Their go to scorer");
+  if (tpa >= 6 && pctOf(r[5], tpa) >= 35) out.push("Shooter, close out hard");
+  else if (fga >= 8 && tpa / fga >= 0.5) out.push("Mostly shoots threes");
+  if (fga >= 8 && (x.z.rim[1] + x.z.paint[1]) / fga >= 0.55) out.push("Lives at the rim");
+  if (fga >= 8 && x.k.pullup[1] / fga >= 0.45) out.push("Shoots off the dribble");
+  if (fta >= 6 && pctOf(r[7], fta) < 55) out.push("Poor foul shooter");
+  if (fta >= 6 && pctOf(r[7], fta) >= 80) out.push("Do not foul him");
+  if ((r[9] + r[10]) / gp >= 7) out.push("Big on the glass");
+  if (r[11] / gp >= 4) out.push("Passer");
+  if (r[12] / gp >= 2) out.push("Active hands");
+  if (r[14] / gp >= 3) out.push("Turns it over");
+  return out.slice(0, 4);
+}
+function PlayerCard({ team, row, onClose }) {
+  const x = row[18] || { z: { rim: [0, 0], paint: [0, 0], mid: [0, 0], corner3: [0, 0], wing3: [0, 0], top3: [0, 0] }, k: { layup: [0, 0], drive_layup: [0, 0], catch: [0, 0], pullup: [0, 0] }, usg: 0, ts: 0, astd: 0, defl: 0, chg: 0, offl: 0 };
+  const gp = row[16] || 0, gs = row[17] || 0;
+  const log = team.games.map((g) => ({ g, r: g.rows.find((q) => q[0] === row[0] && q[1] === row[1]) })).filter((e) => e.r);
+  const maxPts = Math.max(1, ...log.map((e) => e.r[2]));
+  const tags = playerTags(row, x);
+  const big = [["PTS", per(row[2], gp)], ["REB", per(row[9] + row[10], gp)], ["AST", per(row[11], gp)], ["STL", per(row[12], gp)]];
+  const chips = [["Usage", `${x.usg}%`], ["True shooting", `${x.ts}%`], ["Makes assisted", `${x.astd}%`], ["Turnovers a game", per(row[14], gp)], ["Fouls a game", per(row[15], gp)], ["Deflections", x.defl], ["Charges", x.chg]];
+  const sec = { ...label, color: "var(--gold)", margin: "22px 0 10px" };
+  const st = { fontFamily: OSW, fontSize: 9.5, letterSpacing: 1, color: "rgba(255,255,255,0.45)" };
+  return (
+    <div className="pc-wrap" onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,0.9)", overflowY: "auto", padding: "34px 14px", display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
+      <style>{`@keyframes pcIn{from{transform:translateY(14px)}to{transform:translateY(0)}}@media (max-width:520px){.pc-wrap{padding:18px 8px !important}}`}</style>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, background: "#14000b", border: "1px solid rgba(201,164,74,0.35)", borderRadius: 18, overflow: "hidden", boxShadow: "0 40px 90px rgba(0,0,0,0.7)", animation: "pcIn .25s ease", position: "relative" }}>
+        <button onClick={onClose} aria-label="Close" style={{ position: "absolute", top: 12, right: 12, zIndex: 2, width: 36, height: 36, borderRadius: "50%", background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.25)", color: "#fff", fontSize: 16, cursor: "pointer" }}>✕</button>
+        <div style={{ background: "linear-gradient(135deg,#8a0038 0%,#4a0020 55%,#1c000d 100%)", padding: "26px 20px 22px", position: "relative", overflow: "hidden" }}>
+          <div style={{ position: "absolute", right: -8, bottom: -46, fontFamily: OSW, fontWeight: 700, fontSize: 200, lineHeight: 1, color: "rgba(255,255,255,0.07)", pointerEvents: "none" }}>{row[0]}</div>
+          <div style={{ display: "flex", gap: 16, alignItems: "center", position: "relative" }}>
+            <div style={{ width: 84, height: 84, borderRadius: 18, background: "rgba(0,0,0,0.35)", border: "2px solid rgba(201,164,74,0.7)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: OSW, fontWeight: 700, fontSize: 44, color: "var(--gold)", flexShrink: 0 }}>{row[0] || "?"}</div>
+            <div style={{ minWidth: 0, paddingRight: 34 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Logo opp={team.team} size={22} /><span style={{ ...label, color: "rgba(255,255,255,0.75)" }}>{team.team}</span></div>
+              <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05, color: "#fff", marginTop: 6, textTransform: "uppercase" }}>{row[1]}</div>
+              <div style={{ ...label, marginTop: 6, color: "rgba(255,255,255,0.6)" }}>{gp} game{gp === 1 ? "" : "s"} on Hudl · {gs} start{gs === 1 ? "" : "s"}</div>
+            </div>
+          </div>
+        </div>
+        <div style={{ padding: "18px 18px 24px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+            {big.map(([k, v]) => (
+              <div key={k} style={{ background: "rgba(201,164,74,0.08)", border: "1px solid rgba(201,164,74,0.22)", borderRadius: 12, padding: "12px 4px", textAlign: "center" }}>
+                <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>{v}</div>
+                <div style={{ ...st, marginTop: 6 }}>{k} / GAME</div>
+              </div>
+            ))}
+          </div>
+          {tags.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 14 }}>{tags.map((t) => <span key={t} style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 1, textTransform: "uppercase", padding: "6px 11px", borderRadius: 999, background: "rgba(132,0,54,0.35)", border: "1px solid rgba(255,255,255,0.18)", color: "#fff" }}>{t}</span>)}</div>}
+
+          <div style={sec}>Shooting</div>
+          <div style={{ display: "grid", gap: 9 }}>
+            <Meter name="Field goals" m={row[3]} a={row[4]} /><Meter name="3 pointers" m={row[5]} a={row[6]} /><Meter name="Free throws" m={row[7]} a={row[8]} />
+          </div>
+
+          <div style={sec}>Where he shoots</div>
+          <ShotCourt z={x.z} />
+          <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6 }}>Made and tried from each area. Brighter means more of his shots. Corner and wing numbers count both sides.</div>
+
+          <div style={sec}>How he gets his shots</div>
+          <div style={{ display: "grid", gap: 9 }}>
+            <Meter name="Layups" m={x.k.layup[0]} a={x.k.layup[1]} /><Meter name="Drives" m={x.k.drive_layup[0]} a={x.k.drive_layup[1]} /><Meter name="Catch + shoot" m={x.k.catch[0]} a={x.k.catch[1]} /><Meter name="Off the dribble" m={x.k.pullup[0]} a={x.k.pullup[1]} />
+          </div>
+
+          <div style={sec}>More</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))", gap: 8 }}>
+            {chips.map(([k, v]) => <div key={k} style={{ border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, padding: "9px 10px" }}><div style={{ fontFamily: OSW, fontSize: 18, color: "#fff" }}>{v}</div><div style={{ ...st, marginTop: 3 }}>{k.toUpperCase()}</div></div>)}
+          </div>
+
+          <div style={sec}>Game by game</div>
+          <div style={{ display: "grid", gap: 10 }}>
+            {log.map(({ g, r }, i) => (
+              <div key={i} style={{ border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "12px 12px 10px", background: "rgba(255,255,255,0.02)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
+                  <div style={{ fontFamily: OSW, fontSize: 15, letterSpacing: 0.5, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span style={{ color: "rgba(255,255,255,0.5)" }}>{g.d}</span> vs {g.opp || "Opponent"}{r[16] ? <span style={{ color: "rgba(255,255,255,0.4)" }}> · started</span> : null}</div>
+                  <div style={{ fontFamily: OSW, fontSize: 14, flexShrink: 0, color: g.sf > g.sa ? "#4ade80" : "#f87171" }}>{g.sf > g.sa ? "W" : "L"} {g.sf}-{g.sa}</div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
+                  <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", minWidth: 34 }}>{r[2]}</div>
+                  <div style={{ flex: 1, height: 8, borderRadius: 4, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}><div style={{ width: `${(100 * r[2]) / maxPts}%`, height: "100%", background: "linear-gradient(90deg,#840036,#c9a44a)" }} /></div>
+                  <div style={st}>POINTS</div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, marginTop: 10, textAlign: "center" }}>
+                  {[["FG", `${r[3]}-${r[4]}`], ["3PT", `${r[5]}-${r[6]}`], ["FT", `${r[7]}-${r[8]}`], ["REB", r[9] + r[10]], ["AST", r[11]], ["STL", r[12]], ["TO", r[14]]].map(([k, v]) => <div key={k}><div style={{ fontFamily: SANS, fontSize: 14, color: "#fff", fontVariantNumeric: "tabular-nums" }}>{v}</div><div style={st}>{k}</div></div>)}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 14 }}>From the films on our Hudl this season. With only a few games, read the notes as a starting point.</div>
+        </div>
+      </div>
+    </div>
+  );
+}
 function BoxScores({ boxes }) {
+  const [pick, setPick] = useState(null);
   const [slug, setSlug] = useState(boxes.teams[0] ? boxes.teams[0].slug : "");
   const t = boxes.teams.find((x) => x.slug === slug) || boxes.teams[0];
   if (!t) return null;
@@ -155,12 +292,14 @@ function BoxScores({ boxes }) {
         </div>
       </div>
       <div style={label}>Totals for those games</div>
-      <BoxTable rows={t.players} season />
+      <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>Tap a player for his profile.</div>
+      <BoxTable rows={t.players} season onPick={setPick} />
+      {pick && <PlayerCard team={t} row={pick} onClose={() => setPick(null)} />}
       {t.games.map((g, i) => (
         <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, marginTop: 6 }}>
           <div style={{ fontFamily: OSW, fontSize: 16, letterSpacing: 0.5 }}>{g.d}: {t.team} {g.sf}, {g.opp || "Opponent"} {g.sa} <span style={{ color: g.sf > g.sa ? "#4ade80" : "#f87171" }}>{g.sf > g.sa ? "W" : "L"}</span></div>
           <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.45)" }}>Film: {g.title}{g.full ? "" : " · not fully tagged, numbers are short"}</div>
-          <BoxTable rows={g.rows} team={g.team} />
+          <BoxTable rows={g.rows} team={g.team} onPick={(r) => setPick(t.players.find((q) => q[0] === r[0] && q[1] === r[1]) || null)} />
         </div>
       ))}
       <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)" }}>* = starter. From the films on our Hudl, their side only. Updated {whenText(boxes.updated_at)}.</div>
