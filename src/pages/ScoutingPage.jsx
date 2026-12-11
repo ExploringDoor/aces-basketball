@@ -82,8 +82,8 @@ function PreviewBody({ p }) {
     </div>
   );
 }
-function Previews({ previews, games }) {
-  const [openSlug, setOpenSlug] = useState("");
+function Previews({ previews, games, initial }) {
+  const [openSlug, setOpenSlug] = useState(initial || "");
   // the team we play next first, then the rest of the league by their next game, us last
   const next = {};
   for (const g of games) if (!g.past && next[g.slug] == null) next[g.slug] = g;
@@ -273,16 +273,25 @@ function PlayerCard({ team, row, onClose }) {
     </div>
   );
 }
-function BoxScores({ boxes }) {
+function BoxScores({ boxes, initial }) {
   const [pick, setPick] = useState(null);
-  const [slug, setSlug] = useState(boxes.teams[0] ? boxes.teams[0].slug : "");
+  const [slug, setSlug] = useState(initial || (boxes.teams[0] ? boxes.teams[0].slug : ""));
   const t = boxes.teams.find((x) => x.slug === slug) || boxes.teams[0];
   if (!t) return null;
   const wins = t.games.filter((g) => g.sf > g.sa).length;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {boxes.teams.map((x) => <button key={x.slug} style={btn(x.slug === t.slug, true)} onClick={() => setSlug(x.slug)}>{x.team} · {x.games.length}</button>)}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8 }}>
+        {boxes.teams.map((x) => {
+          const on = x.slug === t.slug;
+          return (
+            <button key={x.slug} onClick={() => setSlug(x.slug)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 6px 9px", borderRadius: 12, cursor: "pointer", background: on ? "rgba(201,164,74,0.14)" : "rgba(255,255,255,0.03)", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.1)"}`, color: on ? "var(--gold)" : "#fff" }}>
+              <Logo opp={x.team} size={38} />
+              <span style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase", textAlign: "center", lineHeight: 1.15 }}>{x.team}</span>
+              <span style={{ fontFamily: SANS, fontSize: 11, color: "rgba(255,255,255,0.5)" }}>{x.games.length} game{x.games.length === 1 ? "" : "s"}</span>
+            </button>
+          );
+        })}
       </div>
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
         <Logo opp={t.team} size={40} />
@@ -291,8 +300,17 @@ function BoxScores({ boxes }) {
           <div style={label}>{t.games.length} game{t.games.length === 1 ? "" : "s"} on Hudl · {wins}-{t.games.length - wins} in them</div>
         </div>
       </div>
+      <div style={label}>Top scorers · tap for a profile</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+        {t.players.slice(0, 3).map((r, i) => (
+          <button key={i} onClick={() => setPick(r)} style={{ textAlign: "left", cursor: "pointer", borderRadius: 14, padding: "12px 10px 11px", border: "1px solid rgba(201,164,74,0.3)", background: "linear-gradient(160deg,rgba(132,0,54,0.45),rgba(20,0,11,0.9))", color: "#fff", minWidth: 0 }}>
+            <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>#{r[0]}</div>
+            <div style={{ fontFamily: OSW, fontSize: 14, textTransform: "uppercase", marginTop: 6, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis" }}>{r[1]}</div>
+            <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.7)", marginTop: 6 }}><b style={{ color: "#fff" }}>{per(r[2], r[16])}</b> pts a game</div>
+          </button>
+        ))}
+      </div>
       <div style={label}>Totals for those games</div>
-      <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.5)" }}>Tap a player for his profile.</div>
       <BoxTable rows={t.players} season onPick={setPick} />
       {pick && <PlayerCard team={t} row={pick} onClose={() => setPick(null)} />}
       {t.games.map((g, i) => (
@@ -354,11 +372,11 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [mine, setMine] = useState(false);
-  const [hidePlayed, setHidePlayed] = useState(false);
-  const [editStaff, setEditStaff] = useState(false);
-  const [showSignins, setShowSignins] = useState(false);
-  const [showPrev, setShowPrev] = useState(false);
-  const [showBoxes, setShowBoxes] = useState(false);
+  const [hidePlayed, setHidePlayed] = useState(true);
+  const [tab, setTab] = useState("games");
+  const [openKey, setOpenKey] = useState("");
+  const [teamSlug, setTeamSlug] = useState("");
+  const [prevSlug, setPrevSlug] = useState("");
   const [newName, setNewName] = useState("");
   const [setting, setSetting] = useState({});
   const [pic, setPic] = useState(null);
@@ -397,89 +415,160 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
     try { setPic(await boardPicture(rows, asg, { mine: mine ? user : "", hidePlayed })); }
     catch { setErr("Couldn't make the picture. Try again."); }
   };
-  const nextKey = (games.find((g) => !g.past) || {}).key;
+  const nextGame = games.find((g) => !g.past) || null;
+  const nextKey = (nextGame || {}).key;
+  const boxTeams = (data && data.boxes && data.boxes.teams) || [];
+  const boxFor = (g) => boxTeams.find((t) => t.slug === g.slug || t.team.toLowerCase() === String(g.opp).toLowerCase());
+  const prevFor = (g) => (data && data.previews && data.previews[g.slug] ? g.slug : "");
+  const openReport = (g) => onOpen(g, games.filter((x) => x.slug === g.slug && x.key !== g.key && data && data.reports && data.reports[x.key]));
+  const goTeam = (slug) => { setTeamSlug(slug); setTab("teams"); };
+  const goPrev = (slug) => { setPrevSlug(slug); setTab("previews"); };
+  const TABS = [["games", "Games"], ["teams", "Teams"], ["previews", "Previews"], ["staff", "Staff"]];
+  const chip = (on) => ({ fontFamily: OSW, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", padding: "8px 14px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.14)"}`, background: on ? "rgba(201,164,74,0.16)" : "transparent", color: on ? "var(--gold)" : "rgba(255,255,255,0.65)" });
+  const statusChip = (st) => ({ fontFamily: OSW, fontSize: 10.5, letterSpacing: 1.2, textTransform: "uppercase", padding: "4px 9px", borderRadius: 999, color: STATUS_COLOR[st], border: `1px solid ${STATUS_COLOR[st]}`, whiteSpace: "nowrap", opacity: 0.95 });
+  const na = nextGame ? asg(nextGame.key) : NO_ASSIGN;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <style>{`@media (max-width: 600px) { .sc-ctl { grid-template-columns: 1fr 1fr 1fr !important; } .sc-ctl > button { grid-column: 1 / -1; } .sc-ctl select { padding: 10px 8px !important; font-size: 14px !important; } }`}</style>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        {staff.map((s) => <span key={s} style={{ ...label, color: s === user ? "var(--gold)" : "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 999, padding: "6px 10px" }}>{s} · {counts[s] || 0}</span>)}
-        {isAdmin && <button style={btn(false, true)} onClick={() => setEditStaff(!editStaff)}>{editStaff ? "Close" : "Staff and passwords"}</button>}
-        {data && Array.isArray(data.signins) && <button style={btn(false, true)} onClick={() => setShowSignins(!showSignins)}>{showSignins ? "Close" : "Coach sign ins"}</button>}
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center" }}>
-        <button style={btn(true, true)} onClick={makePic} disabled={!data}>Share picture</button>
-        {data && data.previews && Object.keys(data.previews).length > 0 && <button style={btn(false, true)} onClick={() => setShowPrev(!showPrev)}>{showPrev ? "Close previews" : "Season previews"}</button>}
-        {data && data.boxes && data.boxes.teams.length > 0 && <button style={btn(false, true)} onClick={() => setShowBoxes(!showBoxes)}>{showBoxes ? "Close box scores" : "Opponent box scores"}</button>}
-        <label style={{ ...label, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Just mine</label>
-        <label style={{ ...label, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={hidePlayed} onChange={(e) => setHidePlayed(e.target.checked)} /> Hide played games</label>
-      </div>
-      {editStaff && isAdmin && (
-        <div style={card}>
-          <div style={label}>Staff and passwords</div>
-          <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", margin: "4px 0 10px" }}>Each coach signs in with their own password. Hand these out one to one. New code makes a fresh one; you can also type one in and Set it.</div>
-          <div style={{ display: "grid", gap: 8 }}>
-            {staffRows.map((c) => (
-              <div key={c.name} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto auto auto", gap: 6, alignItems: "center" }}>
-                <span style={{ fontFamily: SANS, fontSize: 15, color: c.name === user ? "var(--gold)" : "#fff" }}>{c.name}</span>
-                <input style={{ ...input, padding: "7px 10px", fontFamily: OSW, letterSpacing: 1 }} value={setting[c.name] != null ? setting[c.name] : (c.code || "")} placeholder="no password yet" onChange={(e) => setSetting((p) => ({ ...p, [c.name]: e.target.value }))} />
-                <button style={btn(false, true)} disabled={setting[c.name] == null || setting[c.name] === c.code} onClick={async () => { if (await staffAction({ action: "staff_set", name: c.name, code: setting[c.name] })) setSetting((p) => { const n = { ...p }; delete n[c.name]; return n; }); }}>Set</button>
-                <button style={btn(false, true)} onClick={() => { if (window.confirm(`Give ${c.name} a new password? The old one stops working.`)) staffAction({ action: "staff_code", name: c.name }); }}>New</button>
-                <button style={btn(false, true)} onClick={() => { if (window.confirm(`Remove ${c.name} from the staff list?`)) staffAction({ action: "staff_remove", name: c.name }); }}>x</button>
-              </div>
-            ))}
-            <div style={{ display: "flex", gap: 6 }}>
-              <input style={input} value={newName} placeholder="Add a coach" maxLength={LIMITS.name} onChange={(e) => setNewName(e.target.value)} />
-              <button style={btn(true, true)} disabled={!newName.trim()} onClick={async () => { if (await staffAction({ action: "staff_add", name: newName.trim() })) setNewName(""); }}>Add</button>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+      <style>{`@media (max-width: 600px) { .sc-ctl { grid-template-columns: 1fr 1fr 1fr !important; } .sc-ctl > button { grid-column: 1 / -1; } .sc-ctl select { padding: 10px 8px !important; font-size: 14px !important; } .sc-hero-btns { grid-template-columns: 1fr !important; } }`}</style>
+
+      {nextGame && (
+        <div style={{ borderRadius: 18, overflow: "hidden", border: "1px solid rgba(201,164,74,0.4)", background: "linear-gradient(135deg,#8a0038 0%,#4a0020 55%,#1c000d 100%)", padding: "20px 18px 18px", position: "relative" }}>
+          <div style={{ ...label, color: "var(--gold)", letterSpacing: 3 }}>Next game</div>
+          <div style={{ display: "flex", gap: 14, alignItems: "center", marginTop: 10 }}>
+            <Logo opp={nextGame.opp} size={64} />
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05, textTransform: "uppercase", color: "#fff" }}><span style={{ color: "rgba(255,255,255,0.55)", marginRight: 8, fontWeight: 500 }}>{ha(nextGame)}</span>{nextGame.opp}</div>
+              <div style={{ fontFamily: SANS, fontSize: 15, color: "rgba(255,255,255,0.8)", marginTop: 5 }}>{dayLabel(nextGame)} · {nextGame.time}</div>
             </div>
-            <div><button style={btn(false, true)} onClick={copyCodes}>Copy the list to share</button></div>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 12 }}>
+            <span style={{ ...statusChip(na.status), background: "rgba(0,0,0,0.3)" }}>{STATUS_LABEL[na.status]}</span>
+            <span style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.75)" }}>{na.scout ? `Scout: ${na.scout}${na.helper ? `, with ${na.helper}` : ""}` : "No scout assigned yet"}</span>
+          </div>
+          <div className="sc-hero-btns" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 16 }}>
+            <button style={{ ...btn(true), padding: "13px 12px" }} onClick={() => openReport(nextGame)}>Scouting report</button>
+            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => goTeam(boxFor(nextGame).slug)}>Their players and box scores</button>}
+            {prevFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => goPrev(prevFor(nextGame))}>Season preview</button>}
           </div>
         </div>
       )}
-      {showSignins && data && Array.isArray(data.signins) && <SignIns log={data.signins} staff={staff} />}
-      {showPrev && data && data.previews && (
-        <div style={card}>
-          <div style={label}>Season previews</div>
-          <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", margin: "4px 0 6px", lineHeight: 1.5 }}>Every Central League team: City of Basketball Love's preview article and our own short preview. Tap a team. Each one also shows at the top of that team's game reports.</div>
-          <Previews previews={data.previews} games={games} />
-        </div>
-      )}
-      {showBoxes && data && data.boxes && (
-        <div style={card}>
-          <div style={label}>Opponent box scores</div>
-          <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", margin: "4px 0 10px", lineHeight: 1.5 }}>Every game we have on Hudl for each team this season. Pick a team. New films are added Sunday and Wednesday nights.</div>
-          <BoxScores boxes={data.boxes} />
-        </div>
-      )}
+
+      <div role="tablist" style={{ display: "grid", gridTemplateColumns: `repeat(${TABS.length}, 1fr)`, borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
+        {TABS.map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ fontFamily: OSW, fontSize: 14, letterSpacing: 2, textTransform: "uppercase", padding: "13px 4px 11px", background: "none", border: 0, borderBottom: `3px solid ${tab === k ? "var(--gold)" : "transparent"}`, color: tab === k ? "var(--gold)" : "rgba(255,255,255,0.55)", cursor: "pointer", marginBottom: -1 }}>{t}</button>
+        ))}
+      </div>
       {err && <div style={{ fontFamily: SANS, fontSize: 13, color: "#f87171" }}>{err}</div>}
-      {rows.map((g) => {
-        const a = asg(g.key);
-        const rep = data && data.reports && data.reports[g.key];
-        return (
-          <div key={g.key} style={{ ...card, opacity: g.past ? 0.55 : 1, borderColor: g.key === nextKey ? "rgba(201,164,74,0.55)" : "rgba(255,255,255,0.08)" }}>
-            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <Logo opp={g.opp} />
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ ...label, color: g.key === nextKey ? "var(--gold)" : label.color }}>{g.key === nextKey ? "Next game · " : ""}{dayLabel(g)} · {g.time}</div>
-                <div style={{ fontFamily: OSW, fontSize: 18, textTransform: "uppercase", letterSpacing: 1, marginTop: 2 }}>
-                  <span style={{ color: "rgba(255,255,255,0.5)", marginRight: 6 }}>{ha(g)}</span>{g.opp}
-                </div>
-                {(g.meetings > 1 || g.conf || g.result) ? <div style={{ ...label, marginTop: 3 }}>{[g.meetings > 1 ? `Game ${g.meeting} of ${g.meetings}` : "", g.conf ? "League" : "", g.result ? `${g.result.us > g.result.them ? "W" : "L"} ${g.result.us}-${g.result.them}` : ""].filter(Boolean).join(" · ")}</div> : null}
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 1.5, color: STATUS_COLOR[a.status] }}>{STATUS_LABEL[a.status]}</div>
-                {rep && rep.updated_at ? <div style={{ ...label, marginTop: 2 }}>{rep.pct}% · {rep.updated_by}</div> : null}
-              </div>
+
+      {tab === "games" && (
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <button style={chip(hidePlayed && !mine)} onClick={() => { setHidePlayed(true); setMine(false); }}>Upcoming</button>
+              <button style={chip(!hidePlayed && !mine)} onClick={() => { setHidePlayed(false); setMine(false); }}>All games</button>
+              <button style={chip(mine)} onClick={() => { setMine(true); setHidePlayed(false); }}>Mine</button>
             </div>
-            <div className="sc-ctl" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 8, marginTop: 12, alignItems: "end" }}>
-              <label><div style={label}>Scout</div><select style={select} value={a.scout} onChange={(e) => assign(g.key, { scout: e.target.value })}><option value="">Unassigned</option>{staff.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
-              <label><div style={label}>Helper</div><select style={select} value={a.helper} onChange={(e) => assign(g.key, { helper: e.target.value })}><option value="">None</option>{staff.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
-              <label><div style={label}>Status</div><select style={select} value={a.status} onChange={(e) => assign(g.key, { status: e.target.value })}>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></label>
-              <button style={{ ...btn(true), height: 44 }} onClick={() => onOpen(g, games.filter((x) => x.slug === g.slug && x.key !== g.key && data && data.reports && data.reports[x.key]))}>Report</button>
+            <button style={btn(false, true)} onClick={makePic} disabled={!data}>Share picture</button>
+          </div>
+          {rows.map((g) => {
+            const a = asg(g.key);
+            const rep = data && data.reports && data.reports[g.key];
+            const isOpen = openKey === g.key;
+            const sub = [`${dayLabel(g)} · ${g.time}`, g.meetings > 1 ? `Game ${g.meeting} of ${g.meetings}` : "", g.conf ? "League" : ""].filter(Boolean).join(" · ");
+            return (
+              <div key={g.key} style={{ borderRadius: 14, border: `1px solid ${g.key === nextKey ? "rgba(201,164,74,0.55)" : isOpen ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.09)"}`, background: "rgba(255,255,255,0.025)", opacity: g.past && !isOpen ? 0.62 : 1 }}>
+                <button aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : g.key)} style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", background: "none", border: 0, padding: "13px 14px", color: "#fff", cursor: "pointer", textAlign: "left" }}>
+                  <Logo opp={g.opp} size={42} />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontFamily: OSW, fontSize: 18, textTransform: "uppercase", letterSpacing: 0.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ color: "rgba(255,255,255,0.5)", marginRight: 6 }}>{ha(g)}</span>{g.opp}{g.result ? <span style={{ marginLeft: 8, fontSize: 14, color: g.result.us > g.result.them ? "#4ade80" : "#f87171" }}>{g.result.us > g.result.them ? "W" : "L"} {g.result.us}-{g.result.them}</span> : null}</div>
+                    <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.55)", marginTop: 3 }}>{sub}</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 7 }}>
+                      <span style={statusChip(a.status)}>{STATUS_LABEL[a.status]}</span>
+                      <span style={{ fontFamily: SANS, fontSize: 12.5, color: a.scout ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.4)" }}>{a.scout ? `${a.scout}${a.helper ? ` + ${a.helper}` : ""}` : "No scout yet"}{rep && rep.updated_at ? ` · report ${rep.pct}%` : ""}</span>
+                    </div>
+                  </div>
+                  <span style={{ fontFamily: OSW, fontSize: 22, color: "var(--gold)", width: 18, textAlign: "center", flexShrink: 0 }}>{isOpen ? "−" : "+"}</span>
+                </button>
+                {isOpen && (
+                  <div style={{ padding: "2px 14px 14px", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+                    <div className="sc-ctl" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 8, marginTop: 12, alignItems: "end" }}>
+                      <label><div style={label}>Scout</div><select style={select} value={a.scout} onChange={(e) => assign(g.key, { scout: e.target.value })}><option value="">Unassigned</option>{staff.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+                      <label><div style={label}>Helper</div><select style={select} value={a.helper} onChange={(e) => assign(g.key, { helper: e.target.value })}><option value="">None</option>{staff.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+                      <label><div style={label}>Status</div><select style={select} value={a.status} onChange={(e) => assign(g.key, { status: e.target.value })}>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></label>
+                      <button style={{ ...btn(true), height: 44 }} onClick={() => openReport(g)}>{rep && rep.updated_at ? "Open report" : "Start report"}</button>
+                    </div>
+                    {(boxFor(g) || prevFor(g)) && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                        {boxFor(g) && <button style={btn(false, true)} onClick={() => goTeam(boxFor(g).slug)}>Their players and box scores</button>}
+                        {prevFor(g) && <button style={btn(false, true)} onClick={() => goPrev(prevFor(g))}>Season preview</button>}
+                      </div>
+                    )}
+                    {rep && rep.updated_at ? <div style={{ ...label, marginTop: 10 }}>Report last saved by {rep.updated_by}</div> : null}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {!rows.length && <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)", padding: "10px 2px" }}>{mine ? "Nothing assigned to you yet." : "No games to show."}</div>}
+        </div>
+      )}
+
+      {tab === "teams" && (
+        boxTeams.length > 0 ? (
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
+            <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", lineHeight: 1.5 }}>Every game we have on Hudl for each team this season. New films are added Sunday and Wednesday nights.</div>
+            <BoxScores key={teamSlug || "first"} boxes={data.boxes} initial={teamSlug} />
+          </div>
+        ) : <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)" }}>{data ? "No opponent films yet." : "Loading…"}</div>
+      )}
+
+      {tab === "previews" && (
+        data && data.previews && Object.keys(data.previews).length > 0 ? (
+          <div>
+            <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", margin: "0 0 6px", lineHeight: 1.5 }}>Every Central League team: City of Basketball Love's preview article and our own short preview. Tap a team. Each one also shows at the top of that team's game reports.</div>
+            <Previews key={prevSlug || "none"} previews={data.previews} games={games} initial={prevSlug} />
+          </div>
+        ) : <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)" }}>{data ? "No previews yet." : "Loading…"}</div>
+      )}
+
+      {tab === "staff" && (
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+          <div style={card}>
+            <div style={label}>Games each coach is scouting</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 8, marginTop: 10 }}>
+              {staff.map((s) => (
+                <div key={s} style={{ border: `1px solid ${s === user ? "rgba(201,164,74,0.5)" : "rgba(255,255,255,0.1)"}`, borderRadius: 12, padding: "10px 12px" }}>
+                  <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 24, color: s === user ? "var(--gold)" : "#fff", lineHeight: 1 }}>{counts[s] || 0}</div>
+                  <div style={{ ...label, marginTop: 5, color: s === user ? "var(--gold)" : label.color }}>{s}{s === user ? " (you)" : ""}</div>
+                </div>
+              ))}
             </div>
           </div>
-        );
-      })}
-      {!rows.length && <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)" }}>{mine ? "Nothing assigned to you yet." : "No games to show."}</div>}
+          {isAdmin && (
+            <div style={card}>
+              <div style={label}>Staff and passwords</div>
+              <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", margin: "4px 0 10px" }}>Each coach signs in with their own password. Hand these out one to one. New code makes a fresh one; you can also type one in and Set it.</div>
+              <div style={{ display: "grid", gap: 8 }}>
+                {staffRows.map((c) => (
+                  <div key={c.name} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto auto auto", gap: 6, alignItems: "center" }}>
+                    <span style={{ fontFamily: SANS, fontSize: 15, color: c.name === user ? "var(--gold)" : "#fff" }}>{c.name}</span>
+                    <input style={{ ...input, padding: "7px 10px", fontFamily: OSW, letterSpacing: 1 }} value={setting[c.name] != null ? setting[c.name] : (c.code || "")} placeholder="no password yet" onChange={(e) => setSetting((p) => ({ ...p, [c.name]: e.target.value }))} />
+                    <button style={btn(false, true)} disabled={setting[c.name] == null || setting[c.name] === c.code} onClick={async () => { if (await staffAction({ action: "staff_set", name: c.name, code: setting[c.name] })) setSetting((p) => { const n = { ...p }; delete n[c.name]; return n; }); }}>Set</button>
+                    <button style={btn(false, true)} onClick={() => { if (window.confirm(`Give ${c.name} a new password? The old one stops working.`)) staffAction({ action: "staff_code", name: c.name }); }}>New</button>
+                    <button style={btn(false, true)} onClick={() => { if (window.confirm(`Remove ${c.name} from the staff list?`)) staffAction({ action: "staff_remove", name: c.name }); }}>x</button>
+                  </div>
+                ))}
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input style={input} value={newName} placeholder="Add a coach" maxLength={LIMITS.name} onChange={(e) => setNewName(e.target.value)} />
+                  <button style={btn(true, true)} disabled={!newName.trim()} onClick={async () => { if (await staffAction({ action: "staff_add", name: newName.trim() })) setNewName(""); }}>Add</button>
+                </div>
+                <div><button style={btn(false, true)} onClick={copyCodes}>Copy the list to share</button></div>
+              </div>
+            </div>
+          )}
+          {data && Array.isArray(data.signins) && <SignIns log={data.signins} staff={staff} />}
+        </div>
+      )}
       {pic && <PictureSheet pic={pic} onClose={() => setPic(null)} />}
     </div>
   );
@@ -791,11 +880,11 @@ export default function ScoutingPage() {
   };
   const user = me ? me.name : "";
   return (
-    <section id="scouting" style={{ background: "#0a0005", padding: "110px 5% 120px", minHeight: "100vh" }}>
+    <section id="scouting" style={{ background: "#0a0005", padding: me ? "84px 5% 120px" : "110px 5% 120px", minHeight: "100vh" }}>
       <div style={{ maxWidth: 760, margin: "0 auto" }}>
         <div className="section-label"><Spade size={14} color="#840036" /> Coach Tools</div>
-        <h2 className="section-title" style={{ fontSize: "clamp(40px,9vw,64px)" }}>Opponent<br /><span style={{ color: "var(--gold)" }}>Scouting</span></h2>
-        <div className="divider" />
+        {me ? <h2 className="section-title" style={{ fontSize: "clamp(28px,6vw,40px)", marginBottom: 0 }}>Opponent <span style={{ color: "var(--gold)" }}>Scouting</span></h2>
+          : <><h2 className="section-title" style={{ fontSize: "clamp(40px,9vw,64px)" }}>Opponent<br /><span style={{ color: "var(--gold)" }}>Scouting</span></h2><div className="divider" /></>}
         {!keyCode ? (
           <form onSubmit={unlock} style={{ marginTop: 26, display: "grid", gap: 12, maxWidth: 420 }}>
             <p style={{ fontFamily: SANS, fontSize: 14.5, color: "rgba(255,255,255,0.6)", lineHeight: 1.6, margin: 0 }}>Enter your scouting password. This phone will remember it.</p>
@@ -806,7 +895,7 @@ export default function ScoutingPage() {
         ) : !me ? (
           <div style={{ marginTop: 26, fontFamily: SANS, color: "rgba(255,255,255,0.5)" }}>Checking your password…</div>
         ) : (
-          <div style={{ marginTop: 22 }}>
+          <div style={{ marginTop: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
               <span style={{ ...label, color: "rgba(255,255,255,0.6)" }}>Signed in as <span style={{ color: "var(--gold)" }}>{user}</span></span>
               <button style={btn(false, true)} onClick={signOut}>Sign out</button>
