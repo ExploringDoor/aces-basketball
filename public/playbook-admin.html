@@ -1022,6 +1022,13 @@ body.assistant .coach-only,body.assistant [data-edit].btn,body.assistant [data-a
 <script>
 (function(){
 var KEY_STORE='dba_admin_key', DEMO=/[?&]demo=1/.test(location.search);
+/* Adam, 12/10/26: "I hate how I have to log in with my PW every single time". The password used to live only in
+   sessionStorage, which the phone wipes whenever the tab or the home screen app closes. Now it is remembered on this
+   device in the SAME spot Scouting and Practice plans use (one coach password for every coach tool, so signing in to
+   one signs in to all three). Log out forgets it. A password that stops working is forgotten on the next open. */
+var REMEMBER_KEY='aces-scouting-key';
+function rememberKey(k){ try{ if(k) localStorage.setItem(REMEMBER_KEY,k); else localStorage.removeItem(REMEMBER_KEY); }catch(e){} }
+function rememberedKey(){ try{ return localStorage.getItem(REMEMBER_KEY)||''; }catch(e){ return ''; } }
 var CATEGORIES=['Offense','Defense','Baseline out','Sideline out','Press break','Press','Late game','Special'];
 var S={ key:'', data:null, raw:null, role:'coach', team:'', tab:'plays', q:{plays:'',scout:''}, cat:{plays:'All',scout:'All'} };
 try{ S.team=sessionStorage.getItem('pb_admin_team')||''; }catch(e){}
@@ -2762,15 +2769,16 @@ window.addEventListener('beforeunload',function(e){ if(E&&E.dirty){ e.preventDef
 function showApp(){ $('loginWrap').classList.add('hide'); $('app').classList.remove('hide'); go((location.hash||'#plays').slice(1)); }
 $('loginForm').addEventListener('submit',function(e){
   e.preventDefault(); S.key=$('pw').value.trim(); S.offlineOk=false; var err=$('loginErr'); err.textContent='';
-  reload().then(function(){ try{ sessionStorage.setItem(KEY_STORE,S.key); }catch(x){} showApp(); }).catch(function(x){ err.textContent=x&&x.code==='auth'?'Wrong passcode.':errText(x); });
+  reload().then(function(){ try{ sessionStorage.setItem(KEY_STORE,S.key); }catch(x){} rememberKey(S.key); showApp(); }).catch(function(x){ err.textContent=x&&x.code==='auth'?'Wrong passcode.':errText(x); });
 });
-$('logoutBtn').addEventListener('click',function(){ S.key=''; S.offlineOk=false; try{ sessionStorage.removeItem(KEY_STORE); localStorage.removeItem(SNAP_KEY); localStorage.removeItem(HASH_KEY); }catch(e){}   /* audit 12/3: Log out also drops this device's offline copy of the book and the password check, so a shared iPad keeps nothing (unsent changes in the outbox stay) */ $('app').classList.add('hide'); $('loginWrap').classList.remove('hide'); $('pw').value=''; });
+$('logoutBtn').addEventListener('click',function(){ S.key=''; S.offlineOk=false; rememberKey(''); try{ sessionStorage.removeItem(KEY_STORE); localStorage.removeItem(SNAP_KEY); localStorage.removeItem(HASH_KEY); }catch(e){}   /* audit 12/3: Log out also drops this device's offline copy of the book and the password check, so a shared iPad keeps nothing (unsent changes in the outbox stay) */ $('app').classList.add('hide'); $('loginWrap').classList.remove('hide'); $('pw').value=''; });
 window.addEventListener('hashchange',function(){ if(!$('app').classList.contains('hide')) go(location.hash.slice(1)); });
 (function boot(){
   if('serviceWorker' in navigator&&!DEMO){ navigator.serviceWorker.register('/playbook-sw.js',{scope:'/playbook'}).catch(function(){}); }
   if(DEMO){ S.key='demo'; reload().then(showApp); return; }
   var k=''; try{ k=sessionStorage.getItem(KEY_STORE)||''; }catch(e){}
-  if(k){ S.key=k; reload().then(showApp).catch(function(){ S.key=''; }); }
+  if(!k) k=rememberedKey();
+  if(k){ S.key=k; reload().then(function(){ rememberKey(S.key); showApp(); }).catch(function(x){ S.key=''; if(x&&x.code==='auth'){ rememberKey(''); try{ sessionStorage.removeItem(KEY_STORE); }catch(e){} } }); }
 })();
 
 /* ── premade play library (window.PB_LIBRARY from /playbook-library.js) ── */
