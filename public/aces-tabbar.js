@@ -26,7 +26,7 @@
     ["History", [["Program History", "/history"], ["Championships", "/championships"], ["The Rafters", "/banners"], ["Every Season", "/seasons"],
       ["Aces vs. Chester", "/rivalry"], ["Head to Head", "/headtohead"], ["Central League", "/league"]]],
     ["People", [["1,000 Club", "/thousand"], ["Alumni", "/alumni"], ["Next Level", "/nextlevel"], ["Alumni Tracker", "/tracker"], ["Who Wore It", "/numbers"], ["Coaching Staff", "/coaching"], ["Hall of Fame", "/hof"]]],
-    ["More", [["Attitude Board", "/attitude/"], ["Free Throw Fundraiser", "/donate.html"], ["Team Playbook", "/playbook.html"], ["Clinics", "/clinics"], ["Photos", "/photos"], ["Videos", "/videos"],
+    ["More", [["Free Throw Fundraiser", "/donate.html"], ["Team Playbook", "/playbook.html"], ["Coach Scouting", "/scouting"], ["Clinics", "/clinics"], ["Photos", "/photos"], ["Videos", "/videos"],
       ["Follow Us", "/social"], ["Support the Aces", "/support"], ["Sponsors", "/sponsors"], ["Team Store", "/store"]]]
   ];
 

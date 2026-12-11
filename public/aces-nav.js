@@ -51,7 +51,7 @@
       { id: "social", label: "Follow Us" },
       { id: "shootathon", label: "Free Throw Fundraiser" },
       { id: "playbook", label: "Team Playbook" },
-      { id: "attitude", label: "Attitude Board" },
+      { id: "scouting", label: "Coach Scouting" },
       { id: "support", label: "Support the Aces" },
       { id: "sponsors", label: "Sponsors" },
       { id: "store", label: "Team Store", badge: "Soon" }
