@@ -356,7 +356,7 @@ function TeamProfile({ t }) {
 function sheetCourt(z, title) {
   const tot = Object.values(z).reduce((t, v) => t + v[1], 0) || 1;
   const fill = (k) => (z[k][1] ? `rgba(132,0,54,${(0.08 + Math.min(z[k][1] / tot, 0.5) * 1.1).toFixed(2)})` : "#fff");
-  const T = (x, y, k, name, fs = 13) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#111">${z[k][0]}-${z[k][1]}</text>${name ? `<text x="${x}" y="${y + 10}" text-anchor="middle" font-size="6.5" letter-spacing="1" fill="#555">${name}</text>` : ""}`;
+  const T = (x, y, k, name, fs = 16) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#111">${z[k][0]}-${z[k][1]}</text>${name ? `<text x="${x}" y="${y + 10}" text-anchor="middle" font-size="8" letter-spacing="1" fill="#444">${name}</text>` : ""}`;
   const arc = "M30,0 L30,70 A130,130 0 0 0 270,70 L270,0 Z";
   return `<div class="court"><div class="ct">${title}</div><svg viewBox="0 0 300 232" xmlns="http://www.w3.org/2000/svg" font-family="Arial,Helvetica,sans-serif">
 <rect x="0" y="0" width="300" height="232" fill="#fff"/><rect x="0" y="70" width="95" height="162" fill="${fill("wing3")}"/><rect x="205" y="70" width="95" height="162" fill="${fill("wing3")}"/><rect x="95" y="70" width="110" height="162" fill="${fill("top3")}"/>
@@ -365,7 +365,7 @@ function sheetCourt(z, title) {
 <rect x="108" y="0" width="84" height="112" fill="#fff"/><rect x="108" y="0" width="84" height="112" fill="${fill("paint")}" stroke="#333" stroke-width="1.2"/>
 <circle cx="150" cy="24" r="27" fill="#fff"/><circle cx="150" cy="24" r="27" fill="${fill("rim")}" stroke="#333" stroke-width="1.2"/>
 <rect x="0.6" y="0.6" width="298.8" height="230.8" fill="none" stroke="#333" stroke-width="1.2"/>
-${T(150, 24, "rim", "RIM")}${T(150, 80, "paint", "PAINT")}${T(150, 134, "mid", "MID RANGE")}${T(150, 192, "top3", "TOP 3")}${T(48, 170, "wing3", "WING 3s")}${T(252, 170, "wing3", "WING 3s")}${T(15, 30, "corner3", "", 9.5)}${T(285, 30, "corner3", "", 9.5)}
+${T(150, 24, "rim", "RIM")}${T(150, 80, "paint", "PAINT")}${T(150, 134, "mid", "MID RANGE")}${T(150, 192, "top3", "TOP 3")}${T(48, 170, "wing3", "WING 3s")}${T(252, 170, "wing3", "WING 3s")}${T(15, 30, "corner3", "", 10.5)}${T(285, 30, "corner3", "", 10.5)}
 </svg></div>`;
 }
 function sheetHtml(t, game, coachKeys) {
@@ -389,8 +389,8 @@ function sheetHtml(t, game, coachKeys) {
 <style>@page{size:letter;margin:0.4in}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:18px;font-size:11.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #840036;padding-bottom:6px}h1{font-size:23px;margin:0}h1 span{color:#840036}.when{color:#444;font-size:12px;margin-top:3px}.tag{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#555;text-align:right}
 h2{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#840036;border-bottom:1.5px solid #c9a44a;padding-bottom:3px;margin:12px 0 5px}
-ol{margin:0;padding-left:18px}li{margin:2px 0;font-size:12.5px}table{width:100%;border-collapse:collapse}th{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#555;text-align:center;padding:3px 4px;border-bottom:1px solid #999}td{padding:3.5px 4px;border-bottom:1px solid #ddd;text-align:center}td:nth-child(2),th:nth-child(2){text-align:left}.n{font-weight:700;color:#840036}.nt{text-align:left;font-size:10.5px;color:#333}.r{text-align:right}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cols3{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px}.plain td{text-align:left}.plain td.r{text-align:right}.plain td:first-child{text-align:left}
+ol{margin:0;padding-left:18px}li{margin:2px 0;font-size:12.5px}table{width:100%;border-collapse:collapse}th{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#555;text-align:center;padding:3px 4px;border-bottom:1px solid #999}td{padding:3.5px 4px;border-bottom:1px solid #ddd;text-align:center}td:nth-child(2),th:nth-child(2){text-align:left}.n{font-weight:700;color:#840036}.nt{text-align:left;font-size:10.5px;color:#333}.r{text-align:right;white-space:nowrap}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cols3{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px}.plain td{text-align:left}.plain td.r{text-align:right;white-space:nowrap}.plain td:first-child{text-align:left}
 .court{text-align:center}.court svg{width:100%;max-width:215px}.ct{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#555;margin-bottom:3px}.courts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .foot{margin-top:10px;font-size:9.5px;color:#666}.keys2{background:#f7f1f3;border-left:4px solid #840036;padding:6px 10px}
 @media print{body{margin:0}}</style></head><body>
