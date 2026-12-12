@@ -351,7 +351,60 @@ function TeamProfile({ t }) {
     </div>
   );
 }
-function BoxScores({ boxes, initial }) {
+// One page to print for the locker room or the bus: everything the film says about one opponent.
+// Opens in its own window and prints (same way the coach's report prints). Light page, black ink.
+function sheetCourt(z, title) {
+  const tot = Object.values(z).reduce((t, v) => t + v[1], 0) || 1;
+  const fill = (k) => (z[k][1] ? `rgba(132,0,54,${(0.08 + Math.min(z[k][1] / tot, 0.5) * 1.1).toFixed(2)})` : "#fff");
+  const T = (x, y, k, name, fs = 13) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#111">${z[k][0]}-${z[k][1]}</text>${name ? `<text x="${x}" y="${y + 10}" text-anchor="middle" font-size="6.5" letter-spacing="1" fill="#555">${name}</text>` : ""}`;
+  const arc = "M30,0 L30,70 A130,130 0 0 0 270,70 L270,0 Z";
+  return `<div class="court"><div class="ct">${title}</div><svg viewBox="0 0 300 232" xmlns="http://www.w3.org/2000/svg" font-family="Arial,Helvetica,sans-serif">
+<rect x="0" y="0" width="300" height="232" fill="#fff"/><rect x="0" y="70" width="95" height="162" fill="${fill("wing3")}"/><rect x="205" y="70" width="95" height="162" fill="${fill("wing3")}"/><rect x="95" y="70" width="110" height="162" fill="${fill("top3")}"/>
+<rect x="0" y="0" width="30" height="70" fill="${fill("corner3")}"/><rect x="270" y="0" width="30" height="70" fill="${fill("corner3")}"/>
+<path d="${arc}" fill="#fff"/><path d="${arc}" fill="${fill("mid")}" stroke="#333" stroke-width="1.2"/>
+<rect x="108" y="0" width="84" height="112" fill="#fff"/><rect x="108" y="0" width="84" height="112" fill="${fill("paint")}" stroke="#333" stroke-width="1.2"/>
+<circle cx="150" cy="24" r="27" fill="#fff"/><circle cx="150" cy="24" r="27" fill="${fill("rim")}" stroke="#333" stroke-width="1.2"/>
+<rect x="0.6" y="0.6" width="298.8" height="230.8" fill="none" stroke="#333" stroke-width="1.2"/>
+${T(150, 24, "rim", "RIM")}${T(150, 80, "paint", "PAINT")}${T(150, 134, "mid", "MID RANGE")}${T(150, 192, "top3", "TOP 3")}${T(48, 170, "wing3", "WING 3s")}${T(252, 170, "wing3", "WING 3s")}${T(15, 30, "corner3", "", 9.5)}${T(285, 30, "corner3", "", 9.5)}
+</svg></div>`;
+}
+function sheetHtml(t, game, coachKeys) {
+  const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const m = t.sum || { n: t.games.length, for: [], ag: [], keys: [], lineups: [], pairs: [], zf: null, za: null, pace: 0 };
+  const n = m.n || 1, f = m.for, a = m.ag;
+  const wins = t.games.filter((g) => g.sf > g.sa).length;
+  const when = game ? `${dayLabel(game)} · ${game.time} · ${game.home ? "Kobe Bryant Gymnasium" : (game.venue || "Away")}` : "";
+  const li = (arr) => arr.map((k) => `<li>${esc(k)}</li>`).join("");
+  const cmp = f.length ? [["Points a game", per(f[0], n), per(a[0], n)], ["Field goals", `${f[1]}-${f[2]}`, `${a[1]}-${a[2]}`], ["3 pointers", `${f[3]}-${f[4]}`, `${a[3]}-${a[4]}`], ["Free throws", `${f[5]}-${f[6]}`, `${a[5]}-${a[6]}`],
+    ["Rebounds a game", per(f[7] + f[8], n), per(a[7] + a[8], n)], ["Off. rebounds a game", per(f[7], n), per(a[7], n)], ["Assists a game", per(f[9], n), per(a[9], n)], ["Steals a game", per(f[10], n), per(a[10], n)], ["Turnovers a game", per(f[12], n), per(a[12], n)]] : [];
+  const players = t.players.slice(0, 11).map((r) => {
+    const gp = r[16] || 1, x = r[18];
+    return `<tr><td class="n">${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td>${r[16]}</td><td><b>${per(r[2], gp)}</b></td><td>${r[3]}-${r[4]}</td><td>${r[5]}-${r[6]}</td><td>${r[7]}-${r[8]}</td><td>${per(r[9] + r[10], gp)}</td><td>${per(r[11], gp)}</td><td>${per(r[12], gp)}</td><td>${per(r[14], gp)}</td><td class="nt">${x ? esc(playerTags(r, x).join(". ")) : ""}</td></tr>`;
+  }).join("");
+  const short = (x) => { const w = x.split(" "); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : x; };
+  const fives = (m.lineups || []).map((l) => `<tr><td>${esc(l.p.map(short).join(", "))}</td><td class="r"><b>${l.pf}-${l.pa}</b></td><td class="r">${l.poss} poss.</td></tr>`).join("");
+  const pairs = (m.pairs || []).map(([x, y, c]) => `<tr><td>${esc(x)} to ${esc(y)}</td><td class="r"><b>${c}</b> assists</td></tr>`).join("");
+  const games = t.games.map((g) => `<tr><td>${esc(g.d)}</td><td>${esc(g.opp || "Opponent")}</td><td class="r"><b>${g.sf > g.sa ? "W" : "L"} ${g.sf}-${g.sa}</b></td></tr>`).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Scout sheet: ${esc(t.team)}</title>
+<style>@page{size:letter;margin:0.4in}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:18px;font-size:11.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #840036;padding-bottom:6px}h1{font-size:23px;margin:0}h1 span{color:#840036}.when{color:#444;font-size:12px;margin-top:3px}.tag{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#555;text-align:right}
+h2{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#840036;border-bottom:1.5px solid #c9a44a;padding-bottom:3px;margin:12px 0 5px}
+ol{margin:0;padding-left:18px}li{margin:2px 0;font-size:12.5px}table{width:100%;border-collapse:collapse}th{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#555;text-align:center;padding:3px 4px;border-bottom:1px solid #999}td{padding:3.5px 4px;border-bottom:1px solid #ddd;text-align:center}td:nth-child(2),th:nth-child(2){text-align:left}.n{font-weight:700;color:#840036}.nt{text-align:left;font-size:10.5px;color:#333}.r{text-align:right}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cols3{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px}.plain td{text-align:left}.plain td.r{text-align:right}.plain td:first-child{text-align:left}
+.court{text-align:center}.court svg{width:100%;max-width:215px}.ct{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#555;margin-bottom:3px}.courts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.foot{margin-top:10px;font-size:9.5px;color:#666}.keys2{background:#f7f1f3;border-left:4px solid #840036;padding:6px 10px}
+@media print{body{margin:0}}</style></head><body>
+<div class="top"><div><h1>Lower Merion <span>${game ? (game.home || game.neutral ? "vs" : "at") : "vs"} ${esc(t.team)}</span></h1><div class="when">${esc(when)}</div></div><div class="tag">Film scout sheet<br>${m.n} game${m.n === 1 ? "" : "s"} on Hudl · ${wins}-${t.games.length - wins}</div></div>
+${m.keys && m.keys.length ? `<h2>What the film says</h2><div class="keys2"><ol>${li(m.keys)}</ol></div>` : ""}
+${coachKeys && coachKeys.length ? `<h2>Our keys to the game</h2><ol>${li(coachKeys)}</ol>` : ""}
+<h2>Their players</h2><table><tr><th>#</th><th>Player</th><th>GP</th><th>PPG</th><th>FG</th><th>3PT</th><th>FT</th><th>REB</th><th>AST</th><th>STL</th><th>TO</th><th style="text-align:left">Notes</th></tr>${players}</table>
+<div class="cols" style="margin-top:2px"><div><h2>Team numbers</h2><table class="plain"><tr><th style="text-align:left"></th><th style="text-align:right">Them</th><th style="text-align:right">Opponents</th></tr>${cmp.map(([k, x, y]) => `<tr><td>${k}</td><td class="r"><b>${x}</b></td><td class="r">${y}</td></tr>`).join("")}</table></div>
+<div><h2>Shot maps, made-tried</h2><div class="courts">${m.zf ? sheetCourt(m.zf, "Their shots") : ""}${m.za ? sheetCourt(m.za, "Shots they give up") : ""}</div></div></div>
+<div class="cols3">${fives ? `<div><h2>Fives they play most</h2><table class="plain">${fives}</table></div>` : "<div></div>"}${pairs ? `<div><h2>Who finds who</h2><table class="plain">${pairs}</table></div>` : "<div></div>"}<div><h2>Games on film</h2><table class="plain">${games}</table></div></div>
+<div class="foot">From the films on our Hudl this season. Shooting is made-tried. Rebounds, assists, steals and turnovers are per game. Coaches only.</div>
+<script>window.onload=function(){setTimeout(function(){window.print()},250)}</script></body></html>`;
+}
+function BoxScores({ boxes, initial, onSheet }) {
   const [pick, setPick] = useState(null);
   const [slug, setSlug] = useState(initial || (boxes.teams[0] ? boxes.teams[0].slug : ""));
   const t = boxes.teams.find((x) => x.slug === slug) || boxes.teams[0];
@@ -377,6 +430,7 @@ function BoxScores({ boxes, initial }) {
           <div style={{ fontFamily: OSW, fontSize: 20, textTransform: "uppercase", letterSpacing: 1 }}>{t.team}</div>
           <div style={label}>{t.games.length} game{t.games.length === 1 ? "" : "s"} on Hudl · {wins}-{t.games.length - wins} in them</div>
         </div>
+        {onSheet && <button style={{ ...btn(true, true), marginLeft: "auto", flexShrink: 0 }} onClick={() => onSheet(t)}>Print scout sheet</button>}
       </div>
       <TeamProfile key={t.slug} t={t} />
       <div style={label}>Top scorers · tap for a profile</div>
@@ -500,6 +554,17 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const boxFor = (g) => boxTeams.find((t) => t.slug === g.slug || t.team.toLowerCase() === String(g.opp).toLowerCase());
   const prevFor = (g) => (data && data.previews && data.previews[g.slug] ? g.slug : "");
   const openReport = (g) => onOpen(g, games.filter((x) => x.slug === g.slug && x.key !== g.key && data && data.reports && data.reports[x.key]));
+  // The scout sheet for one team: the next game against them (or the last one) heads the page, and the
+  // coaches' own keys from that game's report ride along when there are any.
+  const printSheet = async (t) => {
+    const w = window.open("", "_blank");
+    if (!w) { setErr("Allow pop-ups to print the scout sheet."); return; }
+    const vs = games.filter((g) => g.slug === t.slug || String(g.opp).toLowerCase() === t.team.toLowerCase());
+    const game = vs.find((g) => !g.past) || vs[vs.length - 1] || null;
+    let keys = [];
+    try { if (game && data && data.reports && data.reports[game.key]) { const d = await api(keyCode, user, null, `?opp=${encodeURIComponent(game.key)}`); keys = ((d.report && d.report.keys) || []).filter(Boolean); } } catch { /* the sheet prints without them */ }
+    w.document.open(); w.document.write(sheetHtml(t, game, keys)); w.document.close();
+  };
   const goTeam = (slug) => { setTeamSlug(slug); setTab("teams"); };
   const goPrev = (slug) => { setPrevSlug(slug); setTab("previews"); };
   const TABS = [["games", "Games"], ["teams", "Teams"], ["previews", "Previews"], ["staff", "Staff"]];
@@ -534,6 +599,8 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
             <button style={{ ...btn(true), padding: "13px 12px" }} onClick={() => openReport(nextGame)}>Scouting report</button>
             {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => goTeam(boxFor(nextGame).slug)}>Their players and box scores</button>}
             {prevFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => goPrev(prevFor(nextGame))}>Season preview</button>}
+            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => printSheet(boxFor(nextGame))}>Print scout sheet</button>}
+
           </div>
         </div>
       )}
@@ -602,7 +669,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
         boxTeams.length > 0 ? (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
             <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", lineHeight: 1.5 }}>Every game we have on Hudl for each team this season. New films are added Sunday and Wednesday nights.</div>
-            <BoxScores key={teamSlug || "first"} boxes={data.boxes} initial={teamSlug} />
+            <BoxScores key={teamSlug || "first"} boxes={data.boxes} initial={teamSlug} onSheet={printSheet} />
           </div>
         ) : <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)" }}>{data ? "No opponent films yet." : "Loading…"}</div>
       )}
