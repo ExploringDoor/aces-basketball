@@ -716,11 +716,11 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
               <Keys keys={boxFor(nextGame).sum.keys.slice(0, 3)} />
             </div>
           )}
-          <div className="sc-hero-btns" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 16 }}>
+          <div className="sc-hero-btns" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 16 }}>
             <button style={{ ...btn(true), padding: "13px 12px" }} onClick={() => openReport(nextGame)}>Scouting report</button>
-            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => goTeam(boxFor(nextGame).slug)}>Their players and box scores</button>}
-            {prevFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => goPrev(prevFor(nextGame))}>Season preview</button>}
-            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => printSheet(boxFor(nextGame))}>Print scout sheet</button>}
+            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => goTeam(boxFor(nextGame).slug)}>Players and box scores</button>}
+            {prevFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => goPrev(prevFor(nextGame))}>Season preview</button>}
+            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => printSheet(boxFor(nextGame))}>Print scout sheet</button>}
 
           </div>
         </div>
@@ -772,7 +772,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
                     </div>
                     {(boxFor(g) || prevFor(g)) && (
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-                        {boxFor(g) && <button style={btn(false, true)} onClick={() => goTeam(boxFor(g).slug)}>Their players and box scores</button>}
+                        {boxFor(g) && <button style={btn(false, true)} onClick={() => goTeam(boxFor(g).slug)}>Players and box scores</button>}
                         {prevFor(g) && <button style={btn(false, true)} onClick={() => goPrev(prevFor(g))}>Season preview</button>}
                       </div>
                     )}
