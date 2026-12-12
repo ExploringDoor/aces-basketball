@@ -153,7 +153,7 @@ export function buildBoxEmail({ team, game, box, oppNames = {}, updated = false,
   const scrim = game.type === 'scrimmage', practice = game.type === 'practice';
   const res = us > them ? 'W' : us < them ? 'L' : 'T';
   const where = game.loc === 'away' ? 'at' : 'vs';
-  const M = '#840036', G = '#c9a44a';
+  const M = '#6e1423', G = '#c9a44a';
   const subject = `${updated ? 'Updated box score' : 'Box score'}: Aces ${us}, ${opp} ${them}${scrim ? ' (scrimmage)' : practice ? ' (practice)' : ` (${res})`}`;
   const th = (t, al = 'center') => `<th style="font:700 10px Arial,Helvetica,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:#666;text-align:${al};padding:6px 4px;border-bottom:1px solid #999;white-space:nowrap">${t}</th>`;
   const td = (t, al = 'center', extra = '') => `<td style="font:13px Arial,Helvetica,sans-serif;color:#111;text-align:${al};padding:6px 4px;border-bottom:1px solid #e5e5e5;white-space:nowrap;${extra}">${t}</td>`;
@@ -189,13 +189,13 @@ export function buildBoxEmail({ team, game, box, oppNames = {}, updated = false,
   const kicker = [scrim ? 'Scrimmage' : practice ? 'Practice' : 'Final', longDate(game.date), `${where} ${opp}`].join(' · ');
   const leaders = box.rows.filter((r) => r.key !== 'team').slice().sort((a, b) => b.t.pts - a.t.pts).slice(0, 3).filter((r) => r.t.pts > 0).map((r) => `${esc(r.name)} ${r.t.pts}`).join(', ');
   const anyOppNames = box.oppRows.some((o) => o.onum && oppNames[o.onum]);
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#efe9eb"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe9eb"><tr><td align="center" style="padding:16px 6px">
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#ececec"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ececec"><tr><td align="center" style="padding:16px 6px">
 <table role="presentation" width="700" cellpadding="0" cellspacing="0" style="width:100%;max-width:700px;background:#ffffff;border-radius:10px;overflow:hidden">
 <tr><td style="background:${M};padding:20px 18px;border-bottom:5px solid ${G}">
 <div style="font:700 12px Arial,Helvetica,sans-serif;letter-spacing:3px;text-transform:uppercase;color:${G}">${updated ? 'Updated box score' : 'Box score'}</div>
-<div style="font:700 30px Arial,Helvetica,sans-serif;color:#ffffff;margin-top:6px">Aces ${us}, ${esc(opp)} ${them}${scrim || practice ? '' : ` <span style="color:${res === 'W' ? '#7ee2a1' : res === 'L' ? '#ffb4ab' : '#fff'}">${res}</span>`}</div>
-<div style="font:14px Arial,Helvetica,sans-serif;color:#f1dfe6;margin-top:6px">${esc(kicker)}</div>
-${leaders ? `<div style="font:13px Arial,Helvetica,sans-serif;color:#e5c9d3;margin-top:4px">Leading scorers: ${leaders}</div>` : ''}
+<div style="font:700 30px Arial,Helvetica,sans-serif;color:#ffffff;margin-top:6px">Aces ${us}, ${esc(opp)} ${them}${scrim || practice ? '' : ` <span style="color:${res === 'W' ? '#7ee2a1' : res === 'L' ? '#ff9f94' : '#fff'}">${res}</span>`}</div>
+<div style="font:14px Arial,Helvetica,sans-serif;color:#ffffff;margin-top:6px">${esc(kicker)}</div>
+${leaders ? `<div style="font:13px Arial,Helvetica,sans-serif;color:#d9d9d9;margin-top:4px">Leading scorers: ${leaders}</div>` : ''}
 ${updated ? '<div style="font:13px Arial,Helvetica,sans-serif;color:#ffe08a;margin-top:6px">The game was reopened and finalized again. These are the corrected numbers.</div>' : ''}</td></tr>
 ${qTable ? h2('By quarter') + block(qTable) : ''}
 ${h2(usName)}${block(ourTable)}

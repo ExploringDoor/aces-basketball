@@ -107,7 +107,7 @@ export function buildScoutEmail({ game, team, us, coachKeys = [], site = 'https:
   const whenParts = [game.date, game.time, game.home ? 'Kobe Bryant Gymnasium' : game.venue].filter(Boolean);
   const when = whenParts.join(', ');
   const subject = `Scouting report: ${team.team}, ${game.date}${game.time ? ` ${game.time}` : ''}`;
-  const M = '#840036', G = '#c9a44a';
+  const M = '#6e1423', G = '#c9a44a';
   const h2 = (t) => `<tr><td style="padding:22px 24px 8px"><div style="font:700 12px Arial,Helvetica,sans-serif;letter-spacing:2px;text-transform:uppercase;color:${M};border-bottom:2px solid ${G};padding-bottom:5px">${esc(t)}</div></td></tr>`;
   const block = (inner) => `<tr><td style="padding:0 24px">${inner}</td></tr>`;
   const ol = (arr) => `<ol style="margin:4px 0 0;padding-left:22px;font:15px/1.5 Arial,Helvetica,sans-serif;color:#111">${arr.map((k) => `<li style="margin:3px 0">${esc(k)}</li>`).join('')}</ol>`;
@@ -121,10 +121,18 @@ export function buildScoutEmail({ game, team, us, coachKeys = [], site = 'https:
     `<tr>${td(`${r.us}${r.usSub ? `<div style="font-size:11px;color:#777;font-weight:400">${r.usSub}</div>` : ''}`, 'center', r.edge === 1 ? win : '')}${td(esc(r.name), 'center', 'color:#555;font-size:12px;white-space:normal;')}${td(`${r.them}${r.themSub ? `<div style="font-size:11px;color:#777;font-weight:400">${r.themSub}</div>` : ''}`, 'center', r.edge === -1 ? win : '')}</tr>`).join('')}</table>
 <div style="font:12px Arial,Helvetica,sans-serif;color:#666;margin-top:6px">Edges: Aces ${ours}, ${esc(team.team)} ${theirs}. The shaded number is the better one. Aces numbers are our ${us.n} real game${us.n === 1 ? '' : 's'} on film, no scrimmages.</div>` : '';
 
-  const players = team.players.slice(0, 12).map((r) => {
+  // Two narrow tables, so the email reads on a phone without zooming: scoring and shooting (with the
+  // notes under each name), then rebounds and the rest.
+  const shortNm = (nm) => { const w = String(nm || '').trim().split(/\s+/); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(' ')}` : w[0] || ''; };
+  const top12 = team.players.slice(0, 12);
+  const players = top12.map((r) => {
     const gp = r[16] || 1, x = r[18] || null, tags = playerTags(r, x), ly = x && x.ly;
     const notes = [tags.join('. '), ly && ly[0] >= 5 ? `Last season: ${per(ly[1], ly[0])} points a game in ${ly[0]} games` : ''].filter(Boolean).join('. ');
-    return `<tr>${td(`<b style="color:${M}">${esc(r[0])}</b>`)}${td(`<b>${esc(r[1])}</b>${notes ? `<div style="font-size:11.5px;color:#555;margin-top:2px;white-space:normal">${esc(notes)}</div>` : ''}`, 'left', 'white-space:normal;')}${td(r[16])}${td(`<b>${per(r[2], gp)}</b>`)}${td(`${r[3]}-${r[4]}`)}${td(`${r[5]}-${r[6]}`)}${td(`${r[7]}-${r[8]}`)}${td(per(r[9] + r[10], gp))}${td(per(r[11], gp))}${td(per(r[12], gp))}${td(per(r[14], gp))}</tr>`;
+    return `<tr>${td(`<b style="color:${M}">${esc(r[0])}</b> <b>${esc(r[1])}</b>${notes ? `<div style="font-size:11.5px;color:#555;margin-top:2px;white-space:normal">${esc(notes)}</div>` : ''}`, 'left', 'white-space:normal;')}${td(r[16])}${td(`<b>${per(r[2], gp)}</b>`)}${td(`${r[3]}-${r[4]}`)}${td(`${r[5]}-${r[6]}`)}${td(`${r[7]}-${r[8]}`)}</tr>`;
+  }).join('');
+  const players2 = top12.map((r) => {
+    const gp = r[16] || 1;
+    return `<tr>${td(`<b style="color:${M}">${esc(r[0])}</b> ${esc(shortNm(r[1]))}`, 'left', 'white-space:normal;')}${td(per(r[9] + r[10], gp))}${td(per(r[9], gp))}${td(per(r[11], gp))}${td(per(r[12], gp))}${td(per(r[14], gp))}</tr>`;
   }).join('');
   const zoneTable = m.zf ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('Area', 'left')}${th('Their shots')}${th('Shots they give up')}</tr>${ZONES.map(([k, name]) =>
     `<tr>${td(name, 'left')}${td(`<b>${m.zf[k][0]}-${m.zf[k][1]}</b>`)}${td(m.za ? `${m.za[k][0]}-${m.za[k][1]}` : '')}</tr>`).join('')}</table>` : '';
@@ -170,18 +178,18 @@ export function buildScoutEmail({ game, team, us, coachKeys = [], site = 'https:
   const notes = matchupNotes(us, m);
   const tbl = (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>`;
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#efe9eb"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe9eb"><tr><td align="center" style="padding:18px 8px">
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#ececec"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ececec"><tr><td align="center" style="padding:18px 8px">
 <table role="presentation" width="680" cellpadding="0" cellspacing="0" style="width:100%;max-width:680px;background:#ffffff;border-radius:10px;overflow:hidden">
 <tr><td style="background:${M};padding:22px 24px;border-bottom:5px solid ${G}">
 <div style="font:700 12px Arial,Helvetica,sans-serif;letter-spacing:3px;text-transform:uppercase;color:${G}">Game day scouting report</div>
-<div style="font:700 30px Arial,Helvetica,sans-serif;color:#ffffff;margin-top:6px">Lower Merion ${where} ${esc(team.team)}</div>
-<div style="font:15px Arial,Helvetica,sans-serif;color:#f1dfe6;margin-top:6px">${esc(when)}</div>
-<div style="font:13px Arial,Helvetica,sans-serif;color:#e5c9d3;margin-top:4px">${m.n} game${m.n === 1 ? '' : 's'} of theirs on film, ${wins}-${team.games.length - wins} in them</div></td></tr>
+<div style="font:700 26px/1.2 Arial,Helvetica,sans-serif;color:#ffffff;margin-top:6px">Lower Merion ${where} ${esc(team.team)}</div>
+<div style="font:15px Arial,Helvetica,sans-serif;color:#ffffff;margin-top:6px">${esc(when)}</div>
+<div style="font:13px Arial,Helvetica,sans-serif;color:#d9d9d9;margin-top:4px">${m.n} game${m.n === 1 ? '' : 's'} of theirs on film, ${wins}-${team.games.length - wins} in them</div></td></tr>
 ${m.keys && m.keys.length ? h2('What the film says') + block(ol(m.keys)) : ''}
 ${coachKeys.length ? h2('Our keys to the game') + block(ol(coachKeys)) : ''}
 ${cmpHtml ? h2('Us vs them') + block(cmpHtml) : ''}
 ${notes.length ? h2('Matchups to watch') + block(notes.map(([h, t]) => `<div style="border-left:3px solid ${G};padding-left:10px;margin:8px 0"><div style="font:700 12px Arial,Helvetica,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#111">${esc(h)}</div><div style="font:14px/1.45 Arial,Helvetica,sans-serif;color:#333">${esc(t)}</div></div>`).join('')) : ''}
-${h2('Their players')}${block(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('#')}${th('Player', 'left')}${th('GP')}${th('PPG')}${th('FG')}${th('3PT')}${th('FT')}${th('REB')}${th('AST')}${th('STL')}${th('TO')}</tr>${players}</table><div style="font:12px Arial,Helvetica,sans-serif;color:#666;margin-top:6px">Shooting is made-tried over all their games on film. Rebounds, assists, steals and turnovers are per game.</div>`)}
+${h2('Their players')}${block(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('Player', 'left')}${th('GP')}${th('PPG')}${th('FG')}${th('3PT')}${th('FT')}</tr>${players}</table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:14px"><tr>${th('Per game', 'left')}${th('REB')}${th('OREB')}${th('AST')}${th('STL')}${th('TO')}</tr>${players2}</table><div style="font:12px Arial,Helvetica,sans-serif;color:#666;margin-top:6px">Shooting is made-tried over all their games on film. Rebounds, assists, steals and turnovers are per game.</div>`)}
 ${teamNums ? h2('Their team numbers') + block(teamNums) : ''}
 ${zoneTable ? h2('Where the shots come from, made-tried') + block(zoneTable) : ''}
 ${fives ? h2('Fives they play most') + block(tbl(fives) + '<div style="font:12px Arial,Helvetica,sans-serif;color:#666;margin-top:6px">The score is with that group on the floor.</div>') : ''}
