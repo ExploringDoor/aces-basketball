@@ -523,7 +523,7 @@ function Leaders({ boxes, onPick }) {
     </div>
   );
 }
-function BoxScores({ boxes, initial, onSheet, initialPick }) {
+function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
   const [pick, setPick] = useState(initialPick || null);
   const [slug, setSlug] = useState(initial || (boxes.teams[0] ? boxes.teams[0].slug : ""));
   const t = boxes.teams.find((x) => x.slug === slug) || boxes.teams[0];
@@ -549,7 +549,12 @@ function BoxScores({ boxes, initial, onSheet, initialPick }) {
           <div style={{ fontFamily: OSW, fontSize: 20, textTransform: "uppercase", letterSpacing: 1 }}>{t.team}</div>
           <div style={label}>{t.games.length} game{t.games.length === 1 ? "" : "s"} on Hudl · {wins}-{t.games.length - wins} in them</div>
         </div>
-        {onSheet && <button style={{ ...btn(true, true), marginLeft: "auto", flexShrink: 0 }} onClick={() => onSheet(t)}>Print scout sheet</button>}
+        {onSheet && (
+          <div style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {onPicture && <button style={btn(true, true)} onClick={() => onPicture(t)}>Save as picture</button>}
+            <button style={btn(false, true)} onClick={() => onSheet(t)}>Print</button>
+          </div>
+        )}
       </div>
       <TeamProfile key={t.slug} t={t} us={boxes.us} />
       <div style={label}>Top scorers · tap for a profile</div>
@@ -677,14 +682,23 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const openReport = (g) => onOpen(g, games.filter((x) => x.slug === g.slug && x.key !== g.key && data && data.reports && data.reports[x.key]));
   // The scout sheet for one team: the next game against them (or the last one) heads the page, and the
   // coaches' own keys from that game's report ride along when there are any.
-  const printSheet = async (t) => {
-    const w = window.open("", "_blank");
-    if (!w) { setErr("Allow pop-ups to print the scout sheet."); return; }
+  const sheetParts = async (t) => {
     const vs = games.filter((g) => g.slug === t.slug || String(g.opp).toLowerCase() === t.team.toLowerCase());
     const game = vs.find((g) => !g.past) || vs[vs.length - 1] || null;
     let keys = [];
-    try { if (game && data && data.reports && data.reports[game.key]) { const d = await api(keyCode, user, null, `?opp=${encodeURIComponent(game.key)}`); keys = ((d.report && d.report.keys) || []).filter(Boolean); } } catch { /* the sheet prints without them */ }
+    try { if (game && data && data.reports && data.reports[game.key]) { const d = await api(keyCode, user, null, `?opp=${encodeURIComponent(game.key)}`); keys = ((d.report && d.report.keys) || []).filter(Boolean); } } catch { /* the sheet goes without them */ }
+    return { game, keys };
+  };
+  const printSheet = async (t) => {
+    const w = window.open("", "_blank");
+    if (!w) { setErr("Allow pop-ups to print the scout sheet."); return; }
+    const { game, keys } = await sheetParts(t);
     w.document.open(); w.document.write(sheetHtml(t, game, keys)); w.document.close();
+  };
+  const pictureSheet = async (t) => {
+    setErr("");
+    try { const { game, keys } = await sheetParts(t); setPic(await sheetPicture(t, game, keys)); }
+    catch { setErr("Couldn't make the picture. Try again."); }
   };
   const goTeam = (slug) => { setTeamSlug(slug); setLeadPick(null); setTeamView("team"); setTab("teams"); };
   const goPrev = (slug) => { setPrevSlug(slug); setTab("previews"); };
@@ -721,6 +735,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
             {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => goTeam(boxFor(nextGame).slug)}>Players and box scores</button>}
             {prevFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => goPrev(prevFor(nextGame))}>Season preview</button>}
             {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => printSheet(boxFor(nextGame))}>Print scout sheet</button>}
+            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => pictureSheet(boxFor(nextGame))}>Scout sheet as a picture</button>}
 
           </div>
         </div>
@@ -796,7 +811,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
             </div>
             {teamView === "leaders"
               ? <Leaders boxes={data.boxes} onPick={(slug, r) => { setTeamSlug(slug); setLeadPick(r); setTeamView("team"); }} />
-              : <BoxScores key={(teamSlug || "first") + (leadPick ? leadPick[0] + leadPick[1] : "")} boxes={data.boxes} initial={teamSlug} onSheet={printSheet} initialPick={leadPick} />}
+              : <BoxScores key={(teamSlug || "first") + (leadPick ? leadPick[0] + leadPick[1] : "")} boxes={data.boxes} initial={teamSlug} onSheet={printSheet} onPicture={pictureSheet} initialPick={leadPick} />}
           </div>
         ) : <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)" }}>{data ? "No opponent films yet." : "Loading…"}</div>
       )}
@@ -921,11 +936,125 @@ async function boardPicture(rows, asg, { mine, hidePlayed }) {
   return { url: URL.createObjectURL(blob), file: new File([blob], `aces-scouting-${day}.png`, { type: "image/png" }) };
 }
 
+// The scout sheet as one tall PNG for the phone (Adam, 12/11: "a Save as picture version of the sheet
+// that coaches can text to each other"). Drawn on a canvas like the board picture, dark like the board.
+async function sheetPicture(t, game, coachKeys) {
+  try { await Promise.all([document.fonts.load("600 30px Oswald"), document.fonts.load("400 26px 'Source Sans 3'")]); } catch { /* system fonts */ }
+  const logo = await loadImg(teamLogos[t.team]);
+  const m = t.sum || { n: t.games.length, for: [], ag: [], keys: [], zf: null };
+  const n = m.n || 1, f = m.for || [], a = m.ag || [];
+  const W = 1080, PAD = 48, MAXH = 5200;
+  const c = document.createElement("canvas"); c.width = W; c.height = MAXH;
+  const x = c.getContext("2d");
+  const F = (w, px, fam) => `${w} ${px}px ${fam === "s" ? "'Source Sans 3', Arial, sans-serif" : "Oswald, 'Arial Narrow', Arial, sans-serif"}`;
+  const fit = (txt, max) => { let v = String(txt || ""); while (v.length > 1 && x.measureText(v).width > max) v = v.slice(0, -1); return v === String(txt || "") ? v : v.slice(0, -1) + "…"; };
+  const wrap = (txt, max) => { const out = []; let line = ""; for (const w of String(txt).split(/\s+/)) { const tryL = line ? `${line} ${w}` : w; if (x.measureText(tryL).width > max && line) { out.push(line); line = w; } else line = tryL; } if (line) out.push(line); return out; };
+  const rr = (X, Y, w, h, r) => { x.beginPath(); if (x.roundRect) x.roundRect(X, Y, w, h, r); else x.rect(X, Y, w, h); };
+  x.fillStyle = "#12000a"; x.fillRect(0, 0, W, MAXH);
+  // header
+  const HEAD = 230;
+  const gr = x.createLinearGradient(0, 0, W, HEAD); gr.addColorStop(0, "#8a0038"); gr.addColorStop(1, "#3a0018");
+  x.fillStyle = gr; x.fillRect(0, 0, W, HEAD);
+  x.fillStyle = "#c9a44a"; x.fillRect(0, HEAD - 5, W, 5);
+  const ls = 132;
+  x.fillStyle = "#fff"; rr(PAD, 46, ls, ls, 20); x.fill();
+  if (logo) { const k = Math.min((ls - 20) / logo.width, (ls - 20) / logo.height); x.drawImage(logo, PAD + (ls - logo.width * k) / 2, 46 + (ls - logo.height * k) / 2, logo.width * k, logo.height * k); }
+  const tx = PAD + ls + 28;
+  x.fillStyle = "#c9a44a"; x.font = F(600, 24); x.fillText(`LOWER MERION ${game ? (game.home || game.neutral ? "VS" : "AT") : "VS"}`, tx, 82);
+  x.fillStyle = "#fff"; x.font = F(700, 68); x.fillText(fit(t.team.toUpperCase(), W - tx - PAD), tx, 148);
+  x.fillStyle = "rgba(255,255,255,0.8)"; x.font = F(400, 26, "s");
+  const wins = t.games.filter((g) => g.sf > g.sa).length;
+  x.fillText(fit([game ? `${dayLabel(game)} · ${game.time}` : "", `${m.n} game${m.n === 1 ? "" : "s"} on film (${wins}-${t.games.length - wins})`].filter(Boolean).join("   |   "), W - tx - PAD), tx, 190);
+  let y = HEAD + 54;
+  const section = (title) => { x.fillStyle = "#c9a44a"; x.font = F(600, 24); x.fillText(title, PAD, y); x.fillStyle = "rgba(201,164,74,0.45)"; x.fillRect(PAD, y + 12, W - 2 * PAD, 2); y += 52; };
+  const keyList = (keys) => {
+    keys.forEach((k, i) => {
+      x.font = F(400, 30, "s");
+      const lines = wrap(k, W - 2 * PAD - 64);
+      x.fillStyle = "#c9a44a"; x.beginPath(); x.arc(PAD + 20, y - 10, 20, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "#3d0619"; x.font = F(700, 24); x.textAlign = "center"; x.fillText(String(i + 1), PAD + 20, y - 1); x.textAlign = "left";
+      x.fillStyle = "#fff"; x.font = F(400, 30, "s");
+      lines.forEach((l, j) => x.fillText(l, PAD + 60, y + j * 38));
+      y += lines.length * 38 + 16;
+    });
+    y += 22;
+  };
+  if (m.keys && m.keys.length) { section("WHAT THE FILM SAYS"); keyList(m.keys); }
+  if (coachKeys && coachKeys.length) { section("OUR KEYS TO THE GAME"); keyList(coachKeys.slice(0, 6)); }
+  // players
+  section("THEIR PLAYERS");
+  const C = { num: PAD, name: PAD + 74, ppg: 560, fg: 668, tp: 786, ft: 898, reb: 972, ast: W - PAD };
+  x.font = F(600, 18); x.fillStyle = "rgba(255,255,255,0.5)"; x.textAlign = "right";
+  [["PPG", C.ppg], ["FG", C.fg], ["3PT", C.tp], ["FT", C.ft], ["REB", C.reb], ["AST", C.ast]].forEach(([h, X]) => x.fillText(h, X, y - 14));
+  x.textAlign = "left";
+  t.players.slice(0, 9).forEach((r, i) => {
+    const gp = r[16] || 1, tags = r[18] ? playerTags(r, r[18]) : [], ROW = tags.length ? 92 : 68;
+    if (i % 2 === 0) { x.fillStyle = "rgba(255,255,255,0.045)"; x.fillRect(PAD - 16, y, W - 2 * PAD + 32, ROW); }
+    const base = y + 44;
+    x.fillStyle = "#c9a44a"; x.font = F(700, 34); x.fillText(String(r[0]), C.num, base);
+    x.fillStyle = "#fff"; x.font = F(600, 30); x.fillText(fit(String(r[1]).toUpperCase(), C.ppg - 90 - C.name), C.name, base);
+    if (tags.length) { x.fillStyle = "rgba(255,255,255,0.6)"; x.font = F(400, 21, "s"); x.fillText(fit(tags.join(" · "), W - PAD - C.name), C.name, base + 32); }
+    x.textAlign = "right";
+    x.fillStyle = "#c9a44a"; x.font = F(700, 32); x.fillText(per(r[2], gp), C.ppg, base);
+    x.fillStyle = "#fff"; x.font = F(400, 26, "s");
+    x.fillText(`${r[3]}-${r[4]}`, C.fg, base); x.fillText(`${r[5]}-${r[6]}`, C.tp, base); x.fillText(`${r[7]}-${r[8]}`, C.ft, base);
+    x.fillText(per(r[9] + r[10], gp), C.reb, base); x.fillText(per(r[11], gp), C.ast, base);
+    x.textAlign = "left";
+    y += ROW;
+  });
+  y += 56;
+  // team numbers + shot map
+  if (f.length) {
+    section("TEAM NUMBERS AND SHOT MAP");
+    const top = y - 8, LW = 470;
+    const cmp = [["Points a game", per(f[0], n), per(a[0], n)], ["Field goals", `${f[1]}-${f[2]}`, `${a[1]}-${a[2]}`], ["3 pointers", `${f[3]}-${f[4]}`, `${a[3]}-${a[4]}`], ["Free throws", `${f[5]}-${f[6]}`, `${a[5]}-${a[6]}`],
+      ["Rebounds", per(f[7] + f[8], n), per(a[7] + a[8], n)], ["Off. rebounds", per(f[7], n), per(a[7], n)], ["Assists", per(f[9], n), per(a[9], n)], ["Steals", per(f[10], n), per(a[10], n)], ["Turnovers", per(f[12], n), per(a[12], n)]];
+    x.font = F(600, 17); x.textAlign = "right"; x.fillStyle = "#c9a44a"; x.fillText("THEM", PAD + LW - 110, top); x.fillStyle = "rgba(255,255,255,0.5)"; x.fillText("OPP.", PAD + LW, top); x.textAlign = "left";
+    cmp.forEach(([k, v1, v2], i) => {
+      const yy = top + 40 + i * 40;
+      x.fillStyle = "rgba(255,255,255,0.75)"; x.font = F(400, 24, "s"); x.fillText(k, PAD, yy);
+      x.textAlign = "right"; x.fillStyle = "#fff"; x.font = F(600, 26); x.fillText(v1, PAD + LW - 110, yy); x.fillStyle = "rgba(255,255,255,0.55)"; x.fillText(v2, PAD + LW, yy); x.textAlign = "left";
+    });
+    if (m.zf) {
+      const S = 1.6, ox = W - PAD - 300 * S, oy = top - 14, z = m.zf, tot = Object.values(z).reduce((s2, v) => s2 + v[1], 0) || 1;
+      const fill = (k) => (z[k][1] ? `rgba(201,164,74,${(0.12 + Math.min(z[k][1] / tot, 0.5) * 1.5).toFixed(2)})` : "rgba(255,255,255,0.03)");
+      const R = (X, Y, w, h, k) => { x.fillStyle = fill(k); x.fillRect(ox + X * S, oy + Y * S, w * S, h * S); };
+      const arcPath = () => { x.beginPath(); x.moveTo(ox + 30 * S, oy); x.lineTo(ox + 30 * S, oy + 70 * S); x.arc(ox + 150 * S, oy + 20 * S, 130 * S, Math.atan2(50, -120), Math.atan2(50, 120), true); x.lineTo(ox + 270 * S, oy); x.closePath(); };
+      x.fillStyle = "#1a0010"; x.fillRect(ox, oy, 300 * S, 232 * S);
+      R(0, 70, 95, 162, "wing3"); R(205, 70, 95, 162, "wing3"); R(95, 70, 110, 162, "top3"); R(0, 0, 30, 70, "corner3"); R(270, 0, 30, 70, "corner3");
+      x.strokeStyle = "rgba(255,255,255,0.3)"; x.lineWidth = 2;
+      arcPath(); x.fillStyle = "#1a0010"; x.fill(); arcPath(); x.fillStyle = fill("mid"); x.fill(); x.stroke();
+      x.fillStyle = "#1a0010"; x.fillRect(ox + 108 * S, oy, 84 * S, 112 * S); x.fillStyle = fill("paint"); x.fillRect(ox + 108 * S, oy, 84 * S, 112 * S); x.strokeRect(ox + 108 * S, oy, 84 * S, 112 * S);
+      x.beginPath(); x.arc(ox + 150 * S, oy + 24 * S, 27 * S, 0, Math.PI * 2); x.fillStyle = "#1a0010"; x.fill(); x.beginPath(); x.arc(ox + 150 * S, oy + 24 * S, 27 * S, 0, Math.PI * 2); x.fillStyle = fill("rim"); x.fill(); x.stroke();
+      const T = (X, Y, k, name, px = 24) => { x.textAlign = "center"; x.fillStyle = "#fff"; x.font = F(700, px); x.fillText(`${z[k][0]}-${z[k][1]}`, ox + X * S, oy + Y * S); if (name) { x.fillStyle = "rgba(255,255,255,0.55)"; x.font = F(500, 12); x.fillText(name, ox + X * S, oy + Y * S + 17); } x.textAlign = "left"; };
+      T(150, 27, "rim", "RIM"); T(150, 80, "paint", "PAINT"); T(150, 134, "mid", "MID RANGE"); T(150, 192, "top3", "TOP 3"); T(48, 170, "wing3", "WING 3s"); T(252, 170, "wing3", "WING 3s"); T(15, 30, "corner3", "", 17); T(285, 30, "corner3", "", 17);
+      x.fillStyle = "rgba(255,255,255,0.5)"; x.font = F(400, 19, "s"); x.textAlign = "center"; x.fillText("Their shots, made-tried", ox + 150 * S, oy + 232 * S + 28); x.textAlign = "left";
+    }
+    y = top + Math.max(40 + cmp.length * 40, 232 * 1.6 + 40) + 44;
+  }
+  // games on film
+  section("GAMES ON FILM");
+  t.games.slice(0, 8).forEach((g) => {
+    x.fillStyle = "rgba(255,255,255,0.55)"; x.font = F(400, 25, "s"); x.fillText(String(g.d), PAD, y);
+    x.fillStyle = "#fff"; x.fillText(fit(`vs ${g.opp || "Opponent"}`, 560), PAD + 150, y);
+    x.textAlign = "right"; x.font = F(600, 27); x.fillStyle = g.sf > g.sa ? "#4ade80" : "#f87171"; x.fillText(`${g.sf > g.sa ? "W" : "L"} ${g.sf}-${g.sa}`, W - PAD, y); x.textAlign = "left";
+    y += 42;
+  });
+  y += 24;
+  x.fillStyle = "#c9a44a"; x.fillRect(0, y, W, 2);
+  x.fillStyle = "rgba(255,255,255,0.5)"; x.font = F(400, 20, "s"); x.fillText("From our Hudl film. Shooting is made-tried, the rest is per game. Coaches only.", PAD, y + 40);
+  const H = Math.min(y + 70, MAXH);
+  const out = document.createElement("canvas"); out.width = W; out.height = H;
+  out.getContext("2d").drawImage(c, 0, 0, W, H, 0, 0, W, H);
+  const blob = await new Promise((r) => out.toBlob(r, "image/png"));
+  return { url: URL.createObjectURL(blob), file: new File([blob], `aces-scout-${t.slug}.png`, { type: "image/png" }), title: `Scout sheet: ${t.team}`, alt: `Scout sheet for ${t.team}` };
+}
+
 function PictureSheet({ pic, onClose }) {
   const canShare = typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [pic.file] });
   const [msg, setMsg] = useState("");
   useEffect(() => () => URL.revokeObjectURL(pic.url), [pic]);
-  const share = async () => { try { await navigator.share({ files: [pic.file], title: "Aces scouting assignments" }); } catch (e) { if (e && e.name !== "AbortError") setMsg("Couldn't open sharing. Save the picture instead."); } };
+  const share = async () => { try { await navigator.share({ files: [pic.file], title: pic.title || "Aces scouting assignments" }); } catch (e) { if (e && e.name !== "AbortError") setMsg("Couldn't open sharing. Save the picture instead."); } };
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,0.85)", display: "flex", flexDirection: "column", alignItems: "center", padding: "16px 16px 24px", overflowY: "auto" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, display: "grid", gap: 12 }}>
@@ -936,7 +1065,7 @@ function PictureSheet({ pic, onClose }) {
         </div>
         {msg && <div style={{ fontFamily: SANS, fontSize: 13, color: "#f87171" }}>{msg}</div>}
         <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.6)" }}>{canShare ? "Share sends it by text, email or AirDrop. " : ""}You can also press and hold the picture to save or copy it.</div>
-        <img src={pic.url} alt="Scouting assignments" style={{ width: "100%", height: "auto", borderRadius: 10, display: "block" }} />
+        <img src={pic.url} alt={pic.alt || "Scouting assignments"} style={{ width: "100%", height: "auto", borderRadius: 10, display: "block" }} />
       </div>
     </div>
   );
