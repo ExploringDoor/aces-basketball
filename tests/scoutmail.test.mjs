@@ -88,9 +88,10 @@ test('no key: refused', async () => {
 const { foulList, reportFromFilm } = await import('../api/_scoutmail.js');
 test('who to foul late and the report starter', () => {
   const t = { ...TEAM, deep: { qf: [16, 10, 15, 16], qa: [9, 10, 12, 14], rot: [['5', 'Sam <b>Shooter', [80, 70, 60, 90], 2, 2, 2], ['12', 'Role Guy', [20, 30, 40, 10], 0, 2, 0]] } };
-  const fl = foulList(t);
-  assert.equal(fl.foul.length + fl.never.length, 1);            // Role Guy barely plays late and has no tries
-  assert.equal(fl.never.length ? fl.never[0].num : fl.foul[0].num, '5');
+  assert.deepEqual(foulList(t), { foul: [], never: [] });        // 47-70 over two seasons is 67%: neither list
+  const cold = { ...t, players: [[...TEAM.players[0].slice(0, 7), 2, 14, ...TEAM.players[0].slice(9, 18), { ...x, ly: null }], TEAM.players[1]] };
+  const fl = foulList(cold);                                     // 2-14 this year, no last year
+  assert.equal(fl.foul.length, 1); assert.equal(fl.foul[0].num, '5'); assert.equal(fl.never.length, 0);
   assert.deepEqual(foulList(TEAM), { foul: [], never: [] });     // no rotation data yet
   const r = reportFromFilm(t);
   assert.equal(r.personnel.length, 2); assert.equal(r.personnel[0].role, 'Starter');
