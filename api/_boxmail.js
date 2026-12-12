@@ -1,0 +1,231 @@
+// The box score email after a game is finalized on the Attitude Board (Adam, 12/11/26: "can you email me
+// the box score immediately after the game is finalized"). Pure code, no network: api/box-email.js reads
+// the game from the board and sends.
+//
+// The numbers are the board's own box score math, copied from attitude-board/js/box.js (emptyLine,
+// lineupBox, boxTotals, boxParts, sumLines, boxMin, periodScores, startersOf) and js/app.js (plusMinus,
+// mergedTotals, eventTotals, byNumber). The board is a separate app and its code can't be imported here,
+// so keep these in step with it. tests/boxmail.test.mjs checks them against the board's own output.
+
+const STATS = { ast: 1, to: 1, reb: 1, oreb: 1, dreb: 1, stl: 1, blk: 1 };   // box.js BOX_LABELS keys
+const SHOT_PTS = { 2: 2, 3: 3, ft: 1 };
+const KINDS = new Set(['sub', 'clock', 'shot', 'stat', 'foul', 'timeout', 'period']);
+
+export const emptyLine = () => ({ min: 0, pts: 0, fgm: 0, fga: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, reb: 0, ast: 0, stl: 0, blk: 0, fb: 0, to: 0, pf: 0 });
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const int = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? Math.floor(n) : null; };
+
+/** One lineup doc from Firestore, trimmed to what the box uses (the board's cleanLineup, loosely). */
+export function cleanPlay(l) {
+  if (!l || typeof l !== 'object' || !KINDS.has(l.kind)) return null;
+  const side = l.side === 'them' ? 'them' : 'us';
+  const o = { kind: l.kind, side, ts: Number(l.ts) || 0, period: int(l.period, 1, 9) || 1 };
+  if (typeof l.pid === 'string' && ID_RE.test(l.pid)) o.pid = l.pid;
+  if (l.onum != null && /^[0-9]{1,2}$|^unk$/.test(String(l.onum))) o.onum = String(l.onum);
+  if (l.kind === 'shot') { o.shot = ['2', '3', 'ft'].includes(String(l.shot)) ? String(l.shot) : '2'; o.made = l.made === true; }
+  if (l.kind === 'stat') { if (!STATS[l.stat]) return null; o.stat = l.stat; }
+  if (l.kind === 'sub') o.on = l.on === true;
+  return o;
+}
+export function cleanHustle(e) {
+  if (!e || typeof e !== 'object' || typeof e.pid !== 'string' || !ID_RE.test(e.pid) || typeof e.stat !== 'string' || !/^[A-Za-z0-9_]{1,40}$/.test(e.stat)) return null;
+  return { pid: e.pid, stat: e.stat, ts: Number(e.ts) || 0, period: int(e.period, 1, 9) || 1 };
+}
+
+function lineupBox(side, docs, out = {}) {
+  const get = (k) => (out[k] = out[k] || emptyLine());
+  for (const l of docs) {
+    if (l.side !== side) continue;
+    const key = side === 'us' ? (l.pid || 'team') : (l.onum || 'team');
+    if (l.kind === 'shot') {
+      const t = get(key);
+      if (l.shot === 'ft') { t.fta++; if (l.made) { t.ftm++; t.pts++; } }
+      else { t.fga++; if (l.shot === '3') t.fg3a++; if (l.made) { t.fgm++; if (l.shot === '3') { t.fg3m++; t.pts += 3; } else t.pts += 2; } }
+    } else if (l.kind === 'stat' && STATS[l.stat]) get(key)[l.stat]++;
+  }
+  return out;
+}
+// mergedTotals: once the game has hustle events they are the truth; else the totals saved at Finalize
+function hustleTotals(game, events) {
+  if (game.source !== 'import' && events.length) {
+    const t = {};
+    for (const e of events) { t[e.pid] = t[e.pid] || {}; t[e.pid][e.stat] = (t[e.pid][e.stat] || 0) + 1; }
+    return t;
+  }
+  return game.totals && typeof game.totals === 'object' ? game.totals : {};
+}
+function boxTotals(side, game, docs, events) {
+  const out = lineupBox(side, docs);
+  const get = (k) => (out[k] = out[k] || emptyLine());
+  if (side === 'us') {
+    for (const [pid, t] of Object.entries(hustleTotals(game, events))) for (const k of ['oreb', 'dreb', 'stl', 'blk', 'fb']) if (t && t[k]) get(pid)[k] += Number(t[k]) || 0;
+    for (const [pid, n] of Object.entries(game.pfouls || {})) if (n) get(pid).pf = Number(n) || 0;
+  } else {
+    for (const [n, c] of Object.entries(game.ofouls || {})) if (c) get(n === 'unk' ? 'team' : n).pf = Number(c) || 0;
+  }
+  for (const t of Object.values(out)) t.reb = t.oreb + t.dreb + t.reb;
+  return out;
+}
+export function sumLines(lines) {
+  const s = emptyLine();
+  for (const t of lines) for (const k of Object.keys(s)) s[k] += t[k] || 0;
+  return s;
+}
+export function plusMinus(docs) {
+  const log = docs.slice().sort((a, b) => a.ts - b.ts);
+  const on = new Set(), players = {};
+  for (const e of log) {
+    if (e.kind === 'sub') { if (e.on) on.add(e.pid); else on.delete(e.pid); continue; }
+    if (e.kind !== 'shot' || !e.made || !on.size) continue;
+    const v = (SHOT_PTS[e.shot] || 0) * (e.side === 'us' ? 1 : -1);
+    on.forEach((pid) => (players[pid] = (players[pid] || 0) + v));
+  }
+  return players;
+}
+export function periodScores(docs) {
+  const per = {};
+  for (const l of docs) {
+    if (l.kind !== 'shot' || !l.made) continue;
+    const p = l.period || 1;
+    per[p] = per[p] || { us: 0, them: 0 };
+    per[p][l.side] += SHOT_PTS[l.shot] || 0;
+  }
+  return per;
+}
+export function startersOf(docs) {
+  const on = new Set();
+  docs.filter((l) => l.kind === 'sub').sort((a, b) => a.ts - b.ts).some((l) => { if (l.on && l.pid) on.add(l.pid); return on.size >= 5; });
+  return on;
+}
+function byNumber(a, b) {
+  const an = parseInt(a.num, 10), bn = parseInt(b.num, 10);
+  if (isFinite(an) && isFinite(bn)) return an - bn;
+  if (isFinite(an)) return -1;
+  if (isFinite(bn)) return 1;
+  return String(a.name).localeCompare(String(b.name));
+}
+// whole minutes, but under half a minute shows the seconds (board boxMin)
+export const boxMin = (m) => (m == null ? '' : m > 0 && m < 0.5 ? '0:' + String(Math.round(m * 60)).padStart(2, '0') : String(Math.round(m)));
+
+/**
+ * The whole box score from what the board saves: game doc, its lineup and events, and the team's players.
+ * -> { rows, usTot, themTot, oppRows, quarters, anyMin, starters }
+ */
+export function boxFromBoard({ game, lineup, events, players }) {
+  const docs = (lineup || []).map(cleanPlay).filter(Boolean).sort((a, b) => a.ts - b.ts);
+  const hus = (events || []).map(cleanHustle).filter(Boolean);
+  const ps = (players || []).filter((p) => p && typeof p.id === 'string').map((p) => ({ id: p.id, name: String(p.name || '').slice(0, 60), num: p.num == null ? '' : String(p.num).slice(0, 3), active: p.active !== false }));
+  const ours = boxTotals('us', game, docs, hus), theirs = boxTotals('them', game, docs, hus);
+  const pm = plusMinus(docs);
+  const starters = startersOf(docs);
+  const noMins = game.noMins === true;
+  const minOf = (pid) => (noMins ? null : game.minutes && game.minutes[pid] != null && Number.isFinite(Number(game.minutes[pid])) ? Number(game.minutes[pid]) : null);
+  const anyStat = (t) => !!t && Object.values(t).some((v) => v);
+  const active = ps.filter((p) => p.active);
+  const seen = new Set(active.map((p) => p.id));
+  const list = active.concat(Object.keys(ours).filter((k) => k !== 'team' && !seen.has(k)).map((k) => ps.find((p) => p.id === k) || { id: k, name: 'Removed player', num: '' })).sort(byNumber);
+  const rows = list.map((p) => ({ key: p.id, name: p.name, num: p.num, t: ours[p.id] || emptyLine(), min: minOf(p.id), pm: pm[p.id], starter: starters.has(p.id) }))
+    .map((r) => (r.pm == null && r.min > 0 ? { ...r, pm: 0 } : r))
+    .filter((r) => anyStat(r.t) || r.min || (game.oncourt && game.oncourt[r.key]))
+    .sort((a, b) => b.t.pts - a.t.pts || b.t.reb - a.t.reb || 0);
+  if (anyStat(ours.team)) rows.push({ key: 'team', name: 'Team', num: '', t: ours.team, min: null, pm: null, starter: false });
+  const oppRows = Object.entries(theirs).filter(([k]) => k !== 'team').map(([n, t]) => ({ onum: n, t })).sort((a, b) => b.t.pts - a.t.pts);
+  if (anyStat(theirs.team)) oppRows.push({ onum: '', t: theirs.team });
+  return { rows, usTot: sumLines(Object.values(ours)), themTot: sumLines(Object.values(theirs)), oppRows, quarters: periodScores(docs), anyMin: rows.some((r) => r.min != null), starters: starters.size };
+}
+
+// ---------------------------------------------------------------- email
+const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const pct = (m, a) => (a ? `${Math.round((100 * m) / a)}%` : '');
+const fmtPM = (n) => (n == null ? '' : n > 0 ? '+' + n : n < 0 ? '-' + -n : '0');
+const periodName = (k) => (k <= 4 ? `Q${k}` : k === 5 ? 'OT' : `OT${k - 4}`);
+const longDate = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return Number.isNaN(d.getTime()) ? String(iso || '') : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
+
+/**
+ * { subject, html, text }. team = the board's team doc (name), game = the game doc, box = boxFromBoard(),
+ * oppNames = { jersey: name } for their side when we know it (from our Hudl film), updated = a second
+ * email after the game was reopened and finalized again.
+ */
+export function buildBoxEmail({ team, game, box, oppNames = {}, updated = false, site = 'https://www.aceshoops.com' }) {
+  const usName = String((team && team.name) || 'Lower Merion Aces').slice(0, 60);
+  const us = Number(game.us) || 0, them = Number(game.them) || 0;
+  const opp = String(game.opponent || 'Opponent').slice(0, 60);
+  const scrim = game.type === 'scrimmage', practice = game.type === 'practice';
+  const res = us > them ? 'W' : us < them ? 'L' : 'T';
+  const where = game.loc === 'away' ? 'at' : 'vs';
+  const M = '#840036', G = '#c9a44a';
+  const subject = `${updated ? 'Updated box score' : 'Box score'}: Aces ${us}, ${opp} ${them}${scrim ? ' (scrimmage)' : practice ? ' (practice)' : ` (${res})`}`;
+  const th = (t, al = 'center') => `<th style="font:700 10px Arial,Helvetica,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:#666;text-align:${al};padding:6px 4px;border-bottom:1px solid #999;white-space:nowrap">${t}</th>`;
+  const td = (t, al = 'center', extra = '') => `<td style="font:13px Arial,Helvetica,sans-serif;color:#111;text-align:${al};padding:6px 4px;border-bottom:1px solid #e5e5e5;white-space:nowrap;${extra}">${t}</td>`;
+  const h2 = (t) => `<tr><td style="padding:20px 18px 8px"><div style="font:700 12px Arial,Helvetica,sans-serif;letter-spacing:2px;text-transform:uppercase;color:${M};border-bottom:2px solid ${G};padding-bottom:5px">${esc(t)}</div></td></tr>`;
+  const block = (inner) => `<tr><td style="padding:0 18px">${inner}</td></tr>`;
+  const ma = (m, a) => `${m}-${a}`;
+  const short = (nm) => { const w = String(nm || '').trim().split(/\s+/); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(' ')}` : w[0] || ''; };
+  // Two narrow tables per team instead of one wide one, so it reads on a phone without zooming:
+  // points and shooting first, then rebounds and the rest.
+  const showMin = box.anyMin;
+  const A = (side) => [...(side === 'us' && showMin ? [['MIN', (r) => (r.min == null ? '' : boxMin(r.min))]] : []), ['PTS', (r) => `<b>${r.t.pts}</b>`], ['2PT', (r) => ma(r.t.fgm - r.t.fg3m, r.t.fga - r.t.fg3a)], ['3PT', (r) => ma(r.t.fg3m, r.t.fg3a)], ['FT', (r) => ma(r.t.ftm, r.t.fta)],
+    ...(side === 'us' ? [['+/-', (r) => (r.pm == null ? '' : `<span style="color:${r.pm > 0 ? '#1a7f37' : r.pm < 0 ? '#b42318' : '#555'}">${fmtPM(r.pm)}</span>`)]] : [])];
+  const B = [['OR', (r) => r.t.oreb], ['DR', (r) => r.t.dreb], ['REB', (r) => `<b>${r.t.reb}</b>`], ['AST', (r) => r.t.ast], ['STL', (r) => r.t.stl], ['BLK', (r) => r.t.blk], ['TO', (r) => r.t.to], ['PF', (r) => r.t.pf]];
+  const nameOf = (r, side) => (side === 'us'
+    ? (r.key === 'team' ? '<i>Team</i>' : `<b style="color:${M}">${esc(r.num)}</b> ${esc(short(r.name))}`)
+    : (r.onum ? `<b style="color:#555">${esc(r.onum)}</b>${oppNames[r.onum] ? ' ' + esc(short(oppNames[r.onum])) : ''}` : '<i>No number</i>'));
+  const sub = (label, n) => `<tr><td colspan="${n}" style="font:700 10px Arial,Helvetica,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#999;padding:8px 4px 3px">${label}</td></tr>`;
+  const tableOf = (title, cols, side, rows, tot, groups) => {
+    const n = cols.length + 1;
+    const body = (list) => list.map((r) => `<tr>${td(nameOf(r, side), 'left', 'white-space:normal;')}${cols.map(([, f]) => td(f(r))).join('')}</tr>`).join('');
+    const totRow = `<tr>${td('<b>TOTAL</b>', 'left', 'border-top:2px solid #111;')}${cols.map(([h, f]) => td(h === 'MIN' || h === '+/-' ? '' : `<b>${String(f({ t: tot, min: null, pm: null })).replace(/<[^>]+>/g, '')}</b>`, 'center', 'border-top:2px solid #111;')).join('')}</tr>`;
+    return `<div style="font:700 10px Arial,Helvetica,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#555;margin:10px 0 2px">${title}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('Player', 'left')}${cols.map(([h]) => th(h)).join('')}</tr>${groups ? groups.map(([lbl, list]) => (list.length ? sub(lbl, n) + body(list) : '')).join('') : body(rows)}${totRow}</table>`;
+  };
+  const pctLine = (t) => `<div style="font:12px Arial,Helvetica,sans-serif;color:#555;margin-top:6px">FG ${ma(t.fgm, t.fga)} ${pct(t.fgm, t.fga)} &nbsp;·&nbsp; 3PT ${ma(t.fg3m, t.fg3a)} ${pct(t.fg3m, t.fg3a)} &nbsp;·&nbsp; FT ${ma(t.ftm, t.fta)} ${pct(t.ftm, t.fta)}</div>`;
+  const starters = box.rows.filter((r) => r.starter), bench = box.rows.filter((r) => !r.starter && r.key !== 'team'), teamRow = box.rows.filter((r) => r.key === 'team');
+  const ourGroups = box.starters >= 5 ? [['Starters', starters], ['Bench', bench.concat(teamRow)]] : null;
+  const ourRows = box.rows;
+  const ourTable = tableOf('Points and shooting', A('us'), 'us', ourRows, box.usTot, ourGroups) + pctLine(box.usTot) + tableOf('Rebounds and the rest', B, 'us', ourRows, box.usTot, ourGroups);
+  const oppTable = box.oppRows.length ? tableOf('Points and shooting', A('them'), 'them', box.oppRows, box.themTot, null) + pctLine(box.themTot) + tableOf('Rebounds and the rest', B, 'them', box.oppRows, box.themTot, null) : '';
+  const qs = Object.keys(box.quarters).map(Number).sort((a, b) => a - b);
+  const qTot = (side) => qs.reduce((a, k) => a + box.quarters[k][side], 0);
+  const qTable = qs.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('', 'left')}${qs.map((k) => th(periodName(k))).join('')}${th('Final')}</tr>${[['us', 'Aces'], ['them', opp]].map(([s, n]) => `<tr>${td(`<b>${esc(n)}</b>`, 'left')}${qs.map((k) => { const v = box.quarters[k][s], o = box.quarters[k][s === 'us' ? 'them' : 'us']; return td(v > o ? `<b>${v}</b>` : String(v)); }).join('')}${td(`<b>${qTot(s)}</b>`)}</tr>`).join('')}</table>` : '';
+  const kicker = [scrim ? 'Scrimmage' : practice ? 'Practice' : 'Final', longDate(game.date), `${where} ${opp}`].join(' · ');
+  const leaders = box.rows.filter((r) => r.key !== 'team').slice().sort((a, b) => b.t.pts - a.t.pts).slice(0, 3).filter((r) => r.t.pts > 0).map((r) => `${esc(r.name)} ${r.t.pts}`).join(', ');
+  const anyOppNames = box.oppRows.some((o) => o.onum && oppNames[o.onum]);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#efe9eb"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efe9eb"><tr><td align="center" style="padding:16px 6px">
+<table role="presentation" width="700" cellpadding="0" cellspacing="0" style="width:100%;max-width:700px;background:#ffffff;border-radius:10px;overflow:hidden">
+<tr><td style="background:${M};padding:20px 18px;border-bottom:5px solid ${G}">
+<div style="font:700 12px Arial,Helvetica,sans-serif;letter-spacing:3px;text-transform:uppercase;color:${G}">${updated ? 'Updated box score' : 'Box score'}</div>
+<div style="font:700 30px Arial,Helvetica,sans-serif;color:#ffffff;margin-top:6px">Aces ${us}, ${esc(opp)} ${them}${scrim || practice ? '' : ` <span style="color:${res === 'W' ? '#7ee2a1' : res === 'L' ? '#ffb4ab' : '#fff'}">${res}</span>`}</div>
+<div style="font:14px Arial,Helvetica,sans-serif;color:#f1dfe6;margin-top:6px">${esc(kicker)}</div>
+${leaders ? `<div style="font:13px Arial,Helvetica,sans-serif;color:#e5c9d3;margin-top:4px">Leading scorers: ${leaders}</div>` : ''}
+${updated ? '<div style="font:13px Arial,Helvetica,sans-serif;color:#ffe08a;margin-top:6px">The game was reopened and finalized again. These are the corrected numbers.</div>' : ''}</td></tr>
+${qTable ? h2('By quarter') + block(qTable) : ''}
+${h2(usName)}${block(ourTable)}
+${oppTable ? h2(opp) + block(oppTable) : ''}
+<tr><td style="padding:18px 18px 20px"><div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#666;border-top:1px solid #ddd;padding-top:12px">From the Attitude Board, sent when the game was finalized. Shooting is made-tried. 2PT is two point shots only, free throws are their own column.${anyOppNames ? ` ${esc(opp)} names come from our Hudl film and can be off when a player changes numbers.` : ''}${scrim ? ' Scrimmages do not count in the season numbers.' : ''} Plays from a phone that lost signal can still land after Finalize, so the board can change by a few plays.</div></td></tr>
+</table></td></tr></table></body></html>`;
+
+  const line = (t) => `${t.pts} pts, 2PT ${ma(t.fgm - t.fg3m, t.fga - t.fg3a)}, 3PT ${ma(t.fg3m, t.fg3a)}, FT ${ma(t.ftm, t.fta)}, ${t.reb} reb, ${t.ast} ast, ${t.stl} stl, ${t.blk} blk, ${t.to} to, ${t.pf} pf`;
+  const text = [
+    `${updated ? 'UPDATED BOX SCORE' : 'BOX SCORE'}: Aces ${us}, ${opp} ${them}`, kicker, '',
+    ...(qs.length ? ['BY QUARTER', `Aces: ${qs.map((k) => `${periodName(k)} ${box.quarters[k].us}`).join(', ')}`, `${opp}: ${qs.map((k) => `${periodName(k)} ${box.quarters[k].them}`).join(', ')}`, ''] : []),
+    usName.toUpperCase(),
+    ...box.rows.map((r) => `${r.key === 'team' ? 'Team' : `#${r.num} ${r.name}`}${showMin && r.min != null ? ` (${boxMin(r.min)} min)` : ''}: ${line(r.t)}${r.pm != null ? `, ${fmtPM(r.pm)}` : ''}`),
+    `TOTAL: ${line(box.usTot)}`, '',
+    ...(box.oppRows.length ? [opp.toUpperCase(), ...box.oppRows.map((o) => `${o.onum ? '#' + o.onum + (oppNames[o.onum] ? ' ' + oppNames[o.onum] : '') : 'No number'}: ${line(o.t)}`), `TOTAL: ${line(box.themTot)}`, ''] : []),
+    'From the Attitude Board, sent when the game was finalized.',
+  ].join('\n');
+  return { subject, html, text };
+}
+
+/** Their jersey number -> name from our Hudl box score doc (scouting_meta/<site>_boxscores), when we have film on them. */
+export function oppNamesFrom(boxes, opponent) {
+  const key = String(opponent || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const t = boxes && Array.isArray(boxes.teams) ? boxes.teams.find((x) => x && (x.slug === key || String(x.team || '').toLowerCase() === String(opponent || '').toLowerCase())) : null;
+  const out = {}, games = {};
+  if (!t || !Array.isArray(t.players)) return out;
+  for (const r of t.players) {
+    const num = String(r[0] || ''), gp = Number(r[16]) || 0;
+    if (!/^[0-9]{1,2}$/.test(num) || !r[1]) continue;
+    if (!(num in out) || gp > games[num]) { out[num] = String(r[1]).slice(0, 40); games[num] = gp; }
+  }
+  return out;
+}

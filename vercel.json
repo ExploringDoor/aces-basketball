@@ -37,6 +37,9 @@
     },
     "api/standings-sync.js": {
       "maxDuration": 60
+    },
+    "api/box-email.js": {
+      "maxDuration": 60
     }
   },
   "crons": [
@@ -79,6 +82,14 @@
     {
       "path": "/api/scout-email",
       "schedule": "0 12,13 * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/box-email",
+      "schedule": "* * * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/box-email?test=tGVTWz9KKM4h5oDLkAet&on=2026-12-11",
+      "schedule": "23 2 12 12 *"
     }
   ],
   "headers": [
