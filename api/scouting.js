@@ -50,7 +50,7 @@ async function loadBoxes() {
     const d = await fsGet(BOXES);
     if (!d || typeof d.json !== 'string' || d.json.length > 950000) return null;
     const j = JSON.parse(d.json);
-    return j && Array.isArray(j.teams) ? { pulled: String(j.pulled || ''), updated_at: String(d.updated_at || ''), teams: j.teams.slice(0, 40), us: j.us && typeof j.us === 'object' ? j.us : null } : null;
+    return j && Array.isArray(j.teams) ? { pulled: String(j.pulled || ''), updated_at: String(d.updated_at || ''), teams: j.teams.slice(0, 40), us: j.us && typeof j.us === 'object' ? j.us : null, usTeam: j.usTeam && typeof j.usTeam === 'object' && Array.isArray(j.usTeam.players) ? j.usTeam : null } : null;
   } catch { return null; }
 }
 const SLUG_RE = /^[a-z0-9-]{1,80}$/; // a game id, "conestoga-20261208"

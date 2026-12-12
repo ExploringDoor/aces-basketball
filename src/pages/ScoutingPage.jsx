@@ -360,7 +360,146 @@ function UsVsThem({ t, us }) {
     </div>
   );
 }
-function TeamProfile({ t, us }) {
+// How a team plays its game (Adam, 12/11: quarters, on and off, rotation, late and close, runs, foul
+// trouble, first shot out of a break, assisted or on his own). From publish_boxes.py `deep`.
+function HowTheyPlay({ t }) {
+  const d = t.deep;
+  if (!d) return <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)" }}>Nothing more on film yet.</div>;
+  const they = t.self ? "We" : "They", their = t.self ? "Our" : "Their";
+  const box = { border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, padding: 14, background: "rgba(255,255,255,0.025)" };
+  const st = { fontFamily: OSW, fontSize: 9.5, letterSpacing: 1, color: "rgba(255,255,255,0.45)" };
+  const sub = { fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.5)", lineHeight: 1.45, margin: "4px 0 10px" };
+  const nm = (r) => <span style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.88)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "block" }}><b style={{ color: "var(--gold)", fontFamily: OSW, display: "inline-block", minWidth: 24 }}>{r[0]}</b>{r[1]}</span>;
+  const shortNm = (r) => { const w = String(r[1]).split(" "); return nm([r[0], w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : r[1]]); };
+  const diff = (v) => <span style={{ color: v > 0 ? "#4ade80" : v < 0 ? "#f87171" : "rgba(255,255,255,0.6)" }}>{v > 0 ? "+" : ""}{v}</span>;
+  const line = (i) => ({ borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0, padding: "8px 0" });
+  const margins = d.qf.map((v, i) => Math.round((v - d.qa[i]) * 10) / 10);
+  const bestQ = margins.indexOf(Math.max(...margins)), worstQ = margins.indexOf(Math.min(...margins));
+  const qMax = Math.max(1, ...d.qf, ...d.qa);
+  const heat = (v) => ({ textAlign: "center", fontFamily: OSW, fontSize: 13.5, padding: "7px 0", borderRadius: 6, background: `rgba(201,164,74,${(v / 100 * 0.55).toFixed(2)})`, color: v >= 15 ? "#fff" : "rgba(255,255,255,0.35)" });
+  const Q = ["1st", "2nd", "3rd", "4th"];
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+      <div style={box}>
+        <div style={label}>Quarter by quarter</div>
+        <div style={sub}>Average points scored and allowed. {their} best quarter is the {Q[bestQ]} ({margins[bestQ] > 0 ? "+" : ""}{margins[bestQ].toFixed(1)}){worstQ !== bestQ ? `, ${their.toLowerCase()} worst is the ${Q[worstQ]} (${margins[worstQ] > 0 ? "+" : ""}${margins[worstQ].toFixed(1)}).` : "."}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+          {Q.map((q, i) => (
+            <div key={q} style={{ borderRadius: 10, padding: "10px 8px", border: `1px solid ${i === bestQ ? "rgba(74,222,128,0.5)" : i === worstQ && worstQ !== bestQ ? "rgba(248,113,113,0.5)" : "rgba(255,255,255,0.1)"}` }}>
+              <div style={{ ...st, textAlign: "center" }}>{q.toUpperCase()}</div>
+              <div style={{ display: "flex", gap: 5, alignItems: "flex-end", justifyContent: "center", height: 54, margin: "8px 0 6px" }}>
+                <div style={{ width: 16, height: `${(100 * d.qf[i]) / qMax}%`, background: "var(--gold)", borderRadius: "3px 3px 0 0" }} />
+                <div style={{ width: 16, height: `${(100 * d.qa[i]) / qMax}%`, background: "rgba(255,255,255,0.3)", borderRadius: "3px 3px 0 0" }} />
+              </div>
+              <div style={{ fontFamily: OSW, fontSize: 15, textAlign: "center" }}><span style={{ color: "var(--gold)" }}>{d.qf[i].toFixed(1)}</span><span style={{ color: "rgba(255,255,255,0.35)" }}> · </span><span style={{ color: "rgba(255,255,255,0.65)" }}>{d.qa[i].toFixed(1)}</span></div>
+              <div style={{ fontFamily: OSW, fontSize: 12, textAlign: "center", marginTop: 3 }}>{diff(margins[i])}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {d.rot && d.rot.length > 0 && (
+        <div style={box}>
+          <div style={label}>Who plays when</div>
+          <div style={sub}>How much of each quarter he is on the floor. The last column is how many games he was out there at the final horn.</div>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) repeat(4, 36px) 50px", gap: 4, alignItems: "center" }}>
+            <div />{Q.map((q) => <div key={q} style={{ ...st, textAlign: "center" }}>{q.toUpperCase()}</div>)}<div style={{ ...st, textAlign: "center" }}>CLOSED</div>
+            {d.rot.map((r, i) => [
+              <div key={`n${i}`} style={{ minWidth: 0 }}>{shortNm(r)}</div>,
+              ...r[2].map((v, j) => <div key={`q${i}${j}`} style={heat(v)}>{v}%</div>),
+              <div key={`c${i}`} style={{ fontFamily: OSW, fontSize: 13.5, textAlign: "center", color: r[3] ? "#fff" : "rgba(255,255,255,0.35)" }}>{r[3]} of {r[4]}</div>,
+            ])}
+          </div>
+        </div>
+      )}
+
+      {d.onoff && d.onoff.length > 0 && (
+        <div style={box}>
+          <div style={label}>On the floor and off it</div>
+          <div style={sub}>The score while he is playing, then the score while he sits.</div>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 96px 96px", gap: 6, alignItems: "center" }}>
+            <div /><div style={{ ...st, textAlign: "right", color: "var(--gold)" }}>ON</div><div style={{ ...st, textAlign: "right" }}>OFF</div>
+            {d.onoff.map((r, i) => [
+              <div key={`n${i}`} style={{ minWidth: 0, ...line(i) }}>{nm(r)}</div>,
+              <div key={`a${i}`} style={{ fontFamily: OSW, fontSize: 14.5, textAlign: "right", ...line(i) }}>{r[2]}-{r[3]} <span style={{ fontSize: 12.5 }}>{diff(r[2] - r[3])}</span></div>,
+              <div key={`b${i}`} style={{ fontFamily: OSW, fontSize: 14.5, textAlign: "right", color: "rgba(255,255,255,0.6)", ...line(i) }}>{r[4]}-{r[5]} <span style={{ fontSize: 12.5 }}>{diff(r[4] - r[5])}</span></div>,
+            ])}
+          </div>
+        </div>
+      )}
+
+      {d.run && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div style={{ ...box, borderColor: "rgba(74,222,128,0.35)" }}>
+            <div style={st}>{their.toUpperCase()} BEST RUN</div>
+            <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 30, color: "#4ade80", lineHeight: 1.1, marginTop: 6 }}>{d.run.for[0]}-0</div>
+            <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.6)", marginTop: 4 }}>{Q[Math.min(d.run.for[1], 4) - 1] || "Overtime"} quarter vs {d.run.for[2] || "opponent"}</div>
+          </div>
+          <div style={{ ...box, borderColor: "rgba(248,113,113,0.35)" }}>
+            <div style={st}>WORST RUN AGAINST</div>
+            <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 30, color: "#f87171", lineHeight: 1.1, marginTop: 6 }}>0-{d.run.ag[0]}</div>
+            <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.6)", marginTop: 4 }}>{Q[Math.min(d.run.ag[1], 4) - 1] || "Overtime"} quarter vs {d.run.ag[2] || "opponent"}</div>
+          </div>
+        </div>
+      )}
+
+      <div style={box}>
+        <div style={label}>Late and close</div>
+        <div style={sub}>The second half of the 4th quarter and overtime, with the score within 6. {d.clutchGames ? `${d.clutchGames} game${d.clutchGames === 1 ? "" : "s"} got there.` : "No game on film has gotten there yet."}</div>
+        {d.clutch && d.clutch.length > 0 && (
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 44px 54px 54px 40px", gap: 6, alignItems: "center" }}>
+            <div />{["PTS", "FG", "FT", "TO"].map((h) => <div key={h} style={{ ...st, textAlign: "right" }}>{h}</div>)}
+            {d.clutch.map((r, i) => [
+              <div key={`n${i}`} style={{ minWidth: 0, ...line(i) }}>{shortNm(r)}</div>,
+              <div key={`p${i}`} style={{ fontFamily: OSW, fontSize: 15, textAlign: "right", color: "var(--gold)", ...line(i) }}>{r[2]}</div>,
+              <div key={`f${i}`} style={{ fontFamily: SANS, fontSize: 13.5, textAlign: "right", ...line(i) }}>{r[3]}-{r[4]}</div>,
+              <div key={`t${i}`} style={{ fontFamily: SANS, fontSize: 13.5, textAlign: "right", ...line(i) }}>{r[5]}-{r[6]}</div>,
+              <div key={`o${i}`} style={{ fontFamily: SANS, fontSize: 13.5, textAlign: "right", ...line(i) }}>{r[7]}</div>,
+            ])}
+          </div>
+        )}
+      </div>
+
+      {d.first && d.first.length > 0 && (
+        <div style={box}>
+          <div style={label}>First shot out of a break</div>
+          <div style={sub}>Who takes {their.toLowerCase()} first shot after a timeout or to open a quarter. Made-tried.</div>
+          {d.first.map((r, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", ...line(i) }}><div style={{ minWidth: 0 }}>{nm(r)}</div><div style={{ fontFamily: OSW, fontSize: 15, flexShrink: 0 }}>{r[2]}-{r[3]}</div></div>)}
+        </div>
+      )}
+
+      {d.fouls && d.fouls.length > 0 && (
+        <div style={box}>
+          <div style={label}>Foul trouble</div>
+          <div style={sub}>Who picks up fouls, and who had 2 by halftime.</div>
+          {d.fouls.map((r, i) => (
+            <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", ...line(i) }}>
+              <div style={{ minWidth: 0 }}>{nm(r)}<span style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.5)" }}>{r[3] ? `2 by halftime in ${r[3]} of ${r[4]} game${r[4] === 1 ? "" : "s"}` : "No early trouble yet"}{r[5] ? ` · fouled out ${r[5]}` : ""}</span></div>
+              <div style={{ textAlign: "right", flexShrink: 0 }}><div style={{ fontFamily: OSW, fontSize: 17, color: r[2] >= 3 ? "#f87171" : "#fff" }}>{r[2].toFixed(1)}</div><div style={st}>A GAME</div></div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {d.ast && d.ast.length > 0 && (
+        <div style={box}>
+          <div style={label}>Makes his own shot or needs a pass</div>
+          <div style={sub}>How many of his made baskets came off an assist.</div>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 84px 84px", gap: 6, alignItems: "center" }}>
+            <div /><div style={{ ...st, textAlign: "right" }}>2s ASSISTED</div><div style={{ ...st, textAlign: "right" }}>3s ASSISTED</div>
+            {d.ast.map((r, i) => [
+              <div key={`n${i}`} style={{ minWidth: 0, ...line(i) }}>{nm(r)}</div>,
+              <div key={`a${i}`} style={{ fontFamily: SANS, fontSize: 13.5, textAlign: "right", color: r[3] ? "#fff" : "rgba(255,255,255,0.3)", ...line(i) }}>{r[3] ? `${r[2]} of ${r[3]}` : "none"}</div>,
+              <div key={`b${i}`} style={{ fontFamily: SANS, fontSize: 13.5, textAlign: "right", color: r[5] ? "#fff" : "rgba(255,255,255,0.3)", ...line(i) }}>{r[5] ? `${r[4]} of ${r[5]}` : "none"}</div>,
+            ])}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+function TeamProfile({ t, us, part }) {
+  const play = part === "play";
   const [side, setSide] = useState("for");
   const m = t.sum;
   if (!m) return null;
@@ -373,17 +512,18 @@ function TeamProfile({ t, us }) {
   const box = { border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, padding: 14, background: "rgba(255,255,255,0.025)" };
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
-      {m.keys && m.keys.length > 0 && (
+      {!play && m.keys && m.keys.length > 0 && (
         <div style={{ ...box, borderColor: "rgba(201,164,74,0.35)", background: "linear-gradient(160deg,rgba(132,0,54,0.32),rgba(20,0,11,0.6))" }}>
           <div style={{ ...label, color: "var(--gold)", marginBottom: 10 }}>What the film says</div>
           <Keys keys={m.keys} />
         </div>
       )}
-      <UsVsThem t={t} us={us} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+      {!play && !t.self && <UsVsThem t={t} us={us} />}
+      {play && <HowTheyPlay t={t} />}
+      <div style={{ display: play ? "none" : "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
         {tiles.map(([k, v]) => <div key={k} style={{ background: "rgba(201,164,74,0.08)", border: "1px solid rgba(201,164,74,0.22)", borderRadius: 12, padding: "12px 4px", textAlign: "center" }}><div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>{v}</div><div style={{ ...st, marginTop: 6 }}>{k}</div></div>)}
       </div>
-      <div style={box}>
+      <div style={{ ...box, display: play ? "none" : "block" }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 76px 76px", gap: 6, alignItems: "center" }}>
           <div style={label}>Team numbers</div><div style={{ ...st, textAlign: "right", color: "var(--gold)" }}>THEM</div><div style={{ ...st, textAlign: "right" }}>OPPONENTS</div>
           {cmp.map(([k, x, y]) => [
@@ -393,16 +533,16 @@ function TeamProfile({ t, us }) {
           ])}
         </div>
       </div>
-      <div style={box}>
+      <div style={{ ...box, display: play ? "none" : "block" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
           <div style={label}>Shot map</div>
-          <div style={{ display: "flex", gap: 6 }}><button style={seg(side === "for")} onClick={() => setSide("for")}>Their shots</button><button style={seg(side === "ag")} onClick={() => setSide("ag")}>Shots they give up</button></div>
+          <div style={{ display: "flex", gap: 6 }}><button style={seg(side === "for")} onClick={() => setSide("for")}>{t.self ? "Our shots" : "Their shots"}</button><button style={seg(side === "ag")} onClick={() => setSide("ag")}>{t.self ? "Shots we give up" : "Shots they give up"}</button></div>
         </div>
         <ShotCourt z={side === "for" ? m.zf : m.za} />
       </div>
-      {m.lineups && m.lineups.length > 0 && (
+      {play && m.lineups && m.lineups.length > 0 && (
         <div style={box}>
-          <div style={{ ...label, marginBottom: 4 }}>Fives they play most</div>
+          <div style={{ ...label, marginBottom: 4 }}>{t.self ? "Fives we play most" : "Fives they play most"}</div>
           {m.lineups.map((l, i) => (
             <div key={i} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 0", borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0 }}>
               <div style={{ flex: 1, minWidth: 0, fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.85)", lineHeight: 1.4 }}>{l.p.map((x) => { const w = x.split(" "); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : x; }).join(", ")}</div>
@@ -414,7 +554,7 @@ function TeamProfile({ t, us }) {
           ))}
         </div>
       )}
-      {m.pairs && m.pairs.length > 0 && (
+      {play && m.pairs && m.pairs.length > 0 && (
         <div style={box}>
           <div style={{ ...label, marginBottom: 4 }}>Who finds who</div>
           {m.pairs.map(([x, y, c], i) => <div key={i} style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.85)", padding: "7px 0", borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0 }}><b style={{ color: "var(--gold)", fontFamily: OSW, fontSize: 16, marginRight: 8 }}>{c}</b>{x} to {y}</div>)}
@@ -511,19 +651,23 @@ function Leaders({ boxes, onPick }) {
 function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
   const [pick, setPick] = useState(initialPick || null);
   const [slug, setSlug] = useState(initial || (boxes.teams[0] ? boxes.teams[0].slug : ""));
-  const t = boxes.teams.find((x) => x.slug === slug) || boxes.teams[0];
+  const [part, setPart] = useState(initialPick ? "players" : "overview");
+  const teamList = boxes.usTeam ? [...boxes.teams, boxes.usTeam] : boxes.teams;
+  const t = teamList.find((x) => x.slug === slug) || teamList[0];
   if (!t) return null;
+  const PARTS = [["overview", "Overview"], ["players", "Players"], ["play", t.self ? "How we play" : "How they play"], ["games", "Games"]];
+  const tabS = (on) => ({ fontFamily: OSW, fontSize: 12.5, letterSpacing: 1.2, textTransform: "uppercase", padding: "10px 4px", borderRadius: 10, cursor: "pointer", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.12)"}`, background: on ? "rgba(201,164,74,0.16)" : "rgba(255,255,255,0.02)", color: on ? "var(--gold)" : "rgba(255,255,255,0.7)" });
   const wins = t.games.filter((g) => g.sf > g.sa).length;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8 }}>
-        {boxes.teams.map((x) => {
+        {teamList.map((x) => {
           const on = x.slug === t.slug;
           return (
             <button key={x.slug} onClick={() => setSlug(x.slug)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "10px 6px 9px", borderRadius: 12, cursor: "pointer", background: on ? "rgba(201,164,74,0.14)" : "rgba(255,255,255,0.03)", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.1)"}`, color: on ? "var(--gold)" : "#fff" }}>
               <Logo opp={x.team} size={38} />
               <span style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase", textAlign: "center", lineHeight: 1.15 }}>{x.team}</span>
-              <span style={{ fontFamily: SANS, fontSize: 11, color: "rgba(255,255,255,0.5)" }}>{x.games.length} game{x.games.length === 1 ? "" : "s"}</span>
+              <span style={{ fontFamily: SANS, fontSize: 11, color: "rgba(255,255,255,0.5)" }}>{x.self ? "Self scout" : `${x.games.length} game${x.games.length === 1 ? "" : "s"}`}</span>
             </button>
           );
         })}
@@ -534,16 +678,19 @@ function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
           <div style={{ fontFamily: OSW, fontSize: 20, textTransform: "uppercase", letterSpacing: 1 }}>{t.team}</div>
           <div style={label}>{t.games.length} game{t.games.length === 1 ? "" : "s"} on Hudl · {wins}-{t.games.length - wins} in them</div>
         </div>
-        {onSheet && (
+        {onSheet && !t.self && (
           <div style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
             {onPicture && <button style={btn(true, true)} onClick={() => onPicture(t)}>Save as picture</button>}
             <button style={btn(false, true)} onClick={() => onSheet(t)}>Print</button>
           </div>
         )}
       </div>
-      <TeamProfile key={t.slug} t={t} us={boxes.us} />
-      <div style={label}>Top scorers · tap for a profile</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
+        {PARTS.map(([k, n]) => <button key={k} style={tabS(part === k)} onClick={() => setPart(k)}>{n}</button>)}
+      </div>
+      {(part === "overview" || part === "play") && <TeamProfile key={t.slug + part} t={t} us={boxes.us} part={part} />}
+      {part === "players" && <div style={label}>Top scorers · tap for a profile</div>}
+      <div style={{ display: part === "players" ? "grid" : "none", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         {t.players.slice(0, 3).map((r, i) => (
           <button key={i} onClick={() => setPick(r)} style={{ textAlign: "left", cursor: "pointer", borderRadius: 14, padding: "12px 10px 11px", border: "1px solid rgba(201,164,74,0.3)", background: "linear-gradient(160deg,rgba(132,0,54,0.45),rgba(20,0,11,0.9))", color: "#fff", minWidth: 0 }}>
             <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>#{r[0]}</div>
@@ -552,17 +699,17 @@ function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
           </button>
         ))}
       </div>
-      <div style={label}>Totals for those games</div>
-      <BoxTable rows={t.players} season onPick={setPick} />
+      {part === "players" && <div style={label}>Totals for those games · tap a name</div>}
+      {part === "players" && <BoxTable rows={t.players} season onPick={setPick} />}
       {pick && <PlayerCard team={t} row={pick} onClose={() => setPick(null)} />}
-      {t.games.map((g, i) => (
+      {part === "games" && t.games.map((g, i) => (
         <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, marginTop: 6 }}>
           <div style={{ fontFamily: OSW, fontSize: 16, letterSpacing: 0.5 }}>{g.d}: {t.team} {g.sf}, {g.opp || "Opponent"} {g.sa} <span style={{ color: g.sf > g.sa ? "#4ade80" : "#f87171" }}>{g.sf > g.sa ? "W" : "L"}</span></div>
           <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.45)" }}>Film: {g.title}{g.full ? "" : " · not fully tagged, numbers are short"}{g.ev ? <> · <a href={hudlLink(g.ev)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>Watch on Hudl</a></> : null}</div>
           <BoxTable rows={g.rows} team={g.team} onPick={(r) => setPick(t.players.find((q) => q[0] === r[0] && q[1] === r[1]) || null)} />
         </div>
       ))}
-      <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)" }}>* = starter. From the films on our Hudl, their side only. Updated {whenText(boxes.updated_at)}.</div>
+      <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)" }}>* = starter. From the films on our Hudl. Updated {whenText(boxes.updated_at)}.</div>
     </div>
   );
 }

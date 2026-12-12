@@ -97,6 +97,28 @@ export function buildScoutEmail({ game, team, us, coachKeys = [], site = 'https:
   const fives = (m.lineups || []).map((l) => `<tr>${td(esc(l.p.map(short).join(', ')), 'left', 'white-space:normal;')}${td(`<b>${l.pf}-${l.pa}</b>`, 'right', 'white-space:nowrap;')}${td(`${l.poss} poss.`, 'right', 'white-space:nowrap;color:#666;')}</tr>`).join('');
   const pairs = (m.pairs || []).map(([x, y, c]) => `<tr>${td(`${esc(x)} to ${esc(y)}`, 'left', 'white-space:normal;')}${td(`<b>${c}</b> assists`, 'right', 'white-space:nowrap;')}</tr>`).join('');
   const games = team.games.map((g) => `<tr>${td(esc(g.d), 'left', 'color:#666;white-space:nowrap;')}${td(`vs ${esc(g.opp || 'Opponent')}`, 'left', 'white-space:normal;')}${td(`<b style="color:${g.sf > g.sa ? '#1a7f37' : '#b42318'}">${g.sf > g.sa ? 'W' : 'L'} ${g.sf}-${g.sa}</b>`, 'right', 'white-space:nowrap;')}</tr>`).join('');
+  // How they play their game (team.deep): quarters, who plays when, on and off, late and close, fouls, first shots
+  const d = team.deep || null;
+  const Q = ['1st', '2nd', '3rd', '4th'];
+  const sgn = (v) => `<span style="color:${v > 0 ? '#1a7f37' : v < 0 ? '#b42318' : '#555'}">${v > 0 ? '+' : ''}${v}</span>`;
+  const who = (r) => `<b style="color:${M}">${esc(r[0])}</b> ${esc(r[1])}`;
+  let deepHtml = '';
+  if (d) {
+    const mg = d.qf.map((v, i) => Math.round((v - d.qa[i]) * 10) / 10);
+    deepHtml += h2('Quarter by quarter') + block(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('', 'left')}${Q.map((q) => th(q)).join('')}</tr>
+<tr>${td('They score', 'left')}${d.qf.map((v) => td(`<b>${v.toFixed(1)}</b>`)).join('')}</tr><tr>${td('They allow', 'left')}${d.qa.map((v) => td(v.toFixed(1))).join('')}</tr><tr>${td('Margin', 'left')}${mg.map((v) => td(`<b>${sgn(v)}</b>`)).join('')}</tr></table>`);
+    if (d.rot && d.rot.length) deepHtml += h2('Who plays when') + block(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('Player', 'left')}${Q.map((q) => th(q)).join('')}${th('Closed')}</tr>${d.rot.slice(0, 9).map((r) =>
+      `<tr>${td(who(r), 'left')}${r[2].map((v) => td(`${v}%`, 'center', `background:rgba(201,164,74,${(v / 100 * 0.6).toFixed(2)});`)).join('')}${td(`${r[3]} of ${r[4]}`)}</tr>`).join('')}</table><div style="font:12px Arial,Helvetica,sans-serif;color:#666;margin-top:6px">Share of each quarter he is on the floor. Closed = games he was out there at the final horn.</div>`);
+    if (d.onoff && d.onoff.length) deepHtml += h2('On the floor and off it') + block(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('Player', 'left')}${th('Score with him on', 'right')}${th('Score with him off', 'right')}</tr>${d.onoff.map((r) =>
+      `<tr>${td(who(r), 'left')}${td(`<b>${r[2]}-${r[3]}</b> ${sgn(r[2] - r[3])}`, 'right')}${td(`${r[4]}-${r[5]} ${sgn(r[4] - r[5])}`, 'right')}</tr>`).join('')}</table>`);
+    const bits = [];
+    if (d.run) bits.push(`<b>Runs.</b> Their best: ${d.run.for[0]}-0 in the ${Q[Math.min(d.run.for[1], 4) - 1]} quarter vs ${esc(d.run.for[2] || 'an opponent')}. Worst against them: ${d.run.ag[0]}-0 in the ${Q[Math.min(d.run.ag[1], 4) - 1]} quarter vs ${esc(d.run.ag[2] || 'an opponent')}.`);
+    if (d.first && d.first.length) bits.push(`<b>First shot out of a timeout or to open a quarter.</b> ${d.first.slice(0, 4).map((r) => `#${esc(r[0])} ${esc(r[1])} ${r[2]}-${r[3]}`).join(', ')}.`);
+    if (d.fouls && d.fouls.length) bits.push(`<b>Foul trouble.</b> ${d.fouls.slice(0, 4).map((r) => `#${esc(r[0])} ${esc(r[1])}: ${r[2].toFixed(1)} a game${r[3] ? `, 2 by halftime in ${r[3]} of ${r[4]}` : ''}`).join('. ')}.`);
+    if (d.clutch && d.clutch.length) bits.push(`<b>Late and close</b> (second half of the 4th, within 6, ${d.clutchGames} game${d.clutchGames === 1 ? '' : 's'}). ${d.clutch.slice(0, 4).map((r) => `#${esc(r[0])} ${esc(r[1])}: ${r[2]} points, ${r[3]}-${r[4]} shooting, ${r[5]}-${r[6]} at the line`).join('. ')}.`);
+    if (d.ast && d.ast.length) { const own = d.ast.filter((r) => r[3] + r[5] >= 5 && (r[2] + r[4]) / (r[3] + r[5]) <= 0.25).map((r) => `#${esc(r[0])} ${esc(r[1])}`); if (own.length) bits.push(`<b>Make their own shots</b> (few of their baskets are assisted): ${own.slice(0, 4).join(', ')}.`); }
+    if (bits.length) deepHtml += h2('More from the film') + block(bits.map((b) => `<div style="font:14px/1.5 Arial,Helvetica,sans-serif;color:#222;margin:7px 0">${b}</div>`).join(''));
+  }
   const notes = matchupNotes(us, m);
   const tbl = (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>`;
 
@@ -116,6 +138,7 @@ ${teamNums ? h2('Their team numbers') + block(teamNums) : ''}
 ${zoneTable ? h2('Where the shots come from, made-tried') + block(zoneTable) : ''}
 ${fives ? h2('Fives they play most') + block(tbl(fives) + '<div style="font:12px Arial,Helvetica,sans-serif;color:#666;margin-top:6px">The score is with that group on the floor.</div>') : ''}
 ${pairs ? h2('Who finds who') + block(tbl(pairs)) : ''}
+${deepHtml}
 ${h2('Their games on film')}${block(tbl(games))}
 <tr><td style="padding:22px 24px 24px"><div style="font:13px/1.5 Arial,Helvetica,sans-serif;color:#555;border-top:1px solid #ddd;padding-top:14px">Player profiles, shot maps and every box score are on the Scouting board: <a href="${esc(site)}/scouting" style="color:${M};font-weight:700">${esc(site.replace(/^https?:\/\//, ''))}/scouting</a> (your coach password). For the coaching staff only.</div></td></tr>
 </table></td></tr></table></body></html>`;
