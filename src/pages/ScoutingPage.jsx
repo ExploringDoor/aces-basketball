@@ -115,14 +115,18 @@ function Previews({ previews, games, initial }) {
 // Row = [num, name, pts, fgm, fga, 3pm, 3pa, ftm, fta, oreb, dreb, ast, stl, blk, to, pf, (start | gp, gs)].
 const BX_COLS = ["PTS", "FG", "3PT", "FT", "REB", "AST", "STL", "BLK", "TO", "PF"];
 const bxCells = (r) => [r[2], `${r[3]}-${r[4]}`, `${r[5]}-${r[6]}`, `${r[7]}-${r[8]}`, r[9] + r[10], r[11], r[12], r[13], r[14], r[15]];
-function BoxTable({ rows, team, season, onPick }) {
+const BX_SORT = [(r) => r[2], (r) => r[3], (r) => r[5], (r) => r[7], (r) => r[9] + r[10], (r) => r[11], (r) => r[12], (r) => r[13], (r) => r[14], (r) => r[15]];
+function BoxTable({ rows: rawRows, team, season, onPick }) {
+  const [sort, setSort] = useState(-1);   // column to sort by (most first); -1 = the order it came in
+  const rows = sort < 0 ? rawRows : [...rawRows].sort((x, y) => (sort === 100 ? (y[16] ? y[2] / y[16] : 0) - (x[16] ? x[2] / x[16] : 0) : BX_SORT[sort](y) - BX_SORT[sort](x)));
+  const sth = (i) => ({ cursor: "pointer", color: sort === i ? "var(--gold)" : "rgba(255,255,255,0.5)", textDecoration: sort === i ? "underline" : "none" });
   const th = { fontFamily: OSW, fontSize: 10.5, letterSpacing: 1, color: "rgba(255,255,255,0.5)", padding: "7px 7px", textAlign: "right", fontWeight: 500, whiteSpace: "nowrap" };
   const td = { fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.85)", padding: "7px 7px", textAlign: "right", whiteSpace: "nowrap", borderTop: "1px solid rgba(255,255,255,0.07)", fontVariantNumeric: "tabular-nums" };
   const first = { position: "sticky", left: 0, background: "#15000b", textAlign: "left", zIndex: 1 };
   return (
     <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8 }}>
       <table style={{ borderCollapse: "collapse", width: "100%", minWidth: season ? 640 : 560 }}>
-        <thead><tr><th style={{ ...th, ...first }}>Player</th>{season && <th style={th}>GP</th>}{season && <th style={th}>PPG</th>}{BX_COLS.map((c) => <th key={c} style={th}>{c}</th>)}</tr></thead>
+        <thead><tr><th style={{ ...th, ...first }}>Player</th>{season && <th style={th}>GP</th>}{season && <th style={{ ...th, ...sth(100) }} onClick={() => setSort(sort === 100 ? -1 : 100)}>PPG</th>}{BX_COLS.map((c, i) => <th key={c} style={{ ...th, ...sth(i) }} onClick={() => setSort(sort === i ? -1 : i)}>{c}</th>)}</tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>
@@ -229,6 +233,21 @@ function PlayerCard({ team, row, onClose }) {
           </div>
           {tags.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 14 }}>{tags.map((t) => <span key={t} style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 1, textTransform: "uppercase", padding: "6px 11px", borderRadius: 999, background: "rgba(132,0,54,0.35)", border: "1px solid rgba(255,255,255,0.18)", color: "#fff" }}>{t}</span>)}</div>}
 
+          {x.ly && (
+            <div style={{ marginTop: 16, border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "12px 12px 10px", background: "rgba(255,255,255,0.03)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                <div style={{ ...label, color: "#fff" }}>Last season</div>
+                <div style={st}>{x.ly[0]} GAMES ON HUDL, 2025-26</div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginTop: 10, textAlign: "center" }}>
+                {[["PTS", per(x.ly[1], x.ly[0])], ["REB", per(x.ly[8], x.ly[0])], ["AST", per(x.ly[9], x.ly[0])], ["STL", per(x.ly[10], x.ly[0])]].map(([k, v]) => <div key={k}><div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 20, color: "#fff" }}>{v}</div><div style={st}>{k} / GAME</div></div>)}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginTop: 10, textAlign: "center", borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: 9 }}>
+                {[["FG", `${x.ly[2]}-${x.ly[3]}`], ["3PT", `${x.ly[4]}-${x.ly[5]}`], ["FT", `${x.ly[6]}-${x.ly[7]}`]].map(([k, v]) => <div key={k}><div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.85)" }}>{v}</div><div style={st}>{k}</div></div>)}
+              </div>
+            </div>
+          )}
+
           <div style={sec}>Shooting</div>
           <div style={{ display: "grid", gap: 9 }}>
             <Meter name="Field goals" m={row[3]} a={row[4]} /><Meter name="3 pointers" m={row[5]} a={row[6]} /><Meter name="Free throws" m={row[7]} a={row[8]} />
@@ -256,6 +275,7 @@ function PlayerCard({ team, row, onClose }) {
                   <div style={{ fontFamily: OSW, fontSize: 15, letterSpacing: 0.5, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span style={{ color: "rgba(255,255,255,0.5)" }}>{g.d}</span> vs {g.opp || "Opponent"}{r[16] ? <span style={{ color: "rgba(255,255,255,0.4)" }}> · started</span> : null}</div>
                   <div style={{ fontFamily: OSW, fontSize: 14, flexShrink: 0, color: g.sf > g.sa ? "#4ade80" : "#f87171" }}>{g.sf > g.sa ? "W" : "L"} {g.sf}-{g.sa}</div>
                 </div>
+                {g.ev ? <a href={hudlLink(g.ev)} target="_blank" rel="noopener noreferrer" style={{ fontFamily: OSW, fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--gold)", display: "inline-block", marginTop: 6 }}>Watch this game on Hudl</a> : null}
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
                   <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", minWidth: 34 }}>{r[2]}</div>
                   <div style={{ flex: 1, height: 8, borderRadius: 4, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}><div style={{ width: `${(100 * r[2]) / maxPts}%`, height: "100%", background: "linear-gradient(90deg,#840036,#c9a44a)" }} /></div>
@@ -471,8 +491,40 @@ ${coachKeys && coachKeys.length ? `<h2>Our keys to the game</h2><ol>${li(coachKe
 <div class="foot">From the films on our Hudl this season. Shooting is made-tried. Rebounds, assists, steals and turnovers are per game. Coaches only.</div>
 <script>window.onload=function(){setTimeout(function(){window.print()},250)}</script></body></html>`;
 }
-function BoxScores({ boxes, initial, onSheet }) {
-  const [pick, setPick] = useState(null);
+// The film of one game on Hudl (opens for a coach who is signed in to Hudl).
+const hudlLink = (ev) => { try { return `https://app.hudl.com/watch/team/93005/analyze?v=${encodeURIComponent(btoa(`Video${ev}`))}&team=93005`; } catch { return ""; } };
+// The best players across every opponent we have film on. A player needs 2 games unless his team has only 1.
+const LEAD = [["Points", (r) => r[2]], ["Rebounds", (r) => r[9] + r[10]], ["Assists", (r) => r[11]], ["Steals", (r) => r[12]], ["3s made", (r) => r[5]]];
+function Leaders({ boxes, onPick }) {
+  const [cat, setCat] = useState(0);
+  const all = [];
+  for (const t of boxes.teams) for (const r of t.players) if (r[16] >= 2 || (t.games.length === 1 && r[16] === 1)) all.push({ t, r, v: LEAD[cat][1](r) / (r[16] || 1) });
+  const top = all.sort((a, b) => b.v - a.v).slice(0, 12);
+  const max = top.length ? top[0].v || 1 : 1;
+  const chipS = (on) => ({ fontFamily: OSW, fontSize: 12, letterSpacing: 1.2, textTransform: "uppercase", padding: "7px 12px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.14)"}`, background: on ? "rgba(201,164,74,0.16)" : "transparent", color: on ? "var(--gold)" : "rgba(255,255,255,0.65)" });
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{LEAD.map(([n], i) => <button key={n} style={chipS(cat === i)} onClick={() => setCat(i)}>{n}</button>)}</div>
+      <div style={{ border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, overflow: "hidden" }}>
+        {top.map(({ t, r, v }, i) => (
+          <button key={t.slug + r[0] + r[1]} onClick={() => onPick(t.slug, r)} style={{ display: "flex", gap: 10, alignItems: "center", width: "100%", background: i % 2 ? "rgba(255,255,255,0.02)" : "none", border: 0, borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0, padding: "10px 12px", color: "#fff", cursor: "pointer", textAlign: "left" }}>
+            <span style={{ fontFamily: OSW, fontSize: 14, color: "rgba(255,255,255,0.45)", width: 18, textAlign: "right" }}>{i + 1}</span>
+            <Logo opp={t.team} size={30} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontFamily: OSW, fontSize: 15.5, textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ color: "var(--gold)", marginRight: 6 }}>{r[0]}</span>{r[1]}</div>
+              <div style={{ height: 5, borderRadius: 3, background: "rgba(255,255,255,0.08)", marginTop: 5, overflow: "hidden" }}><div style={{ width: `${(100 * v) / max}%`, height: "100%", background: "linear-gradient(90deg,#840036,#c9a44a)" }} /></div>
+              <div style={{ fontFamily: SANS, fontSize: 11.5, color: "rgba(255,255,255,0.45)", marginTop: 4 }}>{t.team} · {r[16]} game{r[16] === 1 ? "" : "s"}</div>
+            </div>
+            <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 22, color: "var(--gold)", minWidth: 44, textAlign: "right" }}>{v.toFixed(1)}</div>
+          </button>
+        ))}
+      </div>
+      <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)" }}>Per game, from the films on our Hudl. Tap a player for his profile.</div>
+    </div>
+  );
+}
+function BoxScores({ boxes, initial, onSheet, initialPick }) {
+  const [pick, setPick] = useState(initialPick || null);
   const [slug, setSlug] = useState(initial || (boxes.teams[0] ? boxes.teams[0].slug : ""));
   const t = boxes.teams.find((x) => x.slug === slug) || boxes.teams[0];
   if (!t) return null;
@@ -516,7 +568,7 @@ function BoxScores({ boxes, initial, onSheet }) {
       {t.games.map((g, i) => (
         <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, marginTop: 6 }}>
           <div style={{ fontFamily: OSW, fontSize: 16, letterSpacing: 0.5 }}>{g.d}: {t.team} {g.sf}, {g.opp || "Opponent"} {g.sa} <span style={{ color: g.sf > g.sa ? "#4ade80" : "#f87171" }}>{g.sf > g.sa ? "W" : "L"}</span></div>
-          <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.45)" }}>Film: {g.title}{g.full ? "" : " · not fully tagged, numbers are short"}</div>
+          <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.45)" }}>Film: {g.title}{g.full ? "" : " · not fully tagged, numbers are short"}{g.ev ? <> · <a href={hudlLink(g.ev)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>Watch on Hudl</a></> : null}</div>
           <BoxTable rows={g.rows} team={g.team} onPick={(r) => setPick(t.players.find((q) => q[0] === r[0] && q[1] === r[1]) || null)} />
         </div>
       ))}
@@ -577,6 +629,8 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const [openKey, setOpenKey] = useState("");
   const [teamSlug, setTeamSlug] = useState("");
   const [prevSlug, setPrevSlug] = useState("");
+  const [teamView, setTeamView] = useState("team");
+  const [leadPick, setLeadPick] = useState(null);
   const [newName, setNewName] = useState("");
   const [setting, setSetting] = useState({});
   const [pic, setPic] = useState(null);
@@ -632,7 +686,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
     try { if (game && data && data.reports && data.reports[game.key]) { const d = await api(keyCode, user, null, `?opp=${encodeURIComponent(game.key)}`); keys = ((d.report && d.report.keys) || []).filter(Boolean); } } catch { /* the sheet prints without them */ }
     w.document.open(); w.document.write(sheetHtml(t, game, keys)); w.document.close();
   };
-  const goTeam = (slug) => { setTeamSlug(slug); setTab("teams"); };
+  const goTeam = (slug) => { setTeamSlug(slug); setLeadPick(null); setTeamView("team"); setTab("teams"); };
   const goPrev = (slug) => { setPrevSlug(slug); setTab("previews"); };
   const TABS = [["games", "Games"], ["teams", "Teams"], ["previews", "Previews"], ["staff", "Staff"]];
   const chip = (on) => ({ fontFamily: OSW, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", padding: "8px 14px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.14)"}`, background: on ? "rgba(201,164,74,0.16)" : "transparent", color: on ? "var(--gold)" : "rgba(255,255,255,0.65)" });
@@ -736,7 +790,13 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
         boxTeams.length > 0 ? (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
             <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", lineHeight: 1.5 }}>Every game we have on Hudl for each team this season. New films are added Sunday and Wednesday nights.</div>
-            <BoxScores key={teamSlug || "first"} boxes={data.boxes} initial={teamSlug} onSheet={printSheet} />
+            <div style={{ display: "flex", gap: 6, margin: "4px 0 6px" }}>
+              <button style={chip(teamView === "team")} onClick={() => setTeamView("team")}>By team</button>
+              <button style={chip(teamView === "leaders")} onClick={() => setTeamView("leaders")}>Top players</button>
+            </div>
+            {teamView === "leaders"
+              ? <Leaders boxes={data.boxes} onPick={(slug, r) => { setTeamSlug(slug); setLeadPick(r); setTeamView("team"); }} />
+              : <BoxScores key={(teamSlug || "first") + (leadPick ? leadPick[0] + leadPick[1] : "")} boxes={data.boxes} initial={teamSlug} onSheet={printSheet} initialPick={leadPick} />}
           </div>
         ) : <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)" }}>{data ? "No opponent films yet." : "Loading…"}</div>
       )}
