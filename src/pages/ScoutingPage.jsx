@@ -289,7 +289,73 @@ function Keys({ keys }) {
     </div>
   );
 }
-function TeamProfile({ t }) {
+// Us vs them (Adam, 12/11): our Hudl numbers (real games, no scrimmages) next to theirs, the better
+// side in gold, then the matchups that matter: what they do best against what we give up.
+function UsVsThem({ t, us }) {
+  const m = t.sum;
+  if (!m || !us || !us.for || !us.for.length || !m.for.length) return null;
+  const A = { n: us.n || 1, f: us.for, a: us.ag, pace: us.pace }, B = { n: m.n || 1, f: m.for, a: m.ag, pace: m.pace };
+  const pg = (v, n) => v / n;
+  const row = (name, x, y, opts = {}) => ({ name, x, y, ...opts });
+  const pctRow = (name, mi, ai) => row(name, pctOf(A.f[mi], A.f[ai]), pctOf(B.f[mi], B.f[ai]), { pct: true, subX: `${A.f[mi]}-${A.f[ai]}`, subY: `${B.f[mi]}-${B.f[ai]}` });
+  const rows = [
+    row("Points a game", pg(A.f[0], A.n), pg(B.f[0], B.n)), row("Points allowed", pg(A.a[0], A.n), pg(B.a[0], B.n), { low: true }),
+    pctRow("Field goal %", 1, 2), pctRow("3 point %", 3, 4), row("3s made a game", pg(A.f[3], A.n), pg(B.f[3], B.n)), pctRow("Free throw %", 5, 6),
+    row("Free throws tried a game", pg(A.f[6], A.n), pg(B.f[6], B.n)), row("Rebounds a game", pg(A.f[7] + A.f[8], A.n), pg(B.f[7] + B.f[8], B.n)), row("Off. rebounds a game", pg(A.f[7], A.n), pg(B.f[7], B.n)),
+    row("Assists a game", pg(A.f[9], A.n), pg(B.f[9], B.n)), row("Steals a game", pg(A.f[10], A.n), pg(B.f[10], B.n)), row("Turnovers a game", pg(A.f[12], A.n), pg(B.f[12], B.n), { low: true }),
+    row("Turnovers forced a game", pg(A.a[12], A.n), pg(B.a[12], B.n)), row("Possessions a game", A.pace, B.pace, { none: true }),
+  ];
+  const fmt = (r, v) => (r.pct ? `${v}%` : (Math.round(v * 10) / 10).toFixed(1));
+  const edge = (r) => (r.none || Math.abs(r.x - r.y) < (r.pct ? 1 : 0.05) ? 0 : ((r.x > r.y) !== !!r.low ? 1 : -1));
+  const ours = rows.filter((r) => edge(r) === 1).length, theirs = rows.filter((r) => edge(r) === -1).length;
+  const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+  const match = [
+    [`Their threes`, `They make ${f1(pg(B.f[3], B.n))} a game (${B.f[3]}-${B.f[4]}).`, `We give up ${f1(pg(A.a[3], A.n))} a game (${A.a[3]}-${A.a[4]}).`],
+    [`Their offensive glass`, `They get ${f1(pg(B.f[7], B.n))} offensive rebounds a game.`, `We give up ${f1(pg(A.a[7], A.n))} a game.`],
+    [`Their pressure`, `They force ${f1(pg(B.a[12], B.n))} turnovers a game.`, `We turn it over ${f1(pg(A.f[12], A.n))} times a game.`],
+    [`Their free throws`, `They shoot ${f1(pg(B.f[6], B.n))} a game.`, `We commit ${f1(pg(A.f[13], A.n))} fouls a game.`],
+    [`Our offensive glass`, `We get ${f1(pg(A.f[7], A.n))} offensive rebounds a game.`, `They give up ${f1(pg(B.a[7], B.n))} a game.`],
+    [`Our pressure`, `We force ${f1(pg(A.a[12], A.n))} turnovers a game.`, `They turn it over ${f1(pg(B.f[12], B.n))} times a game.`],
+  ];
+  const st = { fontFamily: OSW, fontSize: 9.5, letterSpacing: 1, color: "rgba(255,255,255,0.45)" };
+  const val = (r, v, sub, win) => (
+    <div style={{ textAlign: "center", padding: "7px 2px", borderRadius: 8, background: win ? "rgba(201,164,74,0.16)" : "transparent", border: `1px solid ${win ? "rgba(201,164,74,0.55)" : "transparent"}` }}>
+      <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 17, color: win ? "var(--gold)" : "rgba(255,255,255,0.75)", lineHeight: 1.1 }}>{fmt(r, v)}</div>
+      {sub ? <div style={{ fontFamily: SANS, fontSize: 10.5, color: "rgba(255,255,255,0.45)", marginTop: 2 }}>{sub}</div> : null}
+    </div>
+  );
+  return (
+    <div style={{ border: "1px solid rgba(201,164,74,0.35)", borderRadius: 14, padding: 14, background: "rgba(255,255,255,0.025)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ ...label, color: "var(--gold)" }}>Us vs them</div>
+        <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.5)" }}>Aces {us.n} game{us.n === 1 ? "" : "s"} · {t.team} {m.n}</div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 10, alignItems: "center", margin: "12px 0 6px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "center" }}><Logo opp="Lower Merion" size={30} /><span style={{ fontFamily: OSW, fontSize: 15, textTransform: "uppercase" }}>Aces</span></div>
+        <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 22, whiteSpace: "nowrap" }}><span style={{ color: ours >= theirs ? "var(--gold)" : "#fff" }}>{ours}</span><span style={{ color: "rgba(255,255,255,0.35)", margin: "0 8px", fontSize: 13, fontWeight: 500, letterSpacing: 1 }}>EDGES</span><span style={{ color: theirs > ours ? "var(--gold)" : "#fff" }}>{theirs}</span></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "center" }}><span style={{ fontFamily: OSW, fontSize: 15, textTransform: "uppercase", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.team}</span><Logo opp={t.team} size={30} /></div>
+      </div>
+      {rows.map((r) => (
+        <div key={r.name} style={{ display: "grid", gridTemplateColumns: "78px 1fr 78px", gap: 6, alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.06)", padding: "3px 0" }}>
+          {val(r, r.x, r.subX, edge(r) === 1)}
+          <div style={{ ...st, fontSize: 10.5, textAlign: "center", color: "rgba(255,255,255,0.6)" }}>{r.name.toUpperCase()}</div>
+          {val(r, r.y, r.subY, edge(r) === -1)}
+        </div>
+      ))}
+      <div style={{ ...label, margin: "16px 0 8px" }}>Matchups to watch</div>
+      <div style={{ display: "grid", gap: 8 }}>
+        {match.map(([h, x, y]) => (
+          <div key={h} style={{ borderLeft: "3px solid var(--gold)", paddingLeft: 10 }}>
+            <div style={{ fontFamily: OSW, fontSize: 13, letterSpacing: 1, textTransform: "uppercase", color: "#fff" }}>{h}</div>
+            <div style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.75)", lineHeight: 1.45, marginTop: 2 }}>{x} {y}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 12 }}>Both sides from Hudl film. Ours are real games only, no scrimmages. Gold marks the better number.</div>
+    </div>
+  );
+}
+function TeamProfile({ t, us }) {
   const [side, setSide] = useState("for");
   const m = t.sum;
   if (!m) return null;
@@ -308,6 +374,7 @@ function TeamProfile({ t }) {
           <Keys keys={m.keys} />
         </div>
       )}
+      <UsVsThem t={t} us={us} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
         {tiles.map(([k, v]) => <div key={k} style={{ background: "rgba(201,164,74,0.08)", border: "1px solid rgba(201,164,74,0.22)", borderRadius: 12, padding: "12px 4px", textAlign: "center" }}><div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>{v}</div><div style={{ ...st, marginTop: 6 }}>{k}</div></div>)}
       </div>
@@ -432,7 +499,7 @@ function BoxScores({ boxes, initial, onSheet }) {
         </div>
         {onSheet && <button style={{ ...btn(true, true), marginLeft: "auto", flexShrink: 0 }} onClick={() => onSheet(t)}>Print scout sheet</button>}
       </div>
-      <TeamProfile key={t.slug} t={t} />
+      <TeamProfile key={t.slug} t={t} us={boxes.us} />
       <div style={label}>Top scorers · tap for a profile</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         {t.players.slice(0, 3).map((r, i) => (
