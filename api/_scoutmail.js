@@ -27,6 +27,46 @@ export function playerTags(r, x) {
   return out.slice(0, 4);
 }
 
+/**
+ * Who to foul late and who never to foul: their late-game players (on the floor for a third of the
+ * 4th quarter, or out there at the horn) by free throw shooting, this season plus last (5+ tries).
+ * -> { foul: [...], never: [...] } rows { num, name, m, a, pct, now: 'm-a', last: 'm-a' | '' }.
+ */
+export function foulList(team) {
+  const d = team && team.deep;
+  if (!d || !Array.isArray(d.rot)) return { foul: [], never: [] };
+  const rows = [];
+  for (const r of d.rot) {
+    if (!((r[2] && r[2][3] >= 33) || r[3] > 0)) continue;
+    const p = (team.players || []).find((q) => q[0] === r[0] && q[1] === r[1]);
+    if (!p) continue;
+    const ly = p[18] && p[18].ly;
+    const m = p[7] + (ly ? ly[6] : 0), a = p[8] + (ly ? ly[7] : 0);
+    if (a < 5) continue;
+    rows.push({ num: p[0], name: p[1], m, a, pct: pctOf(m, a), now: `${p[7]}-${p[8]}`, last: ly && ly[7] ? `${ly[6]}-${ly[7]}` : '' });
+  }
+  return { foul: rows.filter((x) => x.pct < 62).sort((x, y) => x.pct - y.pct).slice(0, 4), never: rows.filter((x) => x.pct >= 75).sort((x, y) => y.pct - x.pct).slice(0, 4) };
+}
+
+/** A starting scouting report from the film: { personnel, keys, overview } for the report editor. */
+export function reportFromFilm(team) {
+  const m = team.sum || {}, n = m.n || team.games.length || 1, d = team.deep;
+  const personnel = team.players.slice(0, 14).map((r) => {
+    const gp = r[16] || 1, tags = playerTags(r, r[18]);
+    return { num: String(r[0] || '').slice(0, 3), name: String(r[1] || '').slice(0, 40), pos: '', ht: '', yr: '', role: r[17] >= Math.max(1, gp / 2) ? 'Starter' : 'Bench', hand: '',
+      notes: `${per(r[2], gp)} ppg in ${r[16]} game${r[16] === 1 ? '' : 's'}. FG ${r[3]}-${r[4]}, 3PT ${r[5]}-${r[6]}, FT ${r[7]}-${r[8]}.${tags.length ? ` ${tags.join('. ')}.` : ''}`.slice(0, 300), guard: '' };
+  });
+  const lines = [];
+  const wins = team.games.filter((g) => g.sf > g.sa).length;
+  lines.push(`From ${n} game${n === 1 ? '' : 's'} on film (${wins}-${team.games.length - wins}).`);
+  if (m.for && m.for.length) lines.push(`They score ${per(m.for[0], n)} a game and allow ${per(m.ag[0], n)}. About ${Math.round(m.pace || 0)} possessions a game.`);
+  if (d && d.qf) { const mg = d.qf.map((v, i) => v - d.qa[i]); const Q = ['1st', '2nd', '3rd', '4th']; lines.push(`Best quarter: the ${Q[mg.indexOf(Math.max(...mg))]}. Worst: the ${Q[mg.indexOf(Math.min(...mg))]}.`); }
+  const fl = foulList(team);
+  if (fl.foul.length) lines.push(`Late in games, foul: ${fl.foul.map((x) => `#${x.num} ${x.name} (${x.m}-${x.a})`).join(', ')}.`);
+  if (fl.never.length) lines.push(`Do not foul: ${fl.never.map((x) => `#${x.num} ${x.name} (${x.m}-${x.a})`).join(', ')}.`);
+  return { personnel, keys: (m.keys || []).map((k) => String(k).slice(0, 160)), overview: lines.join('\n') };
+}
+
 /** Us vs them rows: { name, us, them, usSub, themSub, edge: 1 us | -1 them | 0 }. */
 export function compareRows(us, sum) {
   if (!us || !sum || !Array.isArray(us.for) || !us.for.length || !Array.isArray(sum.for) || !sum.for.length) return [];
@@ -116,9 +156,17 @@ export function buildScoutEmail({ game, team, us, coachKeys = [], site = 'https:
     if (d.first && d.first.length) bits.push(`<b>First shot out of a timeout or to open a quarter.</b> ${d.first.slice(0, 4).map((r) => `#${esc(r[0])} ${esc(r[1])} ${r[2]}-${r[3]}`).join(', ')}.`);
     if (d.fouls && d.fouls.length) bits.push(`<b>Foul trouble.</b> ${d.fouls.slice(0, 4).map((r) => `#${esc(r[0])} ${esc(r[1])}: ${r[2].toFixed(1)} a game${r[3] ? `, 2 by halftime in ${r[3]} of ${r[4]}` : ''}`).join('. ')}.`);
     if (d.clutch && d.clutch.length) bits.push(`<b>Late and close</b> (second half of the 4th, within 6, ${d.clutchGames} game${d.clutchGames === 1 ? '' : 's'}). ${d.clutch.slice(0, 4).map((r) => `#${esc(r[0])} ${esc(r[1])}: ${r[2]} points, ${r[3]}-${r[4]} shooting, ${r[5]}-${r[6]} at the line`).join('. ')}.`);
+    const fl = foulList(team);
+    if (fl.foul.length) bits.push(`<b>Who to foul late.</b> ${fl.foul.map((x) => `#${esc(x.num)} ${esc(x.name)}: ${x.pct}% (${x.m}-${x.a})`).join(', ')}.`);
+    if (fl.never.length) bits.push(`<b>Do not foul.</b> ${fl.never.map((x) => `#${esc(x.num)} ${esc(x.name)}: ${x.pct}% (${x.m}-${x.a})`).join(', ')}.`);
     if (d.ast && d.ast.length) { const own = d.ast.filter((r) => r[3] + r[5] >= 5 && (r[2] + r[4]) / (r[3] + r[5]) <= 0.25).map((r) => `#${esc(r[0])} ${esc(r[1])}`); if (own.length) bits.push(`<b>Make their own shots</b> (few of their baskets are assisted): ${own.slice(0, 4).join(', ')}.`); }
     if (bits.length) deepHtml += h2('More from the film') + block(bits.map((b) => `<div style="font:14px/1.5 Arial,Helvetica,sans-serif;color:#222;margin:7px 0">${b}</div>`).join(''));
   }
+  const lastHtml = Array.isArray(team.last) && team.last.length ? h2('Last season against us') + block(team.last.map((x) => {
+    const top = (x.rows || []).slice(0, 3).map((r) => `#${esc(r[0])} ${esc(r[1])} ${r[2]}`).join(', ');
+    const ours = (x.us || []).slice(0, 3).map((r) => `${esc(r[1])} ${r[2]}`).join(', ');
+    return `<div style="margin:8px 0;font:14px/1.5 Arial,Helvetica,sans-serif;color:#222"><b>${esc(x.d)}${x.post ? ' (playoffs)' : ''}: Aces ${x.lm}, ${esc(team.team)} ${x.them}</b> <b style="color:${x.lm > x.them ? '#1a7f37' : '#b42318'}">${x.lm > x.them ? 'W' : 'L'}</b>${top ? `<div style="font-size:12.5px;color:#555">Their leaders: ${top}.${ours ? ` Ours: ${ours}.` : ''}</div>` : ''}</div>`;
+  }).join('')) : '';
   const notes = matchupNotes(us, m);
   const tbl = (rows) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>`;
 
@@ -139,6 +187,7 @@ ${zoneTable ? h2('Where the shots come from, made-tried') + block(zoneTable) : '
 ${fives ? h2('Fives they play most') + block(tbl(fives) + '<div style="font:12px Arial,Helvetica,sans-serif;color:#666;margin-top:6px">The score is with that group on the floor.</div>') : ''}
 ${pairs ? h2('Who finds who') + block(tbl(pairs)) : ''}
 ${deepHtml}
+${lastHtml}
 ${h2('Their games on film')}${block(tbl(games))}
 <tr><td style="padding:22px 24px 24px"><div style="font:13px/1.5 Arial,Helvetica,sans-serif;color:#555;border-top:1px solid #ddd;padding-top:14px">Player profiles, shot maps and every box score are on the Scouting board: <a href="${esc(site)}/scouting" style="color:${M};font-weight:700">${esc(site.replace(/^https?:\/\//, ''))}/scouting</a> (your coach password). For the coaching staff only.</div></td></tr>
 </table></td></tr></table></body></html>`;

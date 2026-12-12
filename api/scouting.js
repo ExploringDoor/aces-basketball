@@ -81,8 +81,9 @@ export default async function handler(req, res) {
     const slug = url.searchParams.get('opp') || '';
     if (slug) {
       if (!SLUG_RE.test(slug)) return json(res, 400, { error: 'bad_opp' });
-      const [d, previews] = await Promise.all([fsGet(reportPath(slug)), loadPreviews()]);
-      return json(res, 200, { report: stripReport(d), preview: previews[teamOfGame(slug)] || null });
+      const [d, previews, boxes] = await Promise.all([fsGet(reportPath(slug)), loadPreviews(), loadBoxes()]);
+      const film = boxes ? (boxes.teams.find((t) => t && t.slug === teamOfGame(slug)) || null) : null;   // "Start from the film" in the editor
+      return json(res, 200, { report: stripReport(d), preview: previews[teamOfGame(slug)] || null, film });
     }
     const [assignments, reports, previews, boxes] = await Promise.all([loadAssignments(), fsList('scouting_reports'), loadPreviews(), loadBoxes()]);
     const summary = {};

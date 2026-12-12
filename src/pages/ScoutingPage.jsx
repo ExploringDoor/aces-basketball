@@ -8,7 +8,7 @@
 // handout for players. Saves go to /api/scouting (Firestore, staff only).
 import { useEffect, useMemo, useState } from "react";
 import { Spade, allGames, roster, teamLogos } from "../shared";
-import { playerTags, pctOf } from "../../api/_scoutmail.js";
+import { playerTags, pctOf, foulList, reportFromFilm } from "../../api/_scoutmail.js";
 import { DEFAULT_STAFF, STATUSES, STATUS_LABEL, SECTIONS, PERSONNEL_FIELDS, LIMITS, gamesFrom, emptyReport, completeness, printHtml } from "../../api/_scouting.js";
 
 const KEY_STORE = "aces-scouting-key"; // this coach's own password, remembered on this phone
@@ -360,6 +360,37 @@ function UsVsThem({ t, us }) {
     </div>
   );
 }
+// Last season's games against us, both box scores (Adam, 12/11: "last time we played").
+function LastTime({ t }) {
+  const [open, setOpen] = useState(-1);
+  if (!Array.isArray(t.last) || !t.last.length) return null;
+  return (
+    <div style={{ border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, padding: 14, background: "rgba(255,255,255,0.025)" }}>
+      <div style={label}>Last season against us</div>
+      {t.last.map((x, i) => {
+        const won = x.lm > x.them, isOpen = open === i;
+        return (
+          <div key={i} style={{ borderTop: i ? "1px solid rgba(255,255,255,0.07)" : 0, marginTop: i ? 8 : 6, paddingTop: i ? 8 : 0 }}>
+            <button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? -1 : i)} style={{ display: "flex", gap: 10, alignItems: "center", width: "100%", background: "none", border: 0, padding: 0, color: "#fff", cursor: "pointer", textAlign: "left" }}>
+              <span style={{ fontFamily: OSW, fontWeight: 700, fontSize: 20, color: won ? "#4ade80" : "#f87171", width: 22 }}>{won ? "W" : "L"}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontFamily: OSW, fontSize: 17 }}>Aces {x.lm}, {t.team} {x.them}</div>
+                <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.5)", marginTop: 2 }}>{x.d}{x.post ? " · playoffs" : ""} · their leaders: {x.rows.slice(0, 2).map((r) => `${r[1].split(" ").slice(-1)[0]} ${r[2]}`).join(", ")}</div>
+              </div>
+              <span style={{ fontFamily: OSW, fontSize: 22, color: "var(--gold)", width: 18, textAlign: "center" }}>{isOpen ? "−" : "+"}</span>
+            </button>
+            {isOpen && (
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginTop: 10 }}>
+                <div style={label}>{t.team}</div><BoxTable rows={x.rows} team={x.team} />
+                {x.us && x.us.length > 0 && <><div style={label}>Aces</div><BoxTable rows={x.us} team={x.usTeam} /></>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 // How a team plays its game (Adam, 12/11: quarters, on and off, rotation, late and close, runs, foul
 // trouble, first shot out of a break, assisted or on his own). From publish_boxes.py `deep`.
 function HowTheyPlay({ t }) {
@@ -378,6 +409,7 @@ function HowTheyPlay({ t }) {
   const qMax = Math.max(1, ...d.qf, ...d.qa);
   const heat = (v) => ({ textAlign: "center", fontFamily: OSW, fontSize: 13.5, padding: "7px 0", borderRadius: 6, background: `rgba(201,164,74,${(v / 100 * 0.55).toFixed(2)})`, color: v >= 15 ? "#fff" : "rgba(255,255,255,0.35)" });
   const Q = ["1st", "2nd", "3rd", "4th"];
+  const fl = foulList(t);
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
       <div style={box}>
@@ -460,6 +492,24 @@ function HowTheyPlay({ t }) {
         )}
       </div>
 
+      {(fl.foul.length > 0 || fl.never.length > 0) && (
+        <div style={{ ...box, borderColor: "rgba(201,164,74,0.35)" }}>
+          <div style={{ ...label, color: "var(--gold)" }}>Who to foul late</div>
+          <div style={sub}>{their} late-game players by free throws, this season and last together.</div>
+          {[["Foul him", fl.foul, "#4ade80"], ["Do not foul", fl.never, "#f87171"]].filter(([, list]) => list.length).map(([title, list, col]) => (
+            <div key={title} style={{ marginTop: 6 }}>
+              <div style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", color: col, marginBottom: 2 }}>{title}</div>
+              {list.map((x, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", ...line(i) }}>
+                  <div style={{ minWidth: 0 }}>{nm([x.num, x.name])}<span style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.5)" }}>{x.now} this year{x.last ? `, ${x.last} last year` : ""}</span></div>
+                  <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 20, color: col, flexShrink: 0 }}>{x.pct}%</div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
       {d.first && d.first.length > 0 && (
         <div style={box}>
           <div style={label}>First shot out of a break</div>
@@ -520,6 +570,7 @@ function TeamProfile({ t, us, part }) {
       )}
       {!play && !t.self && <UsVsThem t={t} us={us} />}
       {play && <HowTheyPlay t={t} />}
+      {!play && <LastTime t={t} />}
       <div style={{ display: play ? "none" : "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
         {tiles.map(([k, v]) => <div key={k} style={{ background: "rgba(201,164,74,0.08)", border: "1px solid rgba(201,164,74,0.22)", borderRadius: 12, padding: "12px 4px", textAlign: "center" }}><div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>{v}</div><div style={{ ...st, marginTop: 6 }}>{k}</div></div>)}
       </div>
@@ -768,6 +819,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const [prevSlug, setPrevSlug] = useState("");
   const [teamView, setTeamView] = useState("team");
   const [leadPick, setLeadPick] = useState(null);
+  const [find, setFind] = useState("");
   const [newName, setNewName] = useState("");
   const [setting, setSetting] = useState({});
   const [pic, setPic] = useState(null);
@@ -937,6 +989,26 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
         boxTeams.length > 0 ? (
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
             <div style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", lineHeight: 1.5 }}>Every game we have on Hudl for each team this season. New films are added Sunday and Wednesday nights.</div>
+            <input style={{ ...input, marginTop: 4 }} value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a player by name or number" aria-label="Find a player" />
+            {find.trim().length >= 1 && (() => {
+              const qv = find.trim().toLowerCase();
+              const hits = [];
+              for (const t of (data.boxes.usTeam ? [...boxTeams, data.boxes.usTeam] : boxTeams)) for (const r of t.players) {
+                if (/^\d+$/.test(qv) ? String(r[0]) === qv : String(r[1]).toLowerCase().includes(qv)) hits.push({ t, r });
+              }
+              return (
+                <div style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, overflow: "hidden" }}>
+                  {hits.slice(0, 10).map(({ t, r }, i) => (
+                    <button key={t.slug + r[0] + r[1]} onClick={() => { setTeamSlug(t.slug); setLeadPick(r); setTeamView("team"); setFind(""); }} style={{ display: "flex", gap: 10, alignItems: "center", width: "100%", background: "none", border: 0, borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0, padding: "9px 12px", color: "#fff", cursor: "pointer", textAlign: "left" }}>
+                      <Logo opp={t.team} size={28} />
+                      <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontFamily: OSW, fontSize: 15, textTransform: "uppercase" }}><span style={{ color: "var(--gold)", marginRight: 6 }}>{r[0]}</span>{r[1]}</div><div style={{ fontFamily: SANS, fontSize: 11.5, color: "rgba(255,255,255,0.45)" }}>{t.team}</div></div>
+                      <div style={{ fontFamily: OSW, fontSize: 15, color: "var(--gold)" }}>{r[16] ? (r[2] / r[16]).toFixed(1) : "0.0"} <span style={{ fontSize: 10, color: "rgba(255,255,255,0.45)" }}>PPG</span></div>
+                    </button>
+                  ))}
+                  {!hits.length && <div style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.5)", padding: "10px 12px" }}>No player found. Try a last name or a jersey number.</div>}
+                </div>
+              );
+            })()}
             <div style={{ display: "flex", gap: 6, margin: "4px 0 6px" }}>
               <button style={chip(teamView === "team")} onClick={() => setTeamView("team")}>By team</button>
               <button style={chip(teamView === "leaders")} onClick={() => setTeamView("leaders")}>Top players</button>
@@ -1262,11 +1334,26 @@ function Report({ keyCode, user, game, earlier, onBack, onAuthFail }) {
   const [stale, setStale] = useState(null);
   const [preview, setPreview] = useState(null);
   const [showPv, setShowPv] = useState(true);
+  const [film, setFilm] = useState(null);
+  // One tap start from the film: their players with numbers and tendencies, the film keys, a short
+  // overview. Only fills what is empty or missing, never writes over what a coach typed.
+  const fillFromFilm = () => {
+    if (!film) return;
+    const f = reportFromFilm(film);
+    setReport((r) => {
+      const have = new Set((r.personnel || []).map((p) => `${p.num}|${String(p.name).toLowerCase()}`));
+      const add = f.personnel.filter((p) => !have.has(`${p.num}|${p.name.toLowerCase()}`));
+      const keys = [...(r.keys || [])];
+      for (const k of f.keys) if (!keys.includes(k) && keys.length < LIMITS.keys) keys.push(k);
+      return { ...r, personnel: [...(r.personnel || []), ...add].slice(0, LIMITS.personnel), keys, overview: r.overview && r.overview.trim() ? r.overview : f.overview };
+    });
+    setDirty(true); setMsg("Filled in from the film. Edit anything, then Save.");
+  };
   const load = async () => {
     try {
       const d = await api(keyCode, user, null, `?opp=${encodeURIComponent(game.key)}`);
       const r = d.report || emptyReport(opp.opp);
-      setPreview(d.preview || null);
+      setPreview(d.preview || null); setFilm(d.film || null);
       setReport(r); setExpect(d.report ? d.report.updated_at : ""); setMeta(d.report ? { at: d.report.updated_at, by: d.report.updated_by } : null); setDirty(false); setStale(null);
     } catch (e) { if (e.message === "wrong_passcode") onAuthFail(); setMsg(ERR[e.message] || "Couldn't load the report."); }
   };
@@ -1327,6 +1414,13 @@ function Report({ keyCode, user, game, earlier, onBack, onAuthFail }) {
         <div style={{ ...card, borderColor: "rgba(201,164,74,0.45)", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.8)", flex: 1, minWidth: 200 }}>There's already a report on {game.opp} from another game. Start from it?</div>
           {earlier.map((g) => <button key={g.key} style={btn(true, true)} onClick={() => copyFrom(g)}>Use the {dayLabel(g)} report</button>)}
+        </div>
+      )}
+
+      {film && (
+        <div style={{ ...card, borderColor: "rgba(201,164,74,0.45)", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.8)", flex: 1, minWidth: 200, lineHeight: 1.45 }}>We have {film.games.length} game{film.games.length === 1 ? "" : "s"} of {game.opp} on film. Fill in their players, tendencies and the film keys, then edit. Nothing you typed is replaced.</div>
+          <button style={btn(true, true)} onClick={fillFromFilm}>Start from the film</button>
         </div>
       )}
 

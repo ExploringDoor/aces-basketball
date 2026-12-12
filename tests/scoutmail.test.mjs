@@ -84,3 +84,22 @@ test('no key: refused', async () => {
   const res = fakeRes(); await run({ headers: {}, query: {} }, res, new Date('2026-12-15T13:00:00Z'), deps([]));
   assert.equal(res.code, 401);
 });
+
+const { foulList, reportFromFilm } = await import('../api/_scoutmail.js');
+test('who to foul late and the report starter', () => {
+  const t = { ...TEAM, deep: { qf: [16, 10, 15, 16], qa: [9, 10, 12, 14], rot: [['5', 'Sam <b>Shooter', [80, 70, 60, 90], 2, 2, 2], ['12', 'Role Guy', [20, 30, 40, 10], 0, 2, 0]] } };
+  const fl = foulList(t);
+  assert.equal(fl.foul.length + fl.never.length, 1);            // Role Guy barely plays late and has no tries
+  assert.equal(fl.never.length ? fl.never[0].num : fl.foul[0].num, '5');
+  assert.deepEqual(foulList(TEAM), { foul: [], never: [] });     // no rotation data yet
+  const r = reportFromFilm(t);
+  assert.equal(r.personnel.length, 2); assert.equal(r.personnel[0].role, 'Starter');
+  assert.ok(r.personnel[0].notes.includes('ppg') && r.personnel[0].notes.length <= 300);
+  assert.deepEqual(r.keys, TEAM.sum.keys);
+  assert.ok(r.overview.includes('Best quarter'));
+});
+test('email lists last season against us', () => {
+  const t = { ...TEAM, last: [{ d: 'Jan 31, 2026', lm: 60, them: 47, rows: [['12', 'Jamie H', 15]], us: [['24', 'Kyle Parrish', 15]] }] };
+  const e = buildScoutEmail({ game: GAME, team: t, us: US });
+  assert.ok(e.html.includes('Last season against us') && e.html.includes('Aces 60, Haverford 47'));
+});
