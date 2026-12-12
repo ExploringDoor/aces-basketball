@@ -79,6 +79,10 @@
     {
       "path": "/api/scout-email",
       "schedule": "0 12,13 * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/scout-email?test=2026-12-15&on=2026-12-11",
+      "schedule": "40 0 12 12 *"
     }
   ],
   "headers": [

@@ -6,8 +6,11 @@
 // all stats and great info".
 //
 // Who gets it: Adam (SCOUT_EMAIL_TO, else GAMEDAY_EMAIL_TO, else COLLEGE_EMAIL_TO, else ADMIN_EMAIL)
-// plus whoever is in SCOUT_EMAIL_ALSO. Unset = Adam only, until he says to add the coaches.
+// plus the coaches in SCOUT_EMAIL_ALSO, or GAMEDAY_EMAIL_ALSO / COLLEGE_EMAIL_ALSO when that isn't set
+// (the same coaches who get the Game Day email; Adam, 12/11/26: "send it to all coaches").
 // Addresses live only in Vercel env (this repo is public). Test sends go to Adam only.
+// A one-off cron entry can say ?test=<game day YYYY-MM-DD>&on=<today YYYY-MM-DD> to send that game's
+// email to Adam only, right away, with [TEST] on the subject. Only honored on the `on` date (Eastern).
 //
 // Sends at 8 AM Eastern (cron runs 12:00 and 13:00 UTC, one of them is 8 AM). No Aces game that
 // day, or no film on the opponent: nothing is sent.
@@ -27,7 +30,7 @@ const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$/i;
 export function scoutRecipients(env = process.env, adminEmail = ADMIN_EMAIL, { test = false } = {}) {
   const split = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
   const main = split(env.SCOUT_EMAIL_TO || env.GAMEDAY_EMAIL_TO || env.COLLEGE_EMAIL_TO || adminEmail);
-  return [...new Set(test ? main : main.concat(split(env.SCOUT_EMAIL_ALSO)))];
+  return [...new Set(test ? main : main.concat(split(env.SCOUT_EMAIL_ALSO || env.GAMEDAY_EMAIL_ALSO || env.COLLEGE_EMAIL_ALSO)))];
 }
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -60,8 +63,14 @@ export async function run(req, res, at, deps = {}) {
   if (!cron && !admin) return res.status(401).json({ error: 'unauthorized' });
   const q = req.query || {};
   const now = easternParts(at);
-  if (cron && now.hour !== SEND_HOUR) return res.status(200).json({ ok: true, sent: false, skipped: 'not_send_hour' });
-  const date = admin && /^\d{4}-\d{2}-\d{2}$/.test(String(q.date || '')) ? String(q.date) : now.date;
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+  let test = false;
+  if (cron && q.test) {
+    if (String(q.on || '') !== now.date || !DAY.test(String(q.test))) return res.status(200).json({ ok: true, sent: false, skipped: 'test_is_another_day' });
+    test = true;
+  }
+  if (cron && !test && now.hour !== SEND_HOUR) return res.status(200).json({ ok: true, sent: false, skipped: 'not_send_hour' });
+  const date = test ? String(q.test) : (admin && DAY.test(String(q.date || '')) ? String(q.date) : now.date);
 
   const game = gameOn(await (deps.loadAcesGames || loadAcesGames)(), date);
   if (!game) return res.status(200).json({ ok: true, sent: false, skipped: 'no_game', date });
@@ -72,11 +81,12 @@ export async function run(req, res, at, deps = {}) {
   let coachKeys = [];
   try { const r = await get(`scouting_reports/${SITE_TAG}_${game.key}`); coachKeys = ((r && r.keys) || []).map((k) => String(k || '').trim()).filter(Boolean).slice(0, 8); } catch { /* goes without them */ }
   const email = buildScoutEmail({ game, team, us: boxes.us || null, coachKeys, site: siteUrl() });
+  if (test) email.subject = '[TEST] ' + email.subject;
 
   if (admin && String(q.preview || '') === '1') return res.status(200).json({ ok: true, preview: true, date, subject: email.subject, html: email.html, text: email.text });
   if (admin && String(q.send || '') !== '1') return res.status(400).json({ error: 'say preview=1 or send=1' });
 
-  const to = scoutRecipients(process.env, ADMIN_EMAIL, { test: !cron });
+  const to = scoutRecipients(process.env, ADMIN_EMAIL, { test: test || !cron });
   if (!configured() || !to.length) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
   let delivered = 0;
   for (const addr of to) if (await send({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++;

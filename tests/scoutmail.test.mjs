@@ -45,8 +45,9 @@ test('player tags need the extra numbers', () => {
   assert.deepEqual(playerTags(TEAM.players[1], null), []);
   assert.ok(playerTags(TEAM.players[0], x).includes('Their go to scorer'));
 });
-test('recipients: Adam only until SCOUT_EMAIL_ALSO is set', () => {
+test('recipients: Adam plus the coaches, test sends to Adam only', () => {
   assert.deepEqual(scoutRecipients({}, 'adam@example.com'), ['adam@example.com']);
+  assert.deepEqual(scoutRecipients({ COLLEGE_EMAIL_ALSO: 'c9@example.com' }, 'adam@example.com'), ['adam@example.com', 'c9@example.com']);
   assert.deepEqual(scoutRecipients({ SCOUT_EMAIL_ALSO: 'c1@example.com, adam@example.com' }, 'adam@example.com'), ['adam@example.com', 'c1@example.com']);
   assert.deepEqual(scoutRecipients({ SCOUT_EMAIL_ALSO: 'c1@example.com' }, 'adam@example.com', { test: true }), ['adam@example.com']);
 });
@@ -59,8 +60,16 @@ test('game and team lookups', () => {
 test('cron: sends at 8 AM Eastern on a game day, with the coaches own keys', async () => {
   const sent = []; const res = fakeRes();
   await run(cronReq, res, new Date('2026-12-15T13:00:00Z'), deps(sent));
-  assert.equal(res.body.sent, true); assert.equal(sent.length, 1); assert.equal(sent[0].to, 'adam@example.com');
+  assert.equal(res.body.sent, true); assert.deepEqual(sent.map((m) => m.to), ['adam@example.com', 'coach1@example.com']);
   assert.ok(sent[0].html.includes('Box out'));
+});
+test('one-off test entry: Adam only, any hour, only on its own day', async () => {
+  let sent = [], res = fakeRes();
+  await run({ headers: cronReq.headers, query: { test: '2026-12-15', on: '2026-12-11' } }, res, new Date('2026-12-12T00:50:00Z'), deps(sent));
+  assert.equal(res.body.sent, true); assert.deepEqual(sent.map((m) => m.to), ['adam@example.com']); assert.match(sent[0].subject, /^\[TEST\] /);
+  sent = []; res = fakeRes();
+  await run({ headers: cronReq.headers, query: { test: '2026-12-15', on: '2026-12-11' } }, res, new Date('2026-12-13T00:50:00Z'), deps(sent));
+  assert.equal(res.body.skipped, 'test_is_another_day'); assert.equal(sent.length, 0);
 });
 test('cron: quiet at other hours, on days with no game, and with no film', async () => {
   let sent = [], res = fakeRes();
