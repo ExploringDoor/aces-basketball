@@ -91,7 +91,7 @@ function Previews({ previews, games, initial }) {
   const at = (slug) => (next[slug] ? next[slug].t : Infinity);
   const list = Object.entries(previews).sort(([a, pa], [b, pb]) => (Number(pa.us) - Number(pb.us)) || (at(a) - at(b)) || pa.opp.localeCompare(pb.opp));
   return (
-    <div style={{ display: "grid", gap: 0 }}>
+    <div className="sc-cols" style={{ display: "grid", gap: 0 }}>
       {list.map(([slug, p]) => {
         const isOpen = openSlug === slug;
         return (
@@ -194,7 +194,7 @@ function PlayerCard({ team, row, onClose }) {
   return (
     <div className="pc-wrap" onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,0.9)", overflowY: "auto", padding: "34px 14px", display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
       <style>{`@keyframes pcIn{from{transform:translateY(14px)}to{transform:translateY(0)}}@media (max-width:520px){.pc-wrap{padding:18px 8px !important}}`}</style>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, background: "#14000b", border: "1px solid rgba(201,164,74,0.35)", borderRadius: 18, overflow: "hidden", boxShadow: "0 40px 90px rgba(0,0,0,0.7)", animation: "pcIn .25s ease", position: "relative" }}>
+      <div className="pc-card" onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, background: "#14000b", border: "1px solid rgba(201,164,74,0.35)", borderRadius: 18, overflow: "hidden", boxShadow: "0 40px 90px rgba(0,0,0,0.7)", animation: "pcIn .25s ease", position: "relative" }}>
         <button onClick={onClose} aria-label="Close" style={{ position: "absolute", top: 12, right: 12, zIndex: 2, width: 36, height: 36, borderRadius: "50%", background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.25)", color: "#fff", fontSize: 16, cursor: "pointer" }}>✕</button>
         <div style={{ background: "linear-gradient(135deg,#8a0038 0%,#4a0020 55%,#1c000d 100%)", padding: "26px 20px 22px", position: "relative", overflow: "hidden" }}>
           <div style={{ position: "absolute", right: -8, bottom: -46, fontFamily: OSW, fontWeight: 700, fontSize: 200, lineHeight: 1, color: "rgba(255,255,255,0.07)", pointerEvents: "none" }}>{row[0]}</div>
@@ -207,7 +207,9 @@ function PlayerCard({ team, row, onClose }) {
             </div>
           </div>
         </div>
-        <div style={{ padding: "18px 18px 24px" }}>
+        <div className="pc-body" style={{ padding: "18px 18px 24px" }}>
+          <div className="pc-left">
+          <div className="pc-g pc-a">
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
             {big.map(([k, v]) => (
               <div key={k} style={{ background: "rgba(201,164,74,0.08)", border: "1px solid rgba(201,164,74,0.22)", borderRadius: 12, padding: "12px 4px", textAlign: "center" }}>
@@ -232,26 +234,33 @@ function PlayerCard({ team, row, onClose }) {
               </div>
             </div>
           )}
-
+          </div>
+          <div className="pc-g pc-b">
           <div style={sec}>Shooting</div>
           <div style={{ display: "grid", gap: 9 }}>
             <Meter name="Field goals" m={row[3]} a={row[4]} /><Meter name="3 pointers" m={row[5]} a={row[6]} /><Meter name="Free throws" m={row[7]} a={row[8]} />
           </div>
-
-          <div style={sec}>Where he shoots</div>
-          <ShotCourt z={x.z} />
-          <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6 }}>Made and tried from each area. Brighter means more of his shots. Corner and wing numbers count both sides.</div>
-
+          </div>
+          <div className="pc-g pc-d">
           <div style={sec}>How he gets his shots</div>
           <div style={{ display: "grid", gap: 9 }}>
             <Meter name="Layups" m={x.k.layup[0]} a={x.k.layup[1]} /><Meter name="Drives" m={x.k.drive_layup[0]} a={x.k.drive_layup[1]} /><Meter name="Catch + shoot" m={x.k.catch[0]} a={x.k.catch[1]} /><Meter name="Off the dribble" m={x.k.pullup[0]} a={x.k.pullup[1]} />
           </div>
-
+          </div>
+          <div className="pc-g pc-e">
           <div style={sec}>More</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))", gap: 8 }}>
             {chips.map(([k, v]) => <div key={k} style={{ border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, padding: "9px 10px" }}><div style={{ fontFamily: OSW, fontSize: 18, color: "#fff" }}>{v}</div><div style={{ ...st, marginTop: 3 }}>{k.toUpperCase()}</div></div>)}
           </div>
-
+          </div>
+          </div>
+          <div className="pc-right">
+          <div className="pc-g pc-c">
+          <div style={sec}>Where he shoots</div>
+          <ShotCourt z={x.z} />
+          <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6 }}>Made and tried from each area. Brighter means more of his shots. Corner and wing numbers count both sides.</div>
+          </div>
+          <div className="pc-g pc-f">
           <div style={sec}>Game by game</div>
           <div style={{ display: "grid", gap: 10 }}>
             {log.map(({ g, r }, i) => (
@@ -273,6 +282,8 @@ function PlayerCard({ team, row, onClose }) {
             ))}
           </div>
           <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 14 }}>From the films on our Hudl this season. With only a few games, read the notes as a starting point.</div>
+          </div>
+          </div>
         </div>
       </div>
     </div>
@@ -411,7 +422,7 @@ function HowTheyPlay({ t }) {
   const Q = ["1st", "2nd", "3rd", "4th"];
   const fl = foulList(t);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+    <div className="sc-cols sc-span" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
       <div style={box}>
         <div style={label}>Quarter by quarter</div>
         <div style={sub}>Average points scored and allowed. {their} best quarter is the {Q[bestQ]} ({margins[bestQ] > 0 ? "+" : ""}{margins[bestQ].toFixed(1)}){worstQ !== bestQ ? `, ${their.toLowerCase()} worst is the ${Q[worstQ]} (${margins[worstQ] > 0 ? "+" : ""}${margins[worstQ].toFixed(1)}).` : "."}</div>
@@ -561,9 +572,9 @@ function TeamProfile({ t, us, part }) {
   const seg = (on) => ({ fontFamily: OSW, fontSize: 11.5, letterSpacing: 1.2, textTransform: "uppercase", padding: "7px 12px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.14)"}`, background: on ? "rgba(201,164,74,0.16)" : "transparent", color: on ? "var(--gold)" : "rgba(255,255,255,0.65)" });
   const box = { border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, padding: 14, background: "rgba(255,255,255,0.025)" };
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+    <div className="sc-cols" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
       {!play && m.keys && m.keys.length > 0 && (
-        <div style={{ ...box, borderColor: "rgba(201,164,74,0.35)", background: "linear-gradient(160deg,rgba(132,0,54,0.32),rgba(20,0,11,0.6))" }}>
+        <div className="sc-span" style={{ ...box, borderColor: "rgba(201,164,74,0.35)", background: "linear-gradient(160deg,rgba(132,0,54,0.32),rgba(20,0,11,0.6))" }}>
           <div style={{ ...label, color: "var(--gold)", marginBottom: 10 }}>What the film says</div>
           <Keys keys={m.keys} />
         </div>
@@ -681,7 +692,7 @@ function Leaders({ boxes, onPick }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{LEAD.map(([n], i) => <button key={n} style={chipS(cat === i)} onClick={() => setCat(i)}>{n}</button>)}</div>
-      <div style={{ border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, overflow: "hidden" }}>
+      <div className="sc-lead" style={{ border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, overflow: "hidden" }}>
         {top.map(({ t, r, v }, i) => (
           <button key={t.slug + r[0] + r[1]} onClick={() => onPick(t.slug, r)} style={{ display: "flex", gap: 10, alignItems: "center", width: "100%", background: i % 2 ? "rgba(255,255,255,0.02)" : "none", border: 0, borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0, padding: "10px 12px", color: "#fff", cursor: "pointer", textAlign: "left" }}>
             <span style={{ fontFamily: OSW, fontSize: 14, color: "rgba(255,255,255,0.45)", width: 18, textAlign: "right" }}>{i + 1}</span>
@@ -741,8 +752,8 @@ function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
       </div>
       {(part === "overview" || part === "play") && <TeamProfile key={t.slug + part} t={t} us={boxes.us} part={part} />}
       {part === "players" && <div style={label}>Top scorers · tap for a profile</div>}
-      <div style={{ display: part === "players" ? "grid" : "none", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-        {t.players.slice(0, 3).map((r, i) => (
+      <div className="sc-top" style={{ display: part === "players" ? "grid" : "none", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+        {t.players.slice(0, 5).map((r, i) => (
           <button key={i} onClick={() => setPick(r)} style={{ textAlign: "left", cursor: "pointer", borderRadius: 14, padding: "12px 10px 11px", border: "1px solid rgba(201,164,74,0.3)", background: "linear-gradient(160deg,rgba(132,0,54,0.45),rgba(20,0,11,0.9))", color: "#fff", minWidth: 0 }}>
             <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>#{r[0]}</div>
             <div style={{ fontFamily: OSW, fontSize: 14, textTransform: "uppercase", marginTop: 6, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis" }}>{r[1]}</div>
@@ -753,13 +764,13 @@ function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
       {part === "players" && <div style={label}>Totals for those games · tap a name</div>}
       {part === "players" && <BoxTable rows={t.players} season onPick={setPick} />}
       {pick && <PlayerCard team={t} row={pick} onClose={() => setPick(null)} />}
-      {part === "games" && t.games.map((g, i) => (
+      {part === "games" && <div className="sc-cols" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>{t.games.map((g, i) => (
         <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, marginTop: 6 }}>
           <div style={{ fontFamily: OSW, fontSize: 16, letterSpacing: 0.5 }}>{g.d}: {t.team} {g.sf}, {g.opp || "Opponent"} {g.sa} <span style={{ color: g.sf > g.sa ? "#4ade80" : "#f87171" }}>{g.sf > g.sa ? "W" : "L"}</span></div>
           <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.45)" }}>Film: {g.title}{g.full ? "" : " · not fully tagged, numbers are short"}{g.ev ? <> · <a href={hudlLink(g.ev)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>Watch on Hudl</a></> : null}</div>
           <BoxTable rows={g.rows} team={g.team} onPick={(r) => setPick(t.players.find((q) => q[0] === r[0] && q[1] === r[1]) || null)} />
         </div>
-      ))}
+      ))}</div>}
       <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)" }}>* = starter. From the films on our Hudl. Updated {whenText(boxes.updated_at)}.</div>
     </div>
   );
@@ -895,7 +906,8 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
       <style>{`@media (max-width: 600px) { .sc-ctl { grid-template-columns: 1fr 1fr 1fr !important; } .sc-ctl > button { grid-column: 1 / -1; } .sc-ctl select { padding: 10px 8px !important; font-size: 14px !important; } .sc-hero-btns { grid-template-columns: 1fr !important; } }`}</style>
 
       {nextGame && (
-        <div style={{ borderRadius: 18, overflow: "hidden", border: "1px solid rgba(201,164,74,0.4)", background: "linear-gradient(135deg,#8a0038 0%,#4a0020 55%,#1c000d 100%)", padding: "20px 18px 18px", position: "relative" }}>
+        <div className="sc-hero" style={{ borderRadius: 18, overflow: "hidden", border: "1px solid rgba(201,164,74,0.4)", background: "linear-gradient(135deg,#8a0038 0%,#4a0020 55%,#1c000d 100%)", padding: "20px 18px 18px", position: "relative" }}>
+          <div className="sc-hero-info">
           <div style={{ ...label, color: "var(--gold)", letterSpacing: 3 }}>Next game</div>
           <div style={{ display: "flex", gap: 14, alignItems: "center", marginTop: 10 }}>
             <Logo opp={nextGame.opp} size={64} />
@@ -908,8 +920,9 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
             <span style={{ ...statusChip(na.status), background: "rgba(0,0,0,0.3)" }}>{STATUS_LABEL[na.status]}</span>
             <span style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.75)" }}>{na.scout ? `Scout: ${na.scout}${na.helper ? `, with ${na.helper}` : ""}` : "No scout assigned yet"}</span>
           </div>
+          </div>
           {boxFor(nextGame) && boxFor(nextGame).sum && boxFor(nextGame).sum.keys.length > 0 && (
-            <div style={{ marginTop: 14, padding: "12px 12px", borderRadius: 12, background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.1)" }}>
+            <div className="sc-hero-keys" style={{ marginTop: 14, padding: "12px 12px", borderRadius: 12, background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.1)" }}>
               <div style={{ ...label, color: "var(--gold)", marginBottom: 8 }}>What the film says · {boxFor(nextGame).sum.n} game{boxFor(nextGame).sum.n === 1 ? "" : "s"}</div>
               <Keys keys={boxFor(nextGame).sum.keys.slice(0, 3)} />
             </div>
@@ -933,8 +946,8 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
       {err && <div style={{ fontFamily: SANS, fontSize: 13, color: "#f87171" }}>{err}</div>}
 
       {tab === "games" && (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+        <div className="sc-games" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 }}>
+          <div className="sc-span" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               <button style={chip(hidePlayed && !mine)} onClick={() => { setHidePlayed(true); setMine(false); }}>Upcoming</button>
               <button style={chip(!hidePlayed && !mine)} onClick={() => { setHidePlayed(false); setMine(false); }}>All games</button>
@@ -948,7 +961,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
             const isOpen = openKey === g.key;
             const sub = [`${dayLabel(g)} · ${g.time}`, g.meetings > 1 ? `Game ${g.meeting} of ${g.meetings}` : "", g.conf ? "League" : ""].filter(Boolean).join(" · ");
             return (
-              <div key={g.key} style={{ borderRadius: 14, border: `1px solid ${g.key === nextKey ? "rgba(201,164,74,0.55)" : isOpen ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.09)"}`, background: "rgba(255,255,255,0.025)", opacity: g.past && !isOpen ? 0.62 : 1 }}>
+              <div key={g.key} className={isOpen ? "sc-span" : undefined} style={{ borderRadius: 14, border: `1px solid ${g.key === nextKey ? "rgba(201,164,74,0.55)" : isOpen ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.09)"}`, background: "rgba(255,255,255,0.025)", opacity: g.past && !isOpen ? 0.62 : 1 }}>
                 <button aria-expanded={isOpen} onClick={() => setOpenKey(isOpen ? "" : g.key)} style={{ display: "flex", gap: 12, alignItems: "center", width: "100%", background: "none", border: 0, padding: "13px 14px", color: "#fff", cursor: "pointer", textAlign: "left" }}>
                   <Logo opp={g.opp} size={42} />
                   <div style={{ minWidth: 0, flex: 1 }}>
@@ -981,7 +994,7 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
               </div>
             );
           })}
-          {!rows.length && <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)", padding: "10px 2px" }}>{mine ? "Nothing assigned to you yet." : "No games to show."}</div>}
+          {!rows.length && <div className="sc-span" style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.5)", padding: "10px 2px" }}>{mine ? "Nothing assigned to you yet." : "No games to show."}</div>}
         </div>
       )}
 
@@ -1494,6 +1507,33 @@ function Report({ keyCode, user, game, earlier, onBack, onAuthFail }) {
   );
 }
 
+// Phone first; on a computer (Adam, 12/11: "this should be spread out more on a computer") the page
+// widens and the long single column becomes two.
+const DESK_CSS = `
+.sc-top > :nth-child(n+4){display:none}
+.pc-body{display:flex;flex-direction:column}
+.pc-left,.pc-right{display:contents}
+.pc-a{order:1}.pc-b{order:2}.pc-c{order:3}.pc-d{order:4}.pc-e{order:5}.pc-f{order:6}
+@media (min-width: 980px){
+  .sc-page{max-width:1240px !important}
+  .sc-page-report{max-width:1000px !important}
+  .sc-hero{display:grid !important;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);column-gap:28px;align-items:start;padding:24px 26px 22px !important}
+  .sc-hero-keys{grid-column:2;grid-row:1;margin-top:0 !important}
+  .sc-hero-btns{grid-column:1 / -1;grid-template-columns:repeat(auto-fit,minmax(170px,1fr)) !important}
+  .sc-games{grid-template-columns:repeat(2,minmax(0,1fr)) !important;align-items:start}
+  .sc-games > .sc-span{grid-column:1 / -1}
+  .sc-cols{display:block !important;column-count:2;column-gap:16px}
+  .sc-cols > *{break-inside:avoid;margin-bottom:12px}
+  .sc-cols > .sc-span{column-span:all}
+  .sc-lead{column-count:2;column-gap:0}
+  .sc-lead > button{break-inside:avoid}
+  .sc-top{grid-template-columns:repeat(5,minmax(0,1fr)) !important}
+  .sc-top > :nth-child(n+4){display:block}
+  .pc-card{max-width:1000px !important}
+  .pc-body{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-items:start}
+  .pc-left,.pc-right{display:block}
+}`;
+
 export default function ScoutingPage() {
   const [keyCode, setKeyCode] = useState(() => readLS(KEY_STORE));
   const [me, setMe] = useState(null);
@@ -1515,7 +1555,8 @@ export default function ScoutingPage() {
   const user = me ? me.name : "";
   return (
     <section id="scouting" style={{ background: "#0a0005", padding: me ? "84px 5% 120px" : "110px 5% 120px", minHeight: "100vh" }}>
-      <div style={{ maxWidth: 760, margin: "0 auto" }}>
+      <style>{DESK_CSS}</style>
+      <div className={open ? "sc-page sc-page-report" : "sc-page"} style={{ maxWidth: 760, margin: "0 auto" }}>
         <div className="section-label"><Spade size={14} color="#840036" /> Coach Tools</div>
         {me ? <h2 className="section-title" style={{ fontSize: "clamp(28px,6vw,40px)", marginBottom: 0 }}>Opponent <span style={{ color: "var(--gold)" }}>Scouting</span></h2>
           : <><h2 className="section-title" style={{ fontSize: "clamp(40px,9vw,64px)" }}>Opponent<br /><span style={{ color: "var(--gold)" }}>Scouting</span></h2><div className="divider" /></>}
