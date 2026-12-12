@@ -134,6 +134,52 @@ export function boxFromBoard({ game, lineup, events, players }) {
   return { rows, usTot: sumLines(Object.values(ours)), themTot: sumLines(Object.values(theirs)), oppRows, quarters: periodScores(docs), anyMin: rows.some((r) => r.min != null), starters: starters.size };
 }
 
+// ---------------------------------------------------------------- the Attitude Board
+// The board's own Attitude Board rows (attitude-board js/app.js: DEFAULT_STATS, statDefs, playPts, defPts,
+// boardRows, ptsNote). Keep in step with the board; tests/boxmail.test.mjs and the scratchpad compare
+// check them.
+export const DEFAULT_STATS = [
+  { key: 'oreb', label: 'Off. Rebounds', abbr: 'OR' }, { key: 'dreb', label: 'Def. Rebounds', abbr: 'DR' }, { key: 'defl', label: 'Deflections', abbr: 'DEF' },
+  { key: 'stl', label: 'Steals', abbr: 'STL' }, { key: 'blk', label: 'Blocks', abbr: 'BLK' }, { key: 'chgAtt', label: 'Charge Attempts', abbr: 'CH A' },
+  { key: 'chgTaken', label: 'Charges Taken', abbr: 'CHG' }, { key: 'fb', label: 'Floor Burns', abbr: 'FB' }, { key: 'bt', label: 'Backtaps', abbr: 'BT' },
+];
+const SAFE_KEY = /^[A-Za-z0-9_]{1,40}$/;
+function statDefsOf(team) {
+  const d = team && Array.isArray(team.statDefs) ? team.statDefs.filter((x) => x && SAFE_KEY.test(String(x.key || ''))).map((x) => ({ key: x.key, label: String(x.label || x.key).slice(0, 40), abbr: String(x.abbr || x.key).slice(0, 6) })) : [];
+  return d.length ? d : DEFAULT_STATS;
+}
+function ptsMapOf(team) {
+  const out = {}, m = team && team.statPts;
+  if (m && typeof m === 'object' && !Array.isArray(m)) for (const k of Object.keys(m)) { const n = Number(m[k]); if (SAFE_KEY.test(k) && Number.isInteger(n) && n >= 2 && n <= 10) out[k] = n; }
+  return out;
+}
+/** -> { rows: [{ pid, name, num, t, sum, min, apm }], anyMin, defs, note } sorted the board's way. */
+export function attFromBoard({ game, events, players, team }) {
+  const defs = statDefsOf(team), pts = ptsMapOf(team);
+  const playPts = (k) => (Object.prototype.hasOwnProperty.call(pts, k) && pts[k] > 1 ? pts[k] : 1);
+  const totals = hustleTotals(game, (events || []).map(cleanHustle).filter(Boolean));
+  const ps = (players || []).filter((p) => p && typeof p.id === 'string');
+  const pids = new Set([...Object.keys(totals), ...ps.filter((p) => p.active !== false).map((p) => p.id)]);
+  const rows = [...pids].map((pid) => {
+    const t = totals[pid] || {}, p = ps.find((x) => x.id === pid);
+    const sum = defs.reduce((a, sd) => a + ((Number(t[sd.key]) || 0) * playPts(sd.key)), 0);
+    const mv = game.minutes && game.minutes[pid] != null && Number.isFinite(Number(game.minutes[pid])) ? Number(game.minutes[pid]) : null;
+    return { pid, name: p ? String(p.name || '').slice(0, 60) : '?', num: p && p.num != null ? String(p.num).slice(0, 3) : '', t, sum, min: mv, apm: mv && mv > 0 ? sum / mv : null };
+  });
+  const anyMin = rows.some((r) => r.min != null);
+  rows.sort((a, b) => {
+    if (anyMin) { const av = a.apm ?? -1, bv = b.apm ?? -1; if (bv !== av) return bv - av; }
+    return b.sum - a.sum || a.name.localeCompare(b.name);
+  });
+  const w = Object.keys(pts).filter((k) => playPts(k) > 1).map((k) => {
+    const d = defs.find((x) => x.key === k);
+    if (d) return { i: defs.indexOf(d), t: `${d.label} count ${playPts(k)}` };
+    const old = DEFAULT_STATS.find((x) => x.key === k);
+    return { i: 99, t: `${old ? old.label : k} (not on the board) count ${playPts(k)}` };
+  }).sort((a, b) => a.i - b.i).map((x) => x.t);
+  return { rows, anyMin, defs, note: w.length ? `In the totals, ${w.join(' and ')}.` : '' };
+}
+
 // ---------------------------------------------------------------- email
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const pct = (m, a) => (a ? `${Math.round((100 * m) / a)}%` : '');
@@ -146,7 +192,7 @@ const longDate = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return Numbe
  * oppNames = { jersey: name } for their side when we know it (from our Hudl film), updated = a second
  * email after the game was reopened and finalized again.
  */
-export function buildBoxEmail({ team, game, box, oppNames = {}, updated = false, site = 'https://www.aceshoops.com' }) {
+export function buildBoxEmail({ team, game, box, att = null, oppNames = {}, updated = false, site = 'https://www.aceshoops.com' }) {
   const usName = String((team && team.name) || 'Lower Merion Aces').slice(0, 60);
   const us = Number(game.us) || 0, them = Number(game.them) || 0;
   const opp = String(game.opponent || 'Opponent').slice(0, 60);
@@ -183,6 +229,27 @@ export function buildBoxEmail({ team, game, box, oppNames = {}, updated = false,
   const ourRows = box.rows;
   const ourTable = tableOf('Points and shooting', A('us'), 'us', ourRows, box.usTot, ourGroups) + pctLine(box.usTot) + tableOf('Rebounds and the rest', B, 'us', ourRows, box.usTot, ourGroups);
   const oppTable = box.oppRows.length ? tableOf('Points and shooting', A('them'), 'them', box.oppRows, box.themTot, null) + pctLine(box.themTot) + tableOf('Rebounds and the rest', B, 'them', box.oppRows, box.themTot, null) : '';
+  // The Attitude Board, player by player (Adam, 12/11: "also send the attitude board player by player
+  // below that"): the ranking first, then each player's plays, so it fits a phone.
+  const fmtMin = (m) => (m == null ? '-' : (Math.round(m * 100) / 100).toFixed(2));
+  const fmtApm = (a) => (a == null ? '-' : a.toFixed(3));
+  let attHtml = '', attText = [];
+  const played = att ? att.rows.filter((r) => r.sum > 0 || r.min) : [];
+  if (att && played.length) {
+    const tt = {}; let tSum = 0, tSumM = 0, tMin = 0;
+    for (const r of att.rows) { for (const sd of att.defs) tt[sd.key] = (tt[sd.key] || 0) + (Number(r.t[sd.key]) || 0); tSum += r.sum; tMin += r.min || 0; if (r.min > 0) tSumM += r.sum; }
+    const nm = (r) => `${r.num ? `<b style="color:${M}">${esc(r.num)}</b> ` : ''}${esc(short(r.name))}`;
+    const tdT = (t, al = 'center', extra = '') => td(t, al, 'padding:6px 3px;' + extra);
+    const thT = (t, al = 'center') => th(t, al).replace('padding:6px 4px', 'padding:6px 3px');
+    const rank = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${thT('')}${thT('Player', 'left')}${thT('Tot')}${att.anyMin ? thT('Min') + thT('Att/Min') : ''}</tr>${played.map((r, i) => {
+      const win = i === 0 && r.sum > 0;
+      return `<tr>${tdT(r.sum > 0 || r.min ? `<span style="display:inline-block;min-width:18px;padding:1px 4px;border-radius:4px;font-weight:700;${i < 3 && r.sum > 0 ? `background:${['#c9a44a', '#b8b8b8', '#c08a5a'][i]};color:#fff` : 'color:#666'}">${i + 1}</span>` : '')}${tdT(nm(r) + (win ? ` <span style="font:700 9px Arial,Helvetica,sans-serif;letter-spacing:1px;color:${G};border:1px solid ${G};border-radius:3px;padding:1px 4px;margin-left:4px">WINNER</span>` : ''), 'left', 'white-space:normal;')}${tdT(`<b>${r.sum || 0}</b>`)}${att.anyMin ? tdT(fmtMin(r.min)) + tdT(`<b>${fmtApm(r.apm)}</b>`) : ''}</tr>`;
+    }).join('')}<tr>${tdT('', 'center', 'border-top:2px solid #111;')}${tdT('<b>TEAM</b>', 'left', 'border-top:2px solid #111;')}${tdT(`<b>${tSum}</b>`, 'center', 'border-top:2px solid #111;')}${att.anyMin ? tdT(`<b>${fmtMin(tMin)}</b>`, 'center', 'border-top:2px solid #111;') + tdT(`<b>${tMin > 0 ? fmtApm(tSumM / tMin) : '-'}</b>`, 'center', 'border-top:2px solid #111;') : ''}</tr></table>`;
+    const plays = `<div style="font:700 10px Arial,Helvetica,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#555;margin:14px 0 2px">Plays</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${thT('Player', 'left')}${att.defs.map((sd) => thT(esc(sd.abbr))).join('')}</tr>${played.map((r) => `<tr>${tdT(nm(r), 'left', 'white-space:normal;')}${att.defs.map((sd) => tdT(Number(r.t[sd.key]) || '')).join('')}</tr>`).join('')}<tr>${tdT('<b>TEAM</b>', 'left', 'border-top:2px solid #111;')}${att.defs.map((sd) => tdT(`<b>${tt[sd.key] || ''}</b>`, 'center', 'border-top:2px solid #111;')).join('')}</tr></table>`;
+    const key = `<div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#555;margin-top:6px">${att.defs.map((sd) => `${esc(sd.abbr)} ${esc(sd.label.toLowerCase())}`).join(', ')}.${att.note ? ' ' + esc(att.note) : ''}</div>`;
+    attHtml = h2('Attitude Board') + block(rank + plays + key);
+    attText = ['ATTITUDE BOARD', ...played.map((r, i) => `${i + 1}. ${r.num ? '#' + r.num + ' ' : ''}${r.name}: ${r.sum}${att.anyMin ? `, ${fmtMin(r.min)} min, ${fmtApm(r.apm)} a minute` : ''}${att.defs.filter((sd) => Number(r.t[sd.key])).map((sd) => ` · ${sd.abbr} ${r.t[sd.key]}`).join('')}`), `TEAM: ${tSum}`, ''];
+  }
   const qs = Object.keys(box.quarters).map(Number).sort((a, b) => a - b);
   const qTot = (side) => qs.reduce((a, k) => a + box.quarters[k][side], 0);
   const qTable = qs.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('', 'left')}${qs.map((k) => th(periodName(k))).join('')}${th('Final')}</tr>${[['us', 'Aces'], ['them', opp]].map(([s, n]) => `<tr>${td(`<b>${esc(n)}</b>`, 'left')}${qs.map((k) => { const v = box.quarters[k][s], o = box.quarters[k][s === 'us' ? 'them' : 'us']; return td(v > o ? `<b>${v}</b>` : String(v)); }).join('')}${td(`<b>${qTot(s)}</b>`)}</tr>`).join('')}</table>` : '';
@@ -200,6 +267,7 @@ ${updated ? '<div style="font:13px Arial,Helvetica,sans-serif;color:#ffe08a;marg
 ${qTable ? h2('By quarter') + block(qTable) : ''}
 ${h2(usName)}${block(ourTable)}
 ${oppTable ? h2(opp) + block(oppTable) : ''}
+${attHtml}
 <tr><td style="padding:18px 18px 20px"><div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#666;border-top:1px solid #ddd;padding-top:12px">From the Attitude Board, sent when the game was finalized. Shooting is made-tried. 2PT is two point shots only, free throws are their own column.${anyOppNames ? ` ${esc(opp)} names come from our Hudl film and can be off when a player changes numbers.` : ''}${scrim ? ' Scrimmages do not count in the season numbers.' : ''} Plays from a phone that lost signal can still land after Finalize, so the board can change by a few plays.</div></td></tr>
 </table></td></tr></table></body></html>`;
 
@@ -211,6 +279,7 @@ ${oppTable ? h2(opp) + block(oppTable) : ''}
     ...box.rows.map((r) => `${r.key === 'team' ? 'Team' : `#${r.num} ${r.name}`}${showMin && r.min != null ? ` (${boxMin(r.min)} min)` : ''}: ${line(r.t)}${r.pm != null ? `, ${fmtPM(r.pm)}` : ''}`),
     `TOTAL: ${line(box.usTot)}`, '',
     ...(box.oppRows.length ? [opp.toUpperCase(), ...box.oppRows.map((o) => `${o.onum ? '#' + o.onum + (oppNames[o.onum] ? ' ' + oppNames[o.onum] : '') : 'No number'}: ${line(o.t)}`), `TOTAL: ${line(box.themTot)}`, ''] : []),
+    ...attText,
     'From the Attitude Board, sent when the game was finalized.',
   ].join('\n');
   return { subject, html, text };

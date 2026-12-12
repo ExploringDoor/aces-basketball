@@ -29,7 +29,7 @@ import { keyGate } from './_staffauth.js';
 import { fsGet, fsGetMeta, fsPatchVerified, fsCreate } from './_firestore.js';
 import { SITE_TAG } from './_site.js';
 import { abConfigured, abDoc, abAll, abFinalizedSince, ACES_AB_TEAM } from './_attitude.js';
-import { boxFromBoard, buildBoxEmail, oppNamesFrom } from './_boxmail.js';
+import { boxFromBoard, attFromBoard, buildBoxEmail, oppNamesFrom } from './_boxmail.js';
 import { siteUrl } from './_emailart.js';
 import { easternParts } from './_college.js';
 
@@ -103,7 +103,8 @@ async function buildFor(team, game, d, updated) {
     d.fsGet(`scouting_meta/${SITE_TAG}_boxscores`).then((x) => (x && typeof x.json === 'string' ? JSON.parse(x.json) : null)).catch(() => null),
   ]);
   const box = boxFromBoard({ game, lineup, events, players });
-  return buildBoxEmail({ team: teamDoc || {}, game, box, oppNames: oppNamesFrom(boxes, game.opponent), updated, site: siteUrl() });
+  const att = attFromBoard({ game, events, players, team: teamDoc || {} });
+  return buildBoxEmail({ team: teamDoc || {}, game, box, att, oppNames: oppNamesFrom(boxes, game.opponent), updated, site: siteUrl() });
 }
 
 export default function handler(req, res) { return run(req, res, new Date()); }

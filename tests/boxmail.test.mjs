@@ -221,3 +221,18 @@ test('one-off cron test entry: sends that game to Adam with [TEST], only on its 
   res = fakeRes(); await run({ headers: cronReq.headers, query: { test: 'g1', on: '2026-12-11' } }, res, new Date('2026-12-13T02:00:00Z'), w.deps);
   assert.equal(res.body.skipped, 'test_is_another_day'); assert.equal(w.st.mails.length, 1);
 });
+
+const { attFromBoard } = await import('../api/_boxmail.js');
+test('Attitude Board: weighted totals, the board order, the scoring note, and it shows in the email', () => {
+  const team = { name: 'Lower Merion Aces', statDefs: [{ key: 'defl', label: 'Deflections', abbr: 'DEF' }, { key: 'chgTaken', label: 'Charges Taken', abbr: 'CHG' }], statPts: { chgTaken: 3, bogus: 99 } };
+  const events = [{ pid: 'p1', stat: 'defl' }, { pid: 'p1', stat: 'defl' }, { pid: 'p2', stat: 'chgTaken' }, { pid: 'p3', stat: 'defl' }];
+  const a = attFromBoard({ game: { ...GAME, minutes: { p1: 10, p2: 5, p3: 20 } }, events, players: PLAYERS, team });
+  assert.deepEqual(a.rows.slice(0, 3).map((r) => [r.pid, r.sum]), [['p2', 3], ['p1', 2], ['p3', 1]], 'sorted by attitude per minute: 0.6, 0.2, 0.05');
+  assert.equal(a.note, 'In the totals, Charges Taken count 3.');
+  const b = boxFromBoard({ game: GAME, lineup: LINEUP, events: EVENTS, players: PLAYERS });
+  const e = buildBoxEmail({ team, game: GAME, box: b, att: a });
+  assert.ok(e.html.includes('Attitude Board') && e.html.includes('WINNER') && e.html.includes('Att/Min') && e.html.includes('Charges Taken count 3'));
+  assert.ok(e.text.includes('ATTITUDE BOARD') && e.text.includes('1. #12 Ben Baker: 3'));
+  const none = attFromBoard({ game: { ...GAME, minutes: {} }, events: [], players: PLAYERS, team: {} });
+  assert.equal(none.defs.length, 9, 'no stat list on the team: the board defaults');
+});
