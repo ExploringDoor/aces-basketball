@@ -710,6 +710,34 @@ function Leaders({ boxes, onPick }) {
     </div>
   );
 }
+// A Central League team we have no film on yet this season (Adam, 12/11: "just say 0 games"): what we
+// do have, last season's games against us and their top scorers last year.
+function NoFilmYet({ t }) {
+  const box = { border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, padding: 14, background: "rgba(255,255,255,0.025)" };
+  const st = { fontFamily: OSW, fontSize: 9.5, letterSpacing: 1, color: "rgba(255,255,255,0.45)" };
+  return (
+    <div className="sc-cols" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+      <div className="sc-span" style={{ ...box, borderColor: "rgba(201,164,74,0.35)" }}>
+        <div style={{ fontFamily: OSW, fontSize: 18, textTransform: "uppercase", letterSpacing: 0.5 }}>0 games on film yet</div>
+        <div style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.65)", marginTop: 6, lineHeight: 1.5 }}>We don't have a {t.team} game from this season on Hudl yet. New films are pulled Sunday and Wednesday nights, and this page fills in by itself when one comes in.</div>
+      </div>
+      <LastTime t={t} />
+      {Array.isArray(t.lastLeaders) && t.lastLeaders.length > 0 && (
+        <div style={box}>
+          <div style={label}>Their top scorers last season</div>
+          <div style={{ fontFamily: SANS, fontSize: 12.5, color: "rgba(255,255,255,0.5)", lineHeight: 1.45, margin: "4px 0 8px" }}>From {t.lastGames} of their 2025-26 games on our Hudl. Seniors from last year have graduated.</div>
+          {t.lastLeaders.map(([num, name, gp, ppg], i) => (
+            <div key={i} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0 }}>
+              <span style={{ fontFamily: OSW, fontSize: 15, color: "var(--gold)", minWidth: 26 }}>{num}</span>
+              <span style={{ flex: 1, minWidth: 0, fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.88)" }}>{name}</span>
+              <span style={{ textAlign: "right" }}><span style={{ fontFamily: OSW, fontSize: 17, color: "#fff" }}>{Number(ppg).toFixed(1)}</span><span style={{ ...st, marginLeft: 6 }}>PPG · {gp} GP</span></span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
   const [pick, setPick] = useState(initialPick || null);
   const [slug, setSlug] = useState(initial || (boxes.teams[0] ? boxes.teams[0].slug : ""));
@@ -720,6 +748,7 @@ function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
   const PARTS = [["overview", "Overview"], ["players", "Players"], ["play", t.self ? "How we play" : "How they play"], ["games", "Games"]];
   const tabS = (on) => ({ fontFamily: OSW, fontSize: 12.5, letterSpacing: 1.2, textTransform: "uppercase", padding: "10px 4px", borderRadius: 10, cursor: "pointer", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.12)"}`, background: on ? "rgba(201,164,74,0.16)" : "rgba(255,255,255,0.02)", color: on ? "var(--gold)" : "rgba(255,255,255,0.7)" });
   const wins = t.games.filter((g) => g.sf > g.sa).length;
+  const hasFilm = t.games.length > 0 || !!t.self;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8 }}>
@@ -738,21 +767,22 @@ function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
         <Logo opp={t.team} size={40} />
         <div>
           <div style={{ fontFamily: OSW, fontSize: 20, textTransform: "uppercase", letterSpacing: 1 }}>{t.team}</div>
-          <div style={label}>{t.games.length} game{t.games.length === 1 ? "" : "s"} on Hudl · {wins}-{t.games.length - wins} in them</div>
+          <div style={label}>{t.games.length ? `${t.games.length} game${t.games.length === 1 ? "" : "s"} on Hudl · ${wins}-${t.games.length - wins} in them` : "No film yet this season"}</div>
         </div>
-        {onSheet && !t.self && (
+        {onSheet && !t.self && t.games.length > 0 && (
           <div style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
             {onPicture && <button style={btn(true, true)} onClick={() => onPicture(t)}>Save as picture</button>}
             <button style={btn(false, true)} onClick={() => onSheet(t)}>Print</button>
           </div>
         )}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
+      {!t.games.length && !t.self && <NoFilmYet t={t} />}
+      {(t.games.length > 0 || t.self) && <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
         {PARTS.map(([k, n]) => <button key={k} style={tabS(part === k)} onClick={() => setPart(k)}>{n}</button>)}
-      </div>
-      {(part === "overview" || part === "play") && <TeamProfile key={t.slug + part} t={t} us={boxes.us} part={part} />}
-      {part === "players" && <div style={label}>Top scorers · tap for a profile</div>}
-      <div className="sc-top" style={{ display: part === "players" ? "grid" : "none", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+      </div>}
+      {(t.games.length > 0 || t.self) && (part === "overview" || part === "play") && <TeamProfile key={t.slug + part} t={t} us={boxes.us} part={part} />}
+      {hasFilm && part === "players" && <div style={label}>Top scorers · tap for a profile</div>}
+      <div className="sc-top" style={{ display: hasFilm && part === "players" ? "grid" : "none", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         {t.players.slice(0, 5).map((r, i) => (
           <button key={i} onClick={() => setPick(r)} style={{ textAlign: "left", cursor: "pointer", borderRadius: 14, padding: "12px 10px 11px", border: "1px solid rgba(201,164,74,0.3)", background: "linear-gradient(160deg,rgba(132,0,54,0.45),rgba(20,0,11,0.9))", color: "#fff", minWidth: 0 }}>
             <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>#{r[0]}</div>
@@ -761,17 +791,17 @@ function BoxScores({ boxes, initial, onSheet, onPicture, initialPick }) {
           </button>
         ))}
       </div>
-      {part === "players" && <div style={label}>Totals for those games · tap a name</div>}
-      {part === "players" && <BoxTable rows={t.players} season onPick={setPick} />}
+      {hasFilm && part === "players" && <div style={label}>Totals for those games · tap a name</div>}
+      {hasFilm && part === "players" && <BoxTable rows={t.players} season onPick={setPick} />}
       {pick && <PlayerCard team={t} row={pick} onClose={() => setPick(null)} />}
-      {part === "games" && <div className="sc-cols" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>{t.games.map((g, i) => (
+      {hasFilm && part === "games" && <div className="sc-cols" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>{t.games.map((g, i) => (
         <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6, marginTop: 6 }}>
           <div style={{ fontFamily: OSW, fontSize: 16, letterSpacing: 0.5 }}>{g.d}: {t.team} {g.sf}, {g.opp || "Opponent"} {g.sa} <span style={{ color: g.sf > g.sa ? "#4ade80" : "#f87171" }}>{g.sf > g.sa ? "W" : "L"}</span></div>
           <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.45)" }}>Film: {g.title}{g.full ? "" : " · not fully tagged, numbers are short"}{g.ev ? <> · <a href={hudlLink(g.ev)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>Watch on Hudl</a></> : null}</div>
           <BoxTable rows={g.rows} team={g.team} onPick={(r) => setPick(t.players.find((q) => q[0] === r[0] && q[1] === r[1]) || null)} />
         </div>
       ))}</div>}
-      <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)" }}>* = starter. From the films on our Hudl. Updated {whenText(boxes.updated_at)}.</div>
+      {hasFilm && <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.4)" }}>* = starter. From the films on our Hudl. Updated {whenText(boxes.updated_at)}.</div>}
     </div>
   );
 }
@@ -931,8 +961,8 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
             <button style={{ ...btn(true), padding: "13px 12px" }} onClick={() => openReport(nextGame)}>Scouting report</button>
             {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => goTeam(boxFor(nextGame).slug)}>Players and box scores</button>}
             {prevFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => goPrev(prevFor(nextGame))}>Season preview</button>}
-            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => printSheet(boxFor(nextGame))}>Print scout sheet</button>}
-            {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => pictureSheet(boxFor(nextGame))}>Scout sheet as a picture</button>}
+            {boxFor(nextGame) && boxFor(nextGame).games.length > 0 && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => printSheet(boxFor(nextGame))}>Print scout sheet</button>}
+            {boxFor(nextGame) && boxFor(nextGame).games.length > 0 && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)", whiteSpace: "normal", lineHeight: 1.25 }} onClick={() => pictureSheet(boxFor(nextGame))}>Scout sheet as a picture</button>}
 
           </div>
         </div>
