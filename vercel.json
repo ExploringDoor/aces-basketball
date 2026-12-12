@@ -75,6 +75,10 @@
     {
       "path": "/api/gameday-email",
       "schedule": "0 12,13 * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/scout-email",
+      "schedule": "0 12,13 * 1,2,3,11,12 *"
     }
   ],
   "headers": [

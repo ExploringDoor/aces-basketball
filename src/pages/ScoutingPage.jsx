@@ -8,6 +8,7 @@
 // handout for players. Saves go to /api/scouting (Firestore, staff only).
 import { useEffect, useMemo, useState } from "react";
 import { Spade, allGames, roster, teamLogos } from "../shared";
+import { playerTags, pctOf } from "../../api/_scoutmail.js";
 import { DEFAULT_STAFF, STATUSES, STATUS_LABEL, SECTIONS, PERSONNEL_FIELDS, LIMITS, gamesFrom, emptyReport, completeness, printHtml } from "../../api/_scouting.js";
 
 const KEY_STORE = "aces-scouting-key"; // this coach's own password, remembered on this phone
@@ -142,7 +143,6 @@ function BoxTable({ rows: rawRows, team, season, onPick }) {
   );
 }
 // One opponent player's profile (Adam, 12/11: "click on a player ... pop up with his profile with the games").
-const pctOf = (m, a) => (a ? Math.round((100 * m) / a) : 0);
 const per = (n, g) => (g ? (n / g).toFixed(1) : "0.0");
 function ShotCourt({ z }) {
   const tot = Object.values(z).reduce((t, v) => t + v[1], 0) || 1;
@@ -180,21 +180,6 @@ function Meter({ name, m, a }) {
       <div style={{ fontFamily: OSW, fontSize: 15, color: a ? "#fff" : "rgba(255,255,255,0.3)", textAlign: "right" }}>{m}-{a}</div>
     </div>
   );
-}
-function playerTags(r, x) {
-  const gp = r[16] || 1, fga = r[4], tpa = r[6], fta = r[8], out = [];
-  if (x.usg >= 28 && fga >= 10) out.push("Their go to scorer");
-  if (tpa >= 6 && pctOf(r[5], tpa) >= 35) out.push("Shooter, close out hard");
-  else if (fga >= 8 && tpa / fga >= 0.5) out.push("Mostly shoots threes");
-  if (fga >= 8 && (x.z.rim[1] + x.z.paint[1]) / fga >= 0.55) out.push("Lives at the rim");
-  if (fga >= 8 && x.k.pullup[1] / fga >= 0.45) out.push("Shoots off the dribble");
-  if (fta >= 6 && pctOf(r[7], fta) < 55) out.push("Poor foul shooter");
-  if (fta >= 6 && pctOf(r[7], fta) >= 80) out.push("Do not foul him");
-  if ((r[9] + r[10]) / gp >= 7) out.push("Big on the glass");
-  if (r[11] / gp >= 4) out.push("Passer");
-  if (r[12] / gp >= 2) out.push("Active hands");
-  if (r[14] / gp >= 3) out.push("Turns it over");
-  return out.slice(0, 4);
 }
 function PlayerCard({ team, row, onClose }) {
   const x = row[18] || { z: { rim: [0, 0], paint: [0, 0], mid: [0, 0], corner3: [0, 0], wing3: [0, 0], top3: [0, 0] }, k: { layup: [0, 0], drive_layup: [0, 0], catch: [0, 0], pullup: [0, 0] }, usg: 0, ts: 0, astd: 0, defl: 0, chg: 0, offl: 0 };
