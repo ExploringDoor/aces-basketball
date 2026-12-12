@@ -273,6 +273,84 @@ function PlayerCard({ team, row, onClose }) {
     </div>
   );
 }
+// The whole team at a glance (from publish_boxes.py `sum`): what the film says, scoring both ways,
+// where their shots come from and where they give them up, the fives they play most.
+// Team row = [pts, fgm, fga, 3pm, 3pa, ftm, fta, oreb, dreb, ast, stl, blk, to, pf].
+function Keys({ keys }) {
+  if (!keys || !keys.length) return null;
+  return (
+    <div style={{ display: "grid", gap: 7 }}>
+      {keys.map((k, i) => (
+        <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+          <span style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--gold)", color: "#3d0619", fontFamily: OSW, fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>{i + 1}</span>
+          <span style={{ fontFamily: SANS, fontSize: 14.5, color: "rgba(255,255,255,0.9)", lineHeight: 1.45 }}>{k}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function TeamProfile({ t }) {
+  const [side, setSide] = useState("for");
+  const m = t.sum;
+  if (!m) return null;
+  const n = m.n || 1, f = m.for, a = m.ag;
+  const st = { fontFamily: OSW, fontSize: 9.5, letterSpacing: 1, color: "rgba(255,255,255,0.45)" };
+  const tiles = [["POINTS A GAME", per(f[0], n)], ["POINTS ALLOWED", per(a[0], n)], ["POSSESSIONS", m.pace ? Math.round(m.pace) : ""]];
+  const cmp = [["Field goals", `${f[1]}-${f[2]}`, `${a[1]}-${a[2]}`], ["3 pointers", `${f[3]}-${f[4]}`, `${a[3]}-${a[4]}`], ["Free throws", `${f[5]}-${f[6]}`, `${a[5]}-${a[6]}`],
+    ["Rebounds a game", per(f[7] + f[8], n), per(a[7] + a[8], n)], ["Off. rebounds", per(f[7], n), per(a[7], n)], ["Assists a game", per(f[9], n), per(a[9], n)], ["Steals a game", per(f[10], n), per(a[10], n)], ["Turnovers a game", per(f[12], n), per(a[12], n)]];
+  const seg = (on) => ({ fontFamily: OSW, fontSize: 11.5, letterSpacing: 1.2, textTransform: "uppercase", padding: "7px 12px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.14)"}`, background: on ? "rgba(201,164,74,0.16)" : "transparent", color: on ? "var(--gold)" : "rgba(255,255,255,0.65)" });
+  const box = { border: "1px solid rgba(255,255,255,0.09)", borderRadius: 14, padding: 14, background: "rgba(255,255,255,0.025)" };
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+      {m.keys && m.keys.length > 0 && (
+        <div style={{ ...box, borderColor: "rgba(201,164,74,0.35)", background: "linear-gradient(160deg,rgba(132,0,54,0.32),rgba(20,0,11,0.6))" }}>
+          <div style={{ ...label, color: "var(--gold)", marginBottom: 10 }}>What the film says</div>
+          <Keys keys={m.keys} />
+        </div>
+      )}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+        {tiles.map(([k, v]) => <div key={k} style={{ background: "rgba(201,164,74,0.08)", border: "1px solid rgba(201,164,74,0.22)", borderRadius: 12, padding: "12px 4px", textAlign: "center" }}><div style={{ fontFamily: OSW, fontWeight: 700, fontSize: 26, color: "var(--gold)", lineHeight: 1 }}>{v}</div><div style={{ ...st, marginTop: 6 }}>{k}</div></div>)}
+      </div>
+      <div style={box}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 76px 76px", gap: 6, alignItems: "center" }}>
+          <div style={label}>Team numbers</div><div style={{ ...st, textAlign: "right", color: "var(--gold)" }}>THEM</div><div style={{ ...st, textAlign: "right" }}>OPPONENTS</div>
+          {cmp.map(([k, x, y]) => [
+            <div key={k} style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.7)", borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 7 }}>{k}</div>,
+            <div key={k + "x"} style={{ fontFamily: OSW, fontSize: 15.5, color: "#fff", textAlign: "right", borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 7 }}>{x}</div>,
+            <div key={k + "y"} style={{ fontFamily: OSW, fontSize: 15.5, color: "rgba(255,255,255,0.55)", textAlign: "right", borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 7 }}>{y}</div>,
+          ])}
+        </div>
+      </div>
+      <div style={box}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+          <div style={label}>Shot map</div>
+          <div style={{ display: "flex", gap: 6 }}><button style={seg(side === "for")} onClick={() => setSide("for")}>Their shots</button><button style={seg(side === "ag")} onClick={() => setSide("ag")}>Shots they give up</button></div>
+        </div>
+        <ShotCourt z={side === "for" ? m.zf : m.za} />
+      </div>
+      {m.lineups && m.lineups.length > 0 && (
+        <div style={box}>
+          <div style={{ ...label, marginBottom: 4 }}>Fives they play most</div>
+          {m.lineups.map((l, i) => (
+            <div key={i} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 0", borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0 }}>
+              <div style={{ flex: 1, minWidth: 0, fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.85)", lineHeight: 1.4 }}>{l.p.map((x) => { const w = x.split(" "); return w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(" ")}` : x; }).join(", ")}</div>
+              <div style={{ textAlign: "right", flexShrink: 0 }}>
+                <div style={{ fontFamily: OSW, fontSize: 16, color: l.pf >= l.pa ? "#4ade80" : "#f87171" }}>{l.pf}-{l.pa}</div>
+                <div style={st}>{l.poss} POSSESSIONS</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {m.pairs && m.pairs.length > 0 && (
+        <div style={box}>
+          <div style={{ ...label, marginBottom: 4 }}>Who finds who</div>
+          {m.pairs.map(([x, y, c], i) => <div key={i} style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.85)", padding: "7px 0", borderTop: i ? "1px solid rgba(255,255,255,0.06)" : 0 }}><b style={{ color: "var(--gold)", fontFamily: OSW, fontSize: 16, marginRight: 8 }}>{c}</b>{x} to {y}</div>)}
+        </div>
+      )}
+    </div>
+  );
+}
 function BoxScores({ boxes, initial }) {
   const [pick, setPick] = useState(null);
   const [slug, setSlug] = useState(initial || (boxes.teams[0] ? boxes.teams[0].slug : ""));
@@ -300,6 +378,7 @@ function BoxScores({ boxes, initial }) {
           <div style={label}>{t.games.length} game{t.games.length === 1 ? "" : "s"} on Hudl · {wins}-{t.games.length - wins} in them</div>
         </div>
       </div>
+      <TeamProfile key={t.slug} t={t} />
       <div style={label}>Top scorers · tap for a profile</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         {t.players.slice(0, 3).map((r, i) => (
@@ -445,6 +524,12 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
             <span style={{ ...statusChip(na.status), background: "rgba(0,0,0,0.3)" }}>{STATUS_LABEL[na.status]}</span>
             <span style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.75)" }}>{na.scout ? `Scout: ${na.scout}${na.helper ? `, with ${na.helper}` : ""}` : "No scout assigned yet"}</span>
           </div>
+          {boxFor(nextGame) && boxFor(nextGame).sum && boxFor(nextGame).sum.keys.length > 0 && (
+            <div style={{ marginTop: 14, padding: "12px 12px", borderRadius: 12, background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.1)" }}>
+              <div style={{ ...label, color: "var(--gold)", marginBottom: 8 }}>What the film says · {boxFor(nextGame).sum.n} game{boxFor(nextGame).sum.n === 1 ? "" : "s"}</div>
+              <Keys keys={boxFor(nextGame).sum.keys.slice(0, 3)} />
+            </div>
+          )}
           <div className="sc-hero-btns" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 16 }}>
             <button style={{ ...btn(true), padding: "13px 12px" }} onClick={() => openReport(nextGame)}>Scouting report</button>
             {boxFor(nextGame) && <button style={{ ...btn(false), padding: "13px 12px", background: "rgba(0,0,0,0.3)" }} onClick={() => goTeam(boxFor(nextGame).slug)}>Their players and box scores</button>}
