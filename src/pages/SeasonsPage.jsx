@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { FadeIn, Spade, championships, recordBookSeasons, titlePhoto, titleName } from "../shared";
 import { seasonRosters, seasonGames } from "../shared/seasons";
+import { inquirerGames, inquirerMissing, inquirerSeasons } from "../shared/inquirerGames";
 import { programSeasons } from "../shared/programHistory";
 import { titleStories } from "../shared/titleStories";
 import StoryModal from "../shared/StoryModal";
@@ -12,6 +13,62 @@ import { tomCovers } from "../shared/tomCovers";
 const OSW = "'Oswald',sans-serif";
 const SANS = "'Source Sans 3',sans-serif";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const pad = (n) => String(n).padStart(2, "0");
+const CREDIT = "Phil Mellet '98";
+
+// Phil Mellet's Inquirer research: top scorer, quarter scores, box score, notes and
+// the newspaper page for each game, loaded only when a season from 1990-91 to 2017-18 opens.
+function useInquirer(season) {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    if (!inquirerSeasons.includes(season)) return;
+    let live = true;
+    fetch(`/data/inquirer/${season}.json`).then(r => (r.ok ? r.json() : null)).then(d => { if (live) setData(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [season]);
+  return data;
+}
+
+function BoxScore({ g, opp }) {
+  const cell = { fontFamily: OSW, fontSize: 13, textAlign: "center", padding: "4px 0", minWidth: 24 };
+  const line = (label, box) => box && box.length > 0 && (
+    <p style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "8px 0 0" }}>
+      <span style={{ fontFamily: OSW, fontSize: 11, letterSpacing: 1.4, textTransform: "uppercase", color: "var(--gold)", marginRight: 6 }}>{label}</span>
+      {box.map(([n, p], i) => <span key={n + i}><span style={{ whiteSpace: "nowrap" }}>{n} <b style={{ color: "#fff" }}>{p}</b></span>{i < box.length - 1 ? ", " : ""}</span>)}
+    </p>
+  );
+  return (
+    <div style={{ background: "rgba(255,255,255,0.035)", border: "1px solid rgba(201,164,74,0.22)", borderRadius: 10, padding: "12px 14px", margin: "2px 0 10px" }}>
+      {g.q && (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%", color: "#fff" }}>
+            <thead><tr>
+              <th style={{ ...cell, textAlign: "left", color: "rgba(255,255,255,0.4)", fontWeight: 400, fontSize: 11 }}></th>
+              {g.q.h.map((h, i) => <th key={i} style={{ ...cell, color: "rgba(255,255,255,0.4)", fontWeight: 400, fontSize: 11 }}>{h === "Final" ? "F" : h}</th>)}
+            </tr></thead>
+            <tbody>
+              {[["Aces", g.q.lm], [opp, g.q.op]].map(([name, row]) => (
+                <tr key={name} style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+                  <td style={{ ...cell, textAlign: "left", fontFamily: SANS, fontSize: 13, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</td>
+                  {row.map((v, i) => <td key={i} style={{ ...cell, fontWeight: i === row.length - 1 ? 700 : 400, color: i === row.length - 1 ? "var(--gold)" : "#fff" }}>{v == null ? "" : v}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {line("Aces", g.lb)}
+      {line(opp, g.ob)}
+      {g.note && <p style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.68)", lineHeight: 1.6, margin: "10px 0 0" }}>{g.note}</p>}
+      {g.url && (
+        <a href={g.url} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 10, fontFamily: OSW, fontSize: 11.5, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--gold)", textDecoration: "none" }}>
+          The Inquirer page ›<span style={{ fontFamily: SANS, textTransform: "none", letterSpacing: 0, color: "rgba(255,255,255,0.4)", marginLeft: 6 }}>on newspapers.com</span>
+        </a>
+      )}
+    </div>
+  );
+}
 
 const endYear = (season) => Number(season.slice(0, 4)) + 1;
 const won = (kind, y) => (kind === "state" ? championships.state.map(c => Number(c.year)) : championships[kind].map(Number)).includes(y);
@@ -38,6 +95,8 @@ const chipLabel = { state: "State", district: "District 1", league: "Central Lea
 
 function TeamCard({ s, onClose, onStory }) {
   const [album, setAlbum] = useState(null);
+  const [openGame, setOpenGame] = useState(null);
+  const inq = useInquirer(s.season);
   const albums = tomGalleries.filter(t => t.season === s.season);
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape" && !album) onClose(); };
@@ -134,16 +193,46 @@ function TeamCard({ s, onClose, onStory }) {
           {s.games && (
             <div style={{ marginTop: 24 }}>
               <h3 style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 3, color: "var(--gold)", textTransform: "uppercase", margin: "0 0 10px" }}>Game by game</h3>
-              {s.games.map(([m, d, y, opp, note, lm, them, r], i) => (
-                <div key={i} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "7px 0", borderBottom: "1px solid rgba(255,255,255,0.06)", fontFamily: SANS, fontSize: 14 }}>
-                  <span style={{ color: "rgba(255,255,255,0.45)", width: 52, flexShrink: 0, fontSize: 12.5 }}>{MON[m - 1]} {d}</span>
-                  <span style={{ flex: 1, minWidth: 0, color: "#fff" }}>{opp}{note && <span style={{ color: "rgba(201,164,74,0.85)", fontSize: 12.5 }}> · {note}</span>}</span>
-                  <span style={{ fontFamily: OSW, whiteSpace: "nowrap", color: r === "W" ? "#fff" : "rgba(255,255,255,0.5)" }}>
-                    {r && <span style={{ color: r === "W" ? "var(--gold)" : "rgba(255,255,255,0.4)", marginRight: 8 }}>{r}</span>}
-                    {lm != null ? `${lm}-${them}` : "score not listed"}
-                  </span>
-                </div>
-              ))}
+              {inquirerSeasons.includes(s.season) && (() => {
+                const w = s.games.filter(g => g[7] === "W").length, l = s.games.filter(g => g[7] === "L").length;
+                const miss = inquirerMissing[s.season] || 0;
+                return (
+                  <p style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", lineHeight: 1.6, margin: "-2px 0 10px" }}>
+                    {inquirerGames[s.season]
+                      ? <>The {s.games.length} games ({w}-{l}) that {CREDIT} found in the Philadelphia Inquirer archive{miss ? `. ${miss === 1 ? "One more was played but hasn't" : `${miss} more were played but haven't`} turned up yet` : ""}.</>
+                      : <>Top scorers and box scores from {CREDIT}'s research in the Philadelphia Inquirer archive.</>}
+                    {" "}Tap a game for the box score.
+                  </p>
+                );
+              })()}
+              {s.games.map(([m, d, y, opp, note, lm, them, r], i) => {
+                const g = inq && inq.games[`${y}-${pad(m)}-${pad(d)}`];
+                const more = g && (g.q || g.lb || g.note || g.url);
+                const isOpen = openGame === i;
+                const row = (
+                  <>
+                    <span style={{ color: "rgba(255,255,255,0.45)", width: 52, flexShrink: 0, fontSize: 12.5 }}>{MON[m - 1]} {d}</span>
+                    <span style={{ flex: 1, minWidth: 0, color: "#fff" }}>
+                      {opp}{note && <span style={{ color: "rgba(201,164,74,0.85)", fontSize: 12.5 }}> · {note}</span>}
+                      {g && g.lead && <span style={{ display: "block", color: "rgba(255,255,255,0.45)", fontSize: 12.5, marginTop: 1 }}>{g.lead}</span>}
+                    </span>
+                    <span style={{ fontFamily: OSW, whiteSpace: "nowrap", color: r === "W" ? "#fff" : "rgba(255,255,255,0.5)" }}>
+                      {r && <span style={{ color: r === "W" ? "var(--gold)" : "rgba(255,255,255,0.4)", marginRight: 8 }}>{r}</span>}
+                      {lm != null ? `${lm}-${them}` : "score not listed"}
+                      {more && <span aria-hidden="true" style={{ display: "inline-block", marginLeft: 8, color: "rgba(201,164,74,0.8)", transform: isOpen ? "rotate(90deg)" : "none", transition: "transform 0.15s ease" }}>›</span>}
+                    </span>
+                  </>
+                );
+                const rowStyle = { display: "flex", alignItems: "baseline", gap: 10, padding: "7px 0", borderBottom: "1px solid rgba(255,255,255,0.06)", fontFamily: SANS, fontSize: 14 };
+                return (
+                  <div key={i}>
+                    {more
+                      ? <button onClick={() => setOpenGame(isOpen ? null : i)} aria-expanded={isOpen} style={{ ...rowStyle, width: "100%", textAlign: "left", background: "none", border: 0, borderBottom: rowStyle.borderBottom, color: "inherit", cursor: "pointer", lineHeight: "inherit" }}>{row}</button>
+                      : <div style={rowStyle}>{row}</div>}
+                    {isOpen && <BoxScore g={g} opp={opp} />}
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -182,7 +271,7 @@ export default function SeasonsPage() {
           <h2 className="section-title">Every<br /><span style={{ color: "var(--gold)" }}>Season</span></h2>
           <div className="divider" />
           <p style={{ fontFamily: SANS, fontSize: 16, color: "rgba(255,255,255,0.6)", lineHeight: 1.7, maxWidth: 660, margin: "18px 0 0" }}>
-            {seasons.length} Aces teams, newest first. Tap any season for that team's page: record, titles, and the roster, results and stories where we have them.
+            {seasons.length} Aces teams, newest first. Tap any season for that team's page: record, titles, and the roster, results and stories where we have them. Games from 1990-91 to 2017-18 now show the top scorer, and most have a box score, thanks to {CREDIT}'s research in the Philadelphia Inquirer archive.
           </p>
         </FadeIn>
 
