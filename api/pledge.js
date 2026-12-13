@@ -279,6 +279,7 @@ async function handleGet(req, res) {
       status: pledge.status, kind: pledge.kind,
       target_type: tg.type, target_slug: tg.slug, target_name: targetName(event, tg.type, tg.slug),
       amount_cents: pledge.amount_cents || 0, per_shot_cents: pledge.per_shot_cents || 0,
+      cap_cents: pledge.cap_cents || 0, fee_cents: pledge.fee_cents || 0,   // so the pay page can show the same math as the email (12/13)
       makes: tg.type === 'player' ? makesFor(event, tg.slug) : null,
       description: pledgeDescription(pledge),
       donor_first: (String(pledge.donor_name || '').trim().split(/\s+/)[0]) || '',
