@@ -252,25 +252,55 @@ export function buildPledgeEmail(pledge, targetName) {
 // 2) Sent after makes are counted: the exact total + a button to pay. `link` is a durable URL
 // on our site that mints a fresh checkout session at click-time (so it never expires). Only
 // per-made-throw pledges reach here (one-time donations are paid at donation time).
+// Rewritten from scratch 12/13 in our own words and layout (Adam: nothing like the GivingZone email
+// donors got in past years). A results card: his made throws, the math, one button.
 export function buildPayLinkEmail(pledge, targetName, link, makes) {
+  const made = parseInt(makes, 10) || 0;
   const amount = dollars(pledge.amount_cents);
-  // The donor chose to cover the card fee: say so, or "$1 a make up to $50 comes to $51.81" looks wrong (12/12)
+  // The donor chose to cover the card fee: show it as its own line so the total adds up (12/12)
   const feeC = Math.max(0, parseInt(pledge.fee_cents, 10) || 0);
-  const gift = dollars(Math.max(0, (pledge.amount_cents || 0) - feeC));
-  const who = donEsc(targetName || 'your player');
+  const giftC = Math.max(0, (pledge.amount_cents || 0) - feeC);
+  const perC = Math.max(0, parseInt(pledge.per_shot_cents, 10) || 0);
+  const rawC = perC * made;
+  const capC = Math.max(0, parseInt(pledge.cap_cents, 10) || 0);
+  const capped = capC > 0 && giftC < rawC;
+  const player = String(targetName || '').trim();
+  const who = donEsc(player || 'your player');
+  const first = donEsc(player.split(/\s+/)[0] || 'your player');
+  // First name only ("Hi Michael,", "Hi Mom,"); two people stay whole ("Hi Mom and Dad,");
+  // "The Simons" would read "Hi The Simons," so those get "Hello,".
+  const dn = String(pledge.donor_name || '').trim();
+  const nm = /\s(and|&)\s/i.test(dn) ? dn : dn.split(/\s+/)[0];
+  const hi = (!dn || /^the\s/i.test(dn)) ? 'Hello,' : `Hi ${donEsc(nm.charAt(0).toUpperCase() + nm.slice(1))},`;
   const href = donEsc(link);
+  const cell = 'padding:10px 0;border-bottom:1px solid #ece6e8';
+  const line = (k, v, strong) => `<tr><td style="${cell};color:#555">${k}</td><td style="${cell};text-align:right;white-space:nowrap${strong ? ';font-weight:700;color:#222' : ''}">${v}</td></tr>`;
   const inner = `
-    <h2 style="margin:0 0 6px">Your Free Throw Fundraiser total is ready</h2>
-    <p style="color:#555;line-height:1.6;margin:0 0 16px"><strong>${who}</strong> made <strong>${parseInt(makes, 10) || 0}</strong> free throws! Your pledge of ${donEsc(pledgeDescription(pledge))} comes to <strong>${gift}</strong>${feeC ? `, plus ${dollars(feeC)} to cover the card fee as you chose, for a total of <strong>${amount}</strong>` : ''}.</p>
-    <table style="width:100%;border-collapse:collapse;border:1px solid #eee;border-radius:8px;overflow:hidden;font-size:14px;margin:0 0 20px">
-      ${donRow('Sponsoring', who)}${donRow('Made free throws', String(parseInt(makes, 10) || 0))}${donRow('Your pledge', donEsc(pledgeDescription(pledge)))}
-      ${feeC ? donRow('Your gift', gift) + donRow('Card fee you chose to cover', dollars(feeC)) : ''}
-      ${donRow('Total due', amount, true)}
+    <p style="margin:0 0 14px;font-size:15px">${hi}</p>
+    <p style="color:#444;line-height:1.6;margin:0 0 18px;font-size:15px">Thank you for sponsoring <strong>${who}</strong> in the LM Aces Free Throw Fundraiser on Sunday, December 13. Here is how ${first} did at the line and what your pledge comes to.</p>
+    <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 20px">
+      <tr>
+        <td style="width:50%;background:#f7f1f3;border-radius:10px 0 0 10px;padding:18px 10px;text-align:center">
+          <div style="font-size:40px;font-weight:800;color:#840036;line-height:1">${made}</div>
+          <div style="font-size:12px;color:#777;letter-spacing:1px;margin-top:6px">FREE THROWS MADE</div>
+        </td>
+        <td style="width:50%;background:#f7f1f3;border-left:2px solid #fff;border-radius:0 10px 10px 0;padding:18px 10px;text-align:center">
+          <div style="font-size:34px;font-weight:800;color:#222;line-height:1.15">${amount}</div>
+          <div style="font-size:12px;color:#777;letter-spacing:1px;margin-top:6px">YOUR TOTAL</div>
+        </td>
+      </tr>
     </table>
-    <div style="text-align:center;margin:0 0 6px"><a href="${href}" style="display:inline-block;background:#840036;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 34px;border-radius:999px">Complete your ${amount} donation &rarr;</a></div>
-    <p style="color:#888;font-size:12px;text-align:center;margin:10px 0 0">Or paste this link into your browser:<br><span style="color:#840036;word-break:break-all">${href}</span></p>
+    <div style="font-size:12px;color:#777;letter-spacing:1px;margin:0 0 2px">HOW WE GOT YOUR TOTAL</div>
+    <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;margin:0 0 22px">
+      ${line(`${made} made &times; ${dollars(perC)} a throw`, dollars(rawC))}
+      ${capped ? line('Your limit', dollars(capC)) : ''}
+      ${feeC ? line('Card fee you chose to cover', dollars(feeC)) : ''}
+      ${line('Total', amount, true)}
+    </table>
+    <div style="text-align:center;margin:0 0 12px"><a href="${href}" style="display:inline-block;background:#840036;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:8px">Pay ${amount}</a></div>
+    <p style="color:#888;font-size:12px;line-height:1.6;text-align:center;margin:0">Paying takes about a minute on a secure card page. Nothing is charged until you pay.<br>If the button does not open, copy this address into your browser:<br><span style="color:#840036;word-break:break-all">${href}</span></p>
     ${donTaxFooter(false)}`;
-  return { subject: `Your Free Throw Fundraiser total is ${amount}`, html: donShell('COMPLETE YOUR DONATION', inner) };
+  return { subject: `${player || 'Your player'} made ${made} free throws. Your total is ${amount}`, html: donShell('FREE THROW FUNDRAISER RESULTS', inner) };
 }
 
 // 3) Sent once the donation is PAID — the donor's receipt.

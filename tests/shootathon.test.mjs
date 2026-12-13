@@ -87,15 +87,25 @@ await test('strips HTML from donor name', () => { const r = normalizePledge({ ..
 group('emails');
 await test('pledge email names the player + nothing charged yet', () => { const { subject, html } = buildPledgeEmail({ kind: 'per_shot', per_shot_cents: 50, cap_cents: 10000 }, 'Jimmy D'); assert.match(subject, /pledge/i); assert.match(html, /Jimmy D/); assert.match(html, /Nothing has been charged yet/i); assert.match(html, /free throw/i); });
 await test('pay-link email shows total + button', () => { const { html } = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 50, amount_cents: 4200 }, 'Jimmy D', 'https://dba.test/donate-pay.html?p=abc', 84); assert.match(html, /\$42\.00/); assert.match(html, /donate-pay\.html\?p=abc/); assert.match(html, /84/); });
-await test('pay-link email: a covered card fee is spelled out, no long dash in the subject (12/12)', () => {
-  const { html, subject } = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, cap_cents: 5000, cover_fee: true, amount_cents: 5181, fee_cents: 181 }, 'Colin B', 'https://dba.test/donate-pay.html?p=abc', 66);
-  assert.match(html, /comes to <strong>\$50\.00<\/strong>, plus \$1\.81 to cover the card fee/);
+await test('pay-link email: the math adds up (limit + covered card fee), no long dash in the subject (12/12, 12/13)', () => {
+  const { html, subject } = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, cap_cents: 5000, cover_fee: true, amount_cents: 5181, fee_cents: 181, donor_name: 'Pat Smith' }, 'Colin Beck', 'https://dba.test/donate-pay.html?p=abc', 66);
+  assert.match(html, /66 made &times; \$1\.00 a throw/);
+  assert.match(html, /\$66\.00/);
+  assert.match(html, /Your limit/);
   assert.match(html, /Card fee you chose to cover/);
-  assert.match(html, /\$51\.81/);
-  assert.equal(subject, 'Your Free Throw Fundraiser total is $51.81');
-  assert.ok(!/[\u2014\u2013]/.test(subject));
-  const plain = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, amount_cents: 7200 }, 'Colin B', 'https://dba.test/x', 72);
+  assert.match(html, /Pay \$51\.81/);
+  assert.match(html, /Hi Pat,/);
+  assert.equal(subject, 'Colin Beck made 66 free throws. Your total is $51.81');
+  assert.ok(!/[\u2014\u2013]/.test(subject + html));
+  const plain = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, amount_cents: 7200, donor_name: 'The Smith Family' }, 'Colin Beck', 'https://dba.test/x', 72);
   assert.ok(!/card fee/i.test(plain.html), 'no fee line when the donor did not cover it');
+  assert.ok(!/Your limit/.test(plain.html), 'no limit line when the limit was not reached');
+  assert.match(plain.html, /Hello,/); assert.doesNotMatch(plain.html, /Hi The/);
+});
+await test('pay-link email: our own words, none of the old event names', () => {
+  const { html, subject } = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, amount_cents: 6600 }, 'Gabriel Neill', 'https://dba.test/x', 66);
+  assert.ok(!/thon|challenge|giving ?zone|complete your/i.test(subject + html));
+  assert.match(html, /LM Aces Free Throw Fundraiser/);
 });
 await test('receipt email: amount + neutral booster footer (no tax claim)', () => { const { html } = buildDonationReceiptEmail({ id: 'p1', amount_paid_cents: 5000, paid_via: 'Stripe', card_last4: '4242' }); assert.match(html, /\$50\.00/); assert.match(html, /remitted in full/i); assert.doesNotMatch(html, /tax-deductible/i); assert.doesNotMatch(html, /501\(c\)\(3\)/); });
 await test('description reads naturally', () => { assert.equal(pledgeDescription({ kind: 'per_shot', per_shot_cents: 50, cap_cents: 10000 }), '$0.50 per made free throw (up to $100.00)'); assert.equal(pledgeDescription({ kind: 'flat', flat_cents: 10000 }), '$100.00 one-time donation'); });

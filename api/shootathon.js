@@ -258,7 +258,7 @@ async function actionSendLinks(req, b) {
     if (!w.ok) { failed++; continue; }
     invoiced++;
     try {
-      const { subject, html } = buildPayLinkEmail(Object.assign({}, p, { status: 'invoiced', amount_cents: amount }), targetName(event, tg), payLink(base, p.id), makes);
+      const { subject, html } = buildPayLinkEmail(Object.assign({}, p, { status: 'invoiced', amount_cents: amount, fee_cents: fee }), targetName(event, tg), payLink(base, p.id), makes);
       const ok = await sendMail({ to: p.donor_email, subject, html });
       await fsPatch(`pledges/${p.id}`, { paylink_email_sent: !!ok, paylink_email_at: new Date().toISOString() });
       if (ok) emailed++;
