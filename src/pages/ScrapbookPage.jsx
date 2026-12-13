@@ -41,7 +41,6 @@ function Viewer({ game, onClose }) {
         <div style={{ background: "#f4f1ea", borderRadius: 8, padding: 8 }}>
           <img src={`/scrapbook/${game.img}`} alt={`Philadelphia Inquirer clipping, ${longDate(game.d)}`} style={{ display: "block", width: "100%", height: "auto" }} />
         </div>
-        {game.clip && <a href={game.clip} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 14, fontFamily: SANS, fontSize: 14, color: "var(--gold)" }}>Open it on newspapers.com ›</a>}
       </div>
     </div>,
     document.body
@@ -60,7 +59,6 @@ function Game({ g, onOpen }) {
         <h3 style={{ fontFamily: OSW, fontSize: 21, fontWeight: 600, letterSpacing: 0.6, color: "#fff", textTransform: "uppercase", margin: "6px 0 0", lineHeight: 1.2 }}>{vsOrAt(g.opp)}</h3>
         {g.head && <p style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 18, color: "#f1e6c8", lineHeight: 1.35, margin: "10px 0 0" }}>&ldquo;{g.head}&rdquo;</p>}
         <p style={{ fontFamily: SANS, fontSize: 15, color: "rgba(255,255,255,0.72)", lineHeight: 1.6, margin: "10px 0 0" }}>{g.what}</p>
-        {g.clip && <a href={g.clip} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 12, fontFamily: SANS, fontSize: 14, color: "var(--gold)", textDecoration: "none" }}>Read the clipping on newspapers.com ›</a>}
       </div>
       {g.img && (
         <button className="sb-img" onClick={() => onOpen(g)} aria-label={`Open the clipping from ${longDate(g.d)}`}

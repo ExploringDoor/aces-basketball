@@ -60,11 +60,6 @@ function BoxScore({ g, opp }) {
       {line("Aces", g.lb)}
       {line(opp, g.ob)}
       {g.note && <p style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.68)", lineHeight: 1.6, margin: "10px 0 0" }}>{g.note}</p>}
-      {g.url && (
-        <a href={g.url} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 10, fontFamily: OSW, fontSize: 11.5, letterSpacing: 1.2, textTransform: "uppercase", color: "var(--gold)", textDecoration: "none" }}>
-          The Inquirer page ›<span style={{ fontFamily: SANS, textTransform: "none", letterSpacing: 0, color: "rgba(255,255,255,0.4)", marginLeft: 6 }}>on newspapers.com</span>
-        </a>
-      )}
     </div>
   );
 }
