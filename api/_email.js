@@ -246,7 +246,7 @@ export function buildPledgeEmail(pledge, targetName) {
       ${donRow('Sponsoring', who)}
     </table>
     ${donTaxFooter(false)}`;
-  return { subject: 'Your Free Throw Fundraiser pledge is in — thank you!', html: donShell('PLEDGE CONFIRMATION', inner) };
+  return { subject: 'Your Free Throw Fundraiser pledge is in. Thank you!', html: donShell('PLEDGE CONFIRMATION', inner) };
 }
 
 // 2) Sent after makes are counted: the exact total + a button to pay. `link` is a durable URL
@@ -254,19 +254,23 @@ export function buildPledgeEmail(pledge, targetName) {
 // per-made-throw pledges reach here (one-time donations are paid at donation time).
 export function buildPayLinkEmail(pledge, targetName, link, makes) {
   const amount = dollars(pledge.amount_cents);
+  // The donor chose to cover the card fee: say so, or "$1 a make up to $50 comes to $51.81" looks wrong (12/12)
+  const feeC = Math.max(0, parseInt(pledge.fee_cents, 10) || 0);
+  const gift = dollars(Math.max(0, (pledge.amount_cents || 0) - feeC));
   const who = donEsc(targetName || 'your player');
   const href = donEsc(link);
   const inner = `
     <h2 style="margin:0 0 6px">Your Free Throw Fundraiser total is ready</h2>
-    <p style="color:#555;line-height:1.6;margin:0 0 16px"><strong>${who}</strong> made <strong>${parseInt(makes, 10) || 0}</strong> free throws! Your pledge of ${donEsc(pledgeDescription(pledge))} comes to <strong>${amount}</strong>.</p>
+    <p style="color:#555;line-height:1.6;margin:0 0 16px"><strong>${who}</strong> made <strong>${parseInt(makes, 10) || 0}</strong> free throws! Your pledge of ${donEsc(pledgeDescription(pledge))} comes to <strong>${gift}</strong>${feeC ? `, plus ${dollars(feeC)} to cover the card fee as you chose, for a total of <strong>${amount}</strong>` : ''}.</p>
     <table style="width:100%;border-collapse:collapse;border:1px solid #eee;border-radius:8px;overflow:hidden;font-size:14px;margin:0 0 20px">
       ${donRow('Sponsoring', who)}${donRow('Made free throws', String(parseInt(makes, 10) || 0))}${donRow('Your pledge', donEsc(pledgeDescription(pledge)))}
+      ${feeC ? donRow('Your gift', gift) + donRow('Card fee you chose to cover', dollars(feeC)) : ''}
       ${donRow('Total due', amount, true)}
     </table>
     <div style="text-align:center;margin:0 0 6px"><a href="${href}" style="display:inline-block;background:#840036;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 34px;border-radius:999px">Complete your ${amount} donation &rarr;</a></div>
     <p style="color:#888;font-size:12px;text-align:center;margin:10px 0 0">Or paste this link into your browser:<br><span style="color:#840036;word-break:break-all">${href}</span></p>
     ${donTaxFooter(false)}`;
-  return { subject: `Your Free Throw Fundraiser total: ${amount} — ready to complete`, html: donShell('COMPLETE YOUR DONATION', inner) };
+  return { subject: `Your Free Throw Fundraiser total is ${amount}`, html: donShell('COMPLETE YOUR DONATION', inner) };
 }
 
 // 3) Sent once the donation is PAID — the donor's receipt.
@@ -286,7 +290,7 @@ export function buildDonationReceiptEmail(pledge) {
       ${last4 ? donRow('Paid with', 'Card ending ' + last4 + ' (via ' + via + ')') : donRow('Paid with', via)}
     </table>
     ${donTaxFooter(true)}`;
-  return { subject: `Donation received — thank you! (${amount})`, html: donShell('DONATION RECEIPT', inner) };
+  return { subject: `Donation received. Thank you! (${amount})`, html: donShell('DONATION RECEIPT', inner) };
 }
 
 // Sent when the admin refunds a Free Throw Fundraiser donation from /shootathon.html.
