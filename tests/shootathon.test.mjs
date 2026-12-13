@@ -102,6 +102,12 @@ await test('pay-link email: the math adds up (limit + covered card fee), no long
   assert.ok(!/Your limit/.test(plain.html), 'no limit line when the limit was not reached');
   assert.match(plain.html, /Hello,/); assert.doesNotMatch(plain.html, /Hi The/);
 });
+await test('donor emails say LIGHT so phone dark mode does not repaint them (12/13)', () => {
+  const { html } = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, amount_cents: 6600 }, 'Gabriel Neill', 'https://dba.test/x', 66);
+  assert.match(html, /<meta name="color-scheme" content="light only">/);
+  assert.match(html, /bgcolor="#840036"/);
+  assert.match(html, /linear-gradient\(#840036,#840036\)/);
+});
 await test('pay-link email: our own words, none of the old event names', () => {
   const { html, subject } = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, amount_cents: 6600 }, 'Gabriel Neill', 'https://dba.test/x', 66);
   assert.ok(!/thon|challenge|giving ?zone|complete your/i.test(subject + html));

@@ -19,6 +19,7 @@ function fmtDate(iso) {
 function htmlToText(html) {
   const ents = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&ndash;': '–', '&mdash;': '—', '&middot;': '·', '&times;': '×', '&hellip;': '…' };
   return String(html || '')
+    .replace(/<(head|style)[^>]*>[\s\S]*?<\/\1>/gi, '')   // a full page's head/style is not text
     .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|h[1-6]|li)>/gi, '\n').replace(/<[^>]+>/g, ' ')
     .replace(/&#(\d+);/g, (m, n) => { try { return String.fromCodePoint(parseInt(n, 10)); } catch (e) { return ''; } })
     .replace(/&[a-z]+;/gi, (m) => (m in ents ? ents[m] : ''))
@@ -213,15 +214,26 @@ export function buildRefundEmail(reg, refundedNowCents, fullyRefunded) {
 // ── Free Throw Fundraiser donation emails ────────────────────────────────────────────
 // Shared helpers for the three donation emails below.
 function donEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m])); }
+// A whole page that tells mail apps it is a LIGHT email (12/13: Adam's iPhone Mail in dark mode
+// repainted the maroon bar dark, "LOWER MERION ACES" vanished and the 66 went pink). The meta +
+// :root color-scheme stop Apple Mail's repaint; bgcolor + a same-color gradient keep the maroon bar
+// and white page in apps that still darken backgrounds (Gmail's phone apps leave background images alone).
+const MAROON_BG = 'background-color:#840036;background-image:linear-gradient(#840036,#840036)';
 function donShell(kicker, inner) {
-  return `
-    <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#222">
-      <div style="background:#840036;color:#fff;padding:22px 24px;border-radius:12px 12px 0 0">
-        <div style="font-weight:800;letter-spacing:3px;font-size:20px">LOWER MERION ACES</div>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">
+<style>:root{color-scheme:light only;supported-color-schemes:light only}</style></head>
+<body style="margin:0;padding:0;background-color:#ffffff">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background-color:#ffffff;background-image:linear-gradient(#ffffff,#ffffff)"><tr><td style="padding:12px">
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#222222">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#840036" style="${MAROON_BG};color:#ffffff;padding:22px 24px;border-radius:12px 12px 0 0">
+        <div style="font-weight:800;letter-spacing:3px;font-size:20px;color:#ffffff">LOWER MERION ACES</div>
         <div style="color:#f0d0d6;font-size:12px;letter-spacing:1px;margin-top:2px">${kicker}</div>
-      </div>
-      <div style="border:1px solid #eee;border-top:none;padding:24px;border-radius:0 0 12px 12px">${inner}</div>
-    </div>`;
+      </td></tr></table>
+      <div style="border:1px solid #eeeeee;border-top:none;padding:24px;border-radius:0 0 12px 12px;background-color:#ffffff">${inner}</div>
+    </div>
+  </td></tr></table>
+</body></html>`;
 }
 // Neutral footer. The tax-deductibility / 501(c)(3) claim is intentionally OMITTED until Adam
 // confirms the booster club's charitable status + that it issues donor acknowledgments; it can
@@ -280,11 +292,11 @@ export function buildPayLinkEmail(pledge, targetName, link, makes) {
     <p style="color:#444;line-height:1.6;margin:0 0 18px;font-size:15px">Thank you for sponsoring <strong>${who}</strong> in the LM Aces Free Throw Fundraiser on Sunday, December 13. Here is how ${first} did at the line and what your pledge comes to.</p>
     <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 20px">
       <tr>
-        <td style="width:50%;background:#f7f1f3;border-radius:10px 0 0 10px;padding:18px 10px;text-align:center">
+        <td bgcolor="#f7f1f3" style="width:50%;background-color:#f7f1f3;background-image:linear-gradient(#f7f1f3,#f7f1f3);border-radius:10px 0 0 10px;padding:18px 10px;text-align:center">
           <div style="font-size:40px;font-weight:800;color:#840036;line-height:1">${made}</div>
           <div style="font-size:12px;color:#777;letter-spacing:1px;margin-top:6px">FREE THROWS MADE</div>
         </td>
-        <td style="width:50%;background:#f7f1f3;border-left:2px solid #fff;border-radius:0 10px 10px 0;padding:18px 10px;text-align:center">
+        <td bgcolor="#f7f1f3" style="width:50%;background-color:#f7f1f3;background-image:linear-gradient(#f7f1f3,#f7f1f3);border-left:2px solid #ffffff;border-radius:0 10px 10px 0;padding:18px 10px;text-align:center">
           <div style="font-size:34px;font-weight:800;color:#222;line-height:1.15">${amount}</div>
           <div style="font-size:12px;color:#777;letter-spacing:1px;margin-top:6px">YOUR TOTAL</div>
         </td>
@@ -297,7 +309,7 @@ export function buildPayLinkEmail(pledge, targetName, link, makes) {
       ${feeC ? line('Card fee you chose to cover', dollars(feeC)) : ''}
       ${line('Total', amount, true)}
     </table>
-    <div style="text-align:center;margin:0 0 12px"><a href="${href}" style="display:inline-block;background:#840036;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:8px">Pay ${amount}</a></div>
+    <div style="text-align:center;margin:0 0 12px"><a href="${href}" style="display:inline-block;${MAROON_BG};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:8px">Pay ${amount}</a></div>
     <p style="color:#888;font-size:12px;line-height:1.6;text-align:center;margin:0">Paying takes about a minute on a secure card page. Nothing is charged until you pay.<br>If the button does not open, copy this address into your browser:<br><span style="color:#840036;word-break:break-all">${href}</span></p>
     ${donTaxFooter(false)}`;
   return { subject: `${player || 'Your player'} made ${made} free throws. Your total is ${amount}`, html: donShell('FREE THROW FUNDRAISER RESULTS', inner) };
