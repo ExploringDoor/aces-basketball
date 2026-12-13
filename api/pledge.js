@@ -156,12 +156,19 @@ export function buildSnapshot(event, pledges) {
     // Per made free throw pledges aren't money yet (billed after the event), so they never touch the
     // thermometer. Until their pay links go out they show as "Plus $X pledged per made free throw"
     // on the player, their team and the program (Adam, 12/3).
-    if (p.kind === 'per_shot' && p.status === 'pledged' && tg.type === 'player') {
+    // After the event (Adam, 12/12): a player whose made throws are saved is counted at HIS real number,
+    // not 66, and a pledge whose pay link is out but not paid yet keeps counting at its billed gift
+    // (fee left out, like the thermometer), so totals never dip between Send pay links and payment.
+    if (p.kind === 'per_shot' && (p.status === 'pledged' || p.status === 'invoiced') && tg.type === 'player') {
       const per = Math.min(Math.max(0, intOrNull(p.per_shot_cents) || 0), LIMITS.maxPerShotCents);
       const pl = playerBySlug[tg.slug];
-      const est = computePledgeCents(p, estMakes);
+      const real = pl && pl.makes > 0 ? pl.makes : 0;
+      const n = real || estMakes;
+      const est = p.status === 'invoiced'
+        ? Math.max(0, (p.amount_cents || 0) - (p.fee_cents || 0))
+        : computePledgeCents(p, n);
       // a donor's cap cut it short of per x makes: the page says "(capped)" so a small number doesn't look wrong
-      const capped = per > 0 && est < per * estMakes;
+      const capped = per > 0 && est < per * n;
       if (per > 0 && pl) {
         pl.per_make_cents += per; pl.est_cents += est; orgPerMake += per; orgEst += est;
         if (capped) { pl.est_capped = true; orgCapped = true; }
@@ -191,6 +198,8 @@ export function buildSnapshot(event, pledges) {
   return {
     org: { goal_cents: event.org_goal_cents || 0, raised_cents: orgRaised, per_make_cents: orgPerMake, est_cents: orgEst, est_capped: orgCapped, direct_cents: directRaised, direct_gifts: directGifts },
     est_makes: estMakes,
+    // made throws have been saved for at least one player: the page words the estimate as real makes
+    scored: players.some((pl) => pl.makes > 0),
     teams, players,
     supporter_count: supporters,
     recent: recent.slice(0, 250),   // the whole list opens from the supporter count

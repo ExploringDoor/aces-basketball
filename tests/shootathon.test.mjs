@@ -167,7 +167,12 @@ await test('pledge now (no charge) → makes → pay-link → pay → paid → r
   assert.equal(sl.body.invoiced, 1); assert.equal(sl.body.emailed, 1);
   assert.equal(fake.doc('pledges/' + id).amount_cents, 4200);
   pre = (await call(pledge, {})).body;
-  assert.equal(pre.org.per_make_cents, 0, 'once the pay link is out it is a real amount, not a per make pledge');
+  // link out, not paid yet: still counted (at the billed gift) so totals don't dip before people pay (12/12)
+  assert.equal(pre.org.raised_cents, 0, 'not paid yet: not raised');
+  assert.equal(pre.org.per_make_cents, perMake);
+  assert.equal(pre.org.est_cents, 4200);
+  assert.equal(pre.players.find((p) => p.slug === 'jimmy-d').est_cents, 4200);
+  assert.equal(pre.teams.find((t) => t.slug === 'varsity').est_cents, 4200);
   // donor pays
   await call(pledge, { query: { pay: id } });
   const sessionId = fake.doc('pledges/' + id).stripe_session_id;
@@ -177,6 +182,23 @@ await test('pledge now (no charge) → makes → pay-link → pay → paid → r
   const snap = (await call(pledge, {})).body;
   assert.equal(snap.org.raised_cents, 4200);
   assert.equal(snap.players.find((p) => p.slug === 'jimmy-d').raised_cents, 4200);
+  assert.equal(snap.org.est_cents, 0, 'paid: moves from the pledge line into raised, never counted twice');
+  assert.equal(snap.org.per_make_cents, 0);
+});
+await test('made throws saved: estimate uses each player\'s REAL makes, others stay at 66 (12/12)', async () => {
+  fake.reset(); seedEvent();
+  await call(pledge, { method: 'POST', body: { ...okPer, cap_cents: 0 } });                                             // jimmy-d $0.50/make
+  await call(pledge, { method: 'POST', body: { ...okPer, donor_email: 'sara@x.com', target_slug: 'sara-k', per_shot_cents: 25, cap_cents: 0 } }); // sara-k $0.25/make
+  let s = (await call(pledge, {})).body;
+  assert.equal(s.scored, false);
+  assert.equal(s.players.find((p) => p.slug === 'jimmy-d').est_cents, 3300);
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': 90 } } });
+  s = (await call(pledge, {})).body;
+  assert.equal(s.scored, true);
+  assert.equal(s.players.find((p) => p.slug === 'jimmy-d').est_cents, 4500, '90 real makes x $0.50');
+  assert.equal(s.players.find((p) => p.slug === 'sara-k').est_cents, 1650, 'no makes saved yet: still 66');
+  assert.equal(s.org.est_cents, 4500 + 1650);
+  assert.equal(s.org.raised_cents, 0);
 });
 await test('player with 0 makes saved → the pledge WAITS (stays pledged), billed once makes are saved', async () => {
   fake.reset(); seedEvent();

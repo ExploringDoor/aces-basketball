@@ -341,10 +341,13 @@ function perMakeLine(x){
   var o=(x&&typeof x==='object')?x:{per_make_cents:x}, c=o.per_make_cents, est=o.est_cents||0, n=(CFG&&CFG.est_makes)||66;
   if(!(c>0)) return '';
   var group=!('team' in o)&&o.slug!==undefined||o.direct_cents!==undefined, raised=o.raised_cents||0;
+  // after the event: a player with his made throws saved is counted at his real number (Adam, 12/12)
+  if(!group&&o.makes>0) n=o.makes;
+  var how=group?(CFG&&CFG.scored?'with each player\'s made free throws':'as if each player makes '+n+' of 100'):'at '+n+' of 100 made';
   if(!(est>0)) return '<div class="permake">Plus <b>'+money(c)+'</b> pledged per made free throw</div>';
   // The big number above already counts the estimate (Adam, 12/5), so this line says what it is made of.
   return '<div class="permake">'+(raised>0?'<b>'+money(raised)+'</b> given + ':'')+'<b>'+money(est)+'</b> in free throw pledges'+
-    '<span class="pm-est">'+money(c)+' per made free throw, counted '+(group?'as if each player makes '+n+' of 100':'at '+n+' of 100 made')+
+    '<span class="pm-est">'+money(c)+' per made free throw, counted '+how+
     (o.est_capped?' <em>'+(group?'(after caps)':'(capped)')+'</em>':'')+'</span></div>';
 }
 // What a player, team or the program shows as raised: money paid plus what the per free throw pledges
@@ -386,7 +389,10 @@ function countdownChip(){
   if(!CFG.event_date) return '';
   var d=new Date(CFG.event_date+'T23:59:59'); if(isNaN(d)) return '';
   var dateStr=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-  var days=Math.ceil((d-new Date())/86400000);
+  // whole calendar days between today and the event (it used to count hours to 11:59 PM of the event
+  // day, so the night before read "2 days to go" and the day itself read "Tomorrow", 12/12)
+  var now=new Date(), t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()), e0=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  var days=Math.round((e0-t0)/86400000);
   var label=days>1?days+' days to go':days===1?'Tomorrow':days===0?'Today':'';
   return '<span class="chip">'+ic('i-cal')+esc(dateStr)+(label?' &middot; <b>'+label+'</b>':'')+'</span>';
 }
