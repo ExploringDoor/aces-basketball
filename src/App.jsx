@@ -28,6 +28,7 @@ import AlumniPage        from "./pages/AlumniPage";
 import CoachingPage      from "./pages/CoachingPage";
 import RosterPage        from "./pages/RosterPage";
 import RecordBookPage    from "./pages/RecordBookPage";
+import ScrapbookPage     from "./pages/ScrapbookPage";
 import PhotosPage        from "./pages/PhotosPage";
 import VideosPage        from "./pages/VideosPage";
 import KobePage          from "./pages/KobePage";
@@ -44,7 +45,7 @@ import NewsletterPage     from "./pages/NewsletterPage";
 
 const PAGES = {
   home: null, news: NewsPage, clinics: FallClinicsPage, store: StorePage, flyers: FlyerPage, standings: StandingsPage, history: HistoryPage, thousand: ThousandClubPage,
-  schedule: SchedulePage, story: StoryPage, championships: ChampionshipsPage, banners: BannersPage, rivalry: RivalryPage, headtohead: HeadToHeadPage, seasons: SeasonsPage, nextlevel: NextLevelPage, tracker: AlumniTrackerPage, numbers: WhoWoreItPage,
+  schedule: SchedulePage, story: StoryPage, championships: ChampionshipsPage, banners: BannersPage, rivalry: RivalryPage, headtohead: HeadToHeadPage, seasons: SeasonsPage, scrapbook: ScrapbookPage, nextlevel: NextLevelPage, tracker: AlumniTrackerPage, numbers: WhoWoreItPage,
   league: CentralLeaguePage, alumni: AlumniPage, coaching: CoachingPage,
   roster: RosterPage, records: RecordBookPage, photos: PhotosPage,
   videos: VideosPage, kobe: KobePage, social: SocialPage,
@@ -74,6 +75,7 @@ const NAV = [
     { id:"championships", label:"Championships" },
     { id:"banners",       label:"The Rafters" },
     { id:"seasons",       label:"Every Season" },
+    { id:"scrapbook",     label:"Scrapbook" },
     { id:"rivalry",       label:"Aces vs. Chester" },
     { id:"headtohead",    label:"Head to Head" },
     { id:"league",        label:"Central League" },

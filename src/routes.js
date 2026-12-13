@@ -33,6 +33,7 @@ export const routes = {
   rivalry:       { title: "Aces vs. Chester", description: "The Lower Merion vs. Chester rivalry: every playoff meeting since 1995, from Villanova to Hershey." },
   headtohead:    { title: "Head to Head", description: "The Aces' record against every Central League team, with every game, the biggest wins and the longest streaks." },
   seasons:       { title: "Every Season", description: "Every Lower Merion Aces team since 1921-22: records, titles, rosters, results and photos." },
+  scrapbook:     { title: "Scrapbook", description: "The biggest Lower Merion Aces games from 1990-91 to 2017-18 as the Philadelphia Inquirer covered them, from Kobe Bryant's 50 point nights to three state titles, with the original clippings." },
   nextlevel:     { title: "Aces at the Next Level", description: "Lower Merion Aces who went on to play in college and the pros, with a map of every school." },
   tracker:       { title: "Central League Alumni Tracker", description: "Central League grads playing men's college basketball in 2026-27: this week's games, the latest box scores, season stats and every schedule, updated each morning." },
   numbers:       { title: "Who Wore It", description: "Every jersey number in Lower Merion basketball and the Aces who wore it." },

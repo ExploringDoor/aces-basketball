@@ -10,7 +10,7 @@
   if (window.__acesNav) return;
   window.__acesNav = true;
   // the bottom app bar (Home, Schedule, Roster, Stats, More) on every page, home screen app included
-  (function () { var t = document.createElement("script"); t.src = "/aces-tabbar.js?v=7"; t.defer = true; document.head.appendChild(t); })();
+  (function () { var t = document.createElement("script"); t.src = "/aces-tabbar.js?v=8"; t.defer = true; document.head.appendChild(t); })();
   try {
     if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) return;
   } catch (e) {}
@@ -30,6 +30,7 @@
       { id: "championships", label: "Championships" },
       { id: "banners", label: "The Rafters" },
       { id: "seasons", label: "Every Season" },
+      { id: "scrapbook", label: "Scrapbook" },
       { id: "rivalry", label: "Aces vs. Chester" },
       { id: "headtohead", label: "Head to Head" },
       { id: "league", label: "Central League" }

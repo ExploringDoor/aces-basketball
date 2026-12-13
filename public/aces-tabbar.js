@@ -23,7 +23,7 @@
   var MORE = [
     ["", [["Home", "/"], ["News", "/news"], ["Kobe", "/kobe"]]],
     ["Season", [["Roster", "/roster"], ["Schedule", "/schedule"], ["Standings", "/standings"], ["Record Book", "/records"], ["Story of the Season", "/story"]]],
-    ["History", [["Program History", "/history"], ["Championships", "/championships"], ["The Rafters", "/banners"], ["Every Season", "/seasons"],
+    ["History", [["Program History", "/history"], ["Championships", "/championships"], ["The Rafters", "/banners"], ["Every Season", "/seasons"], ["Scrapbook", "/scrapbook"],
       ["Aces vs. Chester", "/rivalry"], ["Head to Head", "/headtohead"], ["Central League", "/league"]]],
     ["People", [["1,000 Club", "/thousand"], ["Alumni", "/alumni"], ["Next Level", "/nextlevel"], ["Alumni Tracker", "/tracker"], ["Who Wore It", "/numbers"], ["Coaching Staff", "/coaching"], ["Hall of Fame", "/hof"]]],
     ["More", [["Free Throw Fundraiser", "/donate.html"], ["Team Playbook", "/playbook.html"], ["Coach Scouting", "/scouting"], ["Clinics", "/clinics"], ["Photos", "/photos"], ["Videos", "/videos"],
