@@ -1,7 +1,7 @@
 // ─── GAMES FROM THE INQUIRER, 1990-91 TO 2004-05 ────────────────────────────
-// GENERATED from Phil Mellet's ('98) game by game research in the Philadelphia
-// Inquirer archive (Dec 2026). These seasons have no published schedule from
-// the program, so these are the games he found; a few are still missing (see
+// GENERATED from a game by game search of the Philadelphia Inquirer archive
+// (Dec 2026). These seasons have no published schedule from the program, so
+// these are the games found there; a few are still missing (see
 // inquirerMissing). Same shape as seasonGames in seasons.js:
 //  · [month, day, year, opponent, note, lm, them, result]
 // Box scores, top scorers and game notes for 1990-91 to 2017-18 live in

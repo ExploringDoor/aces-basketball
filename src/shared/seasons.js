@@ -6,8 +6,8 @@
 //                  ("" = not published; "0-0" playoffs = did not play / no data)
 //  · seasonRosters[endYear] → [number, name, height, position, classOf]
 //  · seasonGames[season]    → [month, day, year, opponent, note, lm, them, result]
-//    1990-91 to 2004-05 have no program schedule; those games come from Phil
-//    Mellet's Inquirer research in inquirerGames.js, merged in at the bottom.
+//    1990-91 to 2004-05 have no program schedule; those games come from the
+//    Philadelphia Inquirer archive in inquirerGames.js, merged in at the bottom.
 import { inquirerGames } from "./inquirerGames.js";
 
 export const seasonTable = [

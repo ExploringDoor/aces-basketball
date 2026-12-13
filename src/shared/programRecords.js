@@ -2,7 +2,7 @@
 // All-time marks for the Record Book. Each one comes from the program's own
 // published history and Hall of Fame pages or from newspaper game stories.
 // The "On the scoreboard" group is worked out from the game results we have,
-// which start in 1990-91 (Phil Mellet's '98 Inquirer research fills 1990-91 to
+// which start in 1990-91 (the Philadelphia Inquirer archive fills 1990-91 to
 // 2004-05), so it says so on the page.
 //  · big → the number or name shown large   · label → what it is   · who → detail line
 export const programRecords = [

@@ -15,9 +15,8 @@ const SANS = "'Source Sans 3',sans-serif";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const pad = (n) => String(n).padStart(2, "0");
-const CREDIT = "Phil Mellet '98";
 
-// Phil Mellet's Inquirer research: top scorer, quarter scores, box score, notes and
+// Inquirer archive detail: top scorer, quarter scores, box score, notes and
 // the newspaper page for each game, loaded only when a season from 1990-91 to 2017-18 opens.
 function useInquirer(season) {
   const [data, setData] = useState(null);
@@ -198,10 +197,8 @@ function TeamCard({ s, onClose, onStory }) {
                 const miss = inquirerMissing[s.season] || 0;
                 return (
                   <p style={{ fontFamily: SANS, fontSize: 13, color: "rgba(255,255,255,0.5)", lineHeight: 1.6, margin: "-2px 0 10px" }}>
-                    {inquirerGames[s.season]
-                      ? <>The {s.games.length} games ({w}-{l}) that {CREDIT} found in the Philadelphia Inquirer archive{miss ? `. ${miss === 1 ? "One more was played but hasn't" : `${miss} more were played but haven't`} turned up yet` : ""}.</>
-                      : <>Top scorers and box scores from {CREDIT}'s research in the Philadelphia Inquirer archive.</>}
-                    {" "}Tap a game for the box score.
+                    {inquirerGames[s.season] && <>{s.games.length} games on record ({w}-{l}){miss ? `. ${miss === 1 ? "One more game isn't" : `${miss} more games aren't`} on record yet` : ""}. </>}
+                    Tap a game for the box score.
                   </p>
                 );
               })()}
@@ -271,7 +268,7 @@ export default function SeasonsPage() {
           <h2 className="section-title">Every<br /><span style={{ color: "var(--gold)" }}>Season</span></h2>
           <div className="divider" />
           <p style={{ fontFamily: SANS, fontSize: 16, color: "rgba(255,255,255,0.6)", lineHeight: 1.7, maxWidth: 660, margin: "18px 0 0" }}>
-            {seasons.length} Aces teams, newest first. Tap any season for that team's page: record, titles, and the roster, results and stories where we have them. Games from 1990-91 to 2017-18 now show the top scorer, and most have a box score, thanks to {CREDIT}'s research in the Philadelphia Inquirer archive.
+            {seasons.length} Aces teams, newest first. Tap any season for that team's page: record, titles, and the roster, results and stories where we have them. Games from 1990-91 to 2017-18 show the top scorer, and most have a box score.
           </p>
         </FadeIn>
 

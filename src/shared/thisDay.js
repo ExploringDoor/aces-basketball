@@ -16,7 +16,7 @@ const fromStories = titleStories.filter(s => !INEXACT.has(s.id)).map(s => {
 const moments = [
   { m: 12, d: 16, y: 2010, label: "Bryant Gymnasium", text: "Lower Merion dedicates its gym to Kobe Bryant, his No. 33 hanging above the doors." },
   { m: 12, d: 9,  y: 2023, label: "Hall of Fame", text: "The 1996 state championship team is inducted into the Lower Merion Basketball Hall of Fame." },
-  // From Phil Mellet's '98 research in the Philadelphia Inquirer archive.
+  // From the Philadelphia Inquirer archive.
   { m: 2,  d: 19, y: 1991, label: "1,000 points", text: "Alex Goodman reaches 1,000 career points in a 65-60 win at Radnor." },
   { m: 12, d: 22, y: 1993, label: "Kobe Bryant", text: "Sophomore Kobe Bryant posts a triple double, 26 points, 17 rebounds and 10 assists, as the Aces beat Haverford 85-72." },
   { m: 12, d: 20, y: 1994, label: "Kobe Bryant", text: "Kobe Bryant passes 1,000 career points with a career high 38 in a 63-58 win over Marple Newtown that puts the Aces alone in first." },

@@ -106,7 +106,7 @@ export default function HeadToHeadPage() {
           <h2 className="section-title">Head<br /><span style={{ color: "var(--gold)" }}>to Head</span></h2>
           <div className="divider" />
           <p style={{ fontFamily: SANS, fontSize: 16, color: "rgba(255,255,255,0.6)", lineHeight: 1.7, maxWidth: 680, margin: "18px 0 0" }}>
-            The Aces against every team in the Central League. Tap a team for every game, the biggest win and the longest streak. These records cover {first} through 2019-20 plus {last}. Results before 2005-06 come from Phil Mellet's '98 research in the Philadelphia Inquirer archive, and a few of those games are still missing, so some totals run a little low.
+            The Aces against every team in the Central League. Tap a team for every game, the biggest win and the longest streak. These records cover {first} through 2019-20 plus {last}. A few games before 2005-06 are still missing, so some totals run a little low.
           </p>
         </FadeIn>
 
