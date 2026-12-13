@@ -267,6 +267,12 @@ async function actionSendLinks(req, b) {
   return { status: 200, body: { ok: true, invoiced, emailed, zero, skipped, failed, remaining, waiting } };
 }
 
+// The send above for ONE pledge, for api/paylink-queue.js (a pledge someone with database access
+// marked send_paylink_now). Same billing math, same email, same pay link as the admin button.
+export function sendOnePayLink(id) {
+  return actionSendLinks({ headers: { 'x-forwarded-proto': 'https', host: 'www.aceshoops.com' } }, { id });
+}
+
 async function actionResend(req, b) {
   if (!safeId(b && b.id)) return { status: 400, body: { error: 'bad_id' } };
   if (!emailConfigured()) return { status: 503, body: { error: 'email_not_configured' } };

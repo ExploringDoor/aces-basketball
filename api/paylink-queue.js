@@ -1,0 +1,32 @@
+// Sends ONE donor's pay link without the admin page (12/13). Someone with direct database access
+// (Adam's own Firebase login on his Mac, never a password typed anywhere) marks a pledge
+// send_paylink_now: true; this every-minute cron sends that pledge's pay link the normal way
+// (sendOnePayLink = the admin "Send just this pay link" code) and clears the mark. Donors can't set
+// it: pledges are admin only in firestore.rules. Nothing marked = one small query.
+import { fsQuery, fsPatch } from './_firestore.js';
+import { sendOnePayLink } from './shootathon.js';
+
+function ctEq(a, b) {
+  a = String(a); b = String(b);
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+const isCron = (req) => { const c = process.env.CRON_SECRET || ''; return !!c && ctEq(req.headers['authorization'] || '', `Bearer ${c}`); };
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!isCron(req)) return res.status(401).json({ error: 'unauthorized' });
+  let marked = [];
+  try { marked = await fsQuery('pledges', 'send_paylink_now', 'EQUAL', true); } catch (e) { return res.status(200).json({ ok: false }); }
+  const out = [];
+  for (const p of marked.slice(0, 5)) {
+    // Clear the mark first so a slow send can never go out twice.
+    await fsPatch(`pledges/${p.id}`, { send_paylink_now: false });
+    try {
+      const r = await sendOnePayLink(p.id);
+      out.push({ id: p.id, status: r.status, emailed: (r.body && r.body.emailed) || 0 });
+    } catch (e) { out.push({ id: p.id, error: true }); }
+  }
+  return res.status(200).json({ ok: true, sent: out });
+}
