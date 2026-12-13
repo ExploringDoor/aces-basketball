@@ -43,3 +43,32 @@ export const programRecords = [
     { big: "63-47", label: "2013", who: "Over Chester at the Giant Center" },
   ] },
 ];
+
+// ─── BEST SCORING GAMES ─────────────────────────────────────────────────────
+// Single games from 1990-91 on: newspaper box scores and game stories through
+// 2017-18 (public/data/inquirer), the program's Hudl box scores from 2018-19.
+// Kobe holds the 11 best, so he gets his own list. Ties share a spot, oldest
+// first. Robbins is 38 to match the program record above (the paper's box
+// printed 37). Dates for the Hudl games are the film dates, checked against
+// the schedule (Lilley's 34 at Upper Darby was 12/13/19, not the 12/14 title).
+//  · pts → points   · head → bold line   · sub → result and date
+export const bestGames = {
+  group: "Best scoring games, since 1990-91",
+  lists: [
+    { title: "Kobe Bryant '96", items: [
+      { pts: 50, head: "vs Marple Newtown",  sub: "95-64 win, January 25, 1996" },
+      { pts: 50, head: "vs Academy Park",    sub: "95-68 win in the district playoffs, February 21, 1996" },
+      { pts: 44, head: "at Strath Haven",    sub: "83-70 win in overtime, January 20, 1996" },
+      { pts: 43, head: "vs Central Catholic (Toledo, Ohio)", sub: "65-60 win at the Beach Ball Classic in Myrtle Beach, December 27, 1995" },
+      { pts: 43, head: "vs Lexington (Ky.)", sub: "76-70 win at the Beach Ball Classic, December 30, 1995" },
+    ] },
+    { title: "Everyone else", items: [
+      { pts: 38, head: "Greg Robbins '09",  sub: "vs Upper Darby, 71-65 win, January 21, 2009" },
+      { pts: 36, head: "Garry Kelly '92",   sub: "vs Springfield, 75-57 win, January 7, 1992" },
+      { pts: 36, head: "Jack Forrest '19",  sub: "vs Neshaminy, 88-87 loss in double overtime in the state playoffs, March 14, 2018" },
+      { pts: 36, head: "Sam Brown '23",     sub: "vs Neshaminy, 71-42 win in the district playoffs, February 21, 2023" },
+      { pts: 35, head: "Alex Goodman '91",  sub: "vs Bartram, 84-73 loss at the Ardmore Rotary Tournament, December 28, 1990" },
+      { pts: 35, head: "Jared Lewis '03",   sub: "at Interboro, 52-45 win in the district playoffs, February 12, 2003" },
+    ] },
+  ],
+};

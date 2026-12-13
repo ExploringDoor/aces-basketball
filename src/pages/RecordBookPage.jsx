@@ -1,7 +1,7 @@
 // pages/RecordBookPage.jsx
 import { useState } from "react";
 import { FadeIn, Spade, recordBookSeasons } from "../shared";
-import { programRecords } from "../shared/programRecords";
+import { programRecords, bestGames } from "../shared/programRecords";
 
 export default function RecordBookPage() {
   const [activeSeason, setActiveSeason] = useState("2025-26");
@@ -112,7 +112,8 @@ export default function RecordBookPage() {
           <div className="divider" />
         </FadeIn>
         {programRecords.map(g => (
-          <div key={g.group} style={{ marginTop: 36 }}>
+          <div key={g.group}>
+          <div style={{ marginTop: 36 }}>
             <FadeIn><h3 style={{ fontFamily: "'Oswald', sans-serif", fontSize: 13, letterSpacing: 4, color: "var(--gold)", textTransform: "uppercase", margin: "0 0 14px" }}>{g.group}</h3></FadeIn>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", gap: 10 }}>
               {g.items.map((r, i) => (
@@ -126,8 +127,37 @@ export default function RecordBookPage() {
               ))}
             </div>
           </div>
+          {g.group === "Individual" && <BestGames />}
+          </div>
         ))}
       </div>
     </section>
+  );
+}
+
+// Best single games: Kobe's list beside everyone else's, stacked on a phone.
+function BestGames() {
+  return (
+    <div style={{ marginTop: 36 }}>
+      <FadeIn><h3 style={{ fontFamily: "'Oswald', sans-serif", fontSize: 13, letterSpacing: 4, color: "var(--gold)", textTransform: "uppercase", margin: "0 0 14px" }}>{bestGames.group}</h3></FadeIn>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 10 }}>
+        {bestGames.lists.map(list => (
+          <FadeIn key={list.title} className="h100">
+            <div style={{ height: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, padding: "6px 18px 8px" }}>
+              <div style={{ fontFamily: "'Oswald', sans-serif", fontSize: 13, letterSpacing: 1.2, color: "#fff", textTransform: "uppercase", padding: "12px 0 8px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>{list.title}</div>
+              {list.items.map((r, i) => (
+                <div key={i} style={{ display: "flex", gap: 14, alignItems: "baseline", padding: "11px 0", borderBottom: i < list.items.length - 1 ? "1px solid rgba(255,255,255,0.05)" : 0 }}>
+                  <div style={{ fontFamily: "'Oswald', sans-serif", fontSize: 28, fontWeight: 700, color: "var(--gold)", lineHeight: 1, minWidth: 40 }}>{r.pts}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontFamily: "'Oswald', sans-serif", fontSize: 14, letterSpacing: 0.6, color: "#fff", textTransform: "uppercase", lineHeight: 1.3 }}>{r.head}</div>
+                    <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 13.5, color: "rgba(255,255,255,0.55)", marginTop: 3, lineHeight: 1.45 }}>{r.sub}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </FadeIn>
+        ))}
+      </div>
+    </div>
   );
 }
