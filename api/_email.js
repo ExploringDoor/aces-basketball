@@ -56,6 +56,9 @@ export async function sendMail({ to, subject, html, text, bcc, replyTo, replyNam
           { type: 'text/plain', value: text || htmlToText(html) },
           ...(html ? [{ type: 'text/html', value: html }] : []),
         ],
+        // No SendGrid link or open tracking: links go straight to our site, never through a
+        // tracking address first (Adam, 12/13: "it shouldn't have to go to Google first").
+        tracking_settings: { click_tracking: { enable: false, enable_text: false }, open_tracking: { enable: false } },
         ...(Array.isArray(attachments) && attachments.length ? { attachments } : {}),
         // e.g. References, so a night's score emails group into one thread
         ...(headers && typeof headers === 'object' && Object.keys(headers).length ? { headers } : {}),

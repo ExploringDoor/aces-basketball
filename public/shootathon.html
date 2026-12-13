@@ -901,6 +901,8 @@ function openDrawer(id,refresh){
   acts.push('<button class="btn" type="button" data-dact="edit">Edit details</button>');
   if(p.status==='paid'&&p.donor_email) acts.push('<button class="btn" type="button" data-dact="receipt">'+svg('i-mail')+'Email receipt</button>');
   if(p.status==='invoiced') acts.push('<button class="btn" type="button" data-dact="resend">'+svg('i-mail')+'Resend pay link</button>');
+  // One pledge on its own, e.g. a test before pressing Send pay links for everyone (Adam, 12/13)
+  if(p.status==='pledged'&&p.kind==='per_shot'&&p.computed_cents>0) acts.push('<button class="btn" type="button" data-dact="sendone">'+svg('i-mail')+'Send just this pay link</button>');
   if(open(p)) acts.push('<button class="btn" type="button" data-dact="markpaid">Mark paid (cash or check)</button>');
   if(p.refundable) acts.push('<button class="btn danger" type="button" data-dact="refund">Refund '+money(p.computed_cents)+'</button>');
   if(p.status!=='paid'&&p.status!=='canceled'&&p.status!=='refunded'&&p.status!=='removed') acts.push('<button class="btn danger" type="button" data-dact="cancel">Cancel pledge</button>');
@@ -923,6 +925,7 @@ function drAct(a,p,btn){
   if(a==='markpaid') return markPaidModal(p);
   if(blockDemo()) return;
   if(a==='receipt') return confirmBox('Email the receipt again?','A copy of the receipt goes to '+p.donor_email+'.','Send receipt',false,function(){ return api('receipt',{id:p.id}).then(after(p,'Receipt sent')).catch(function(d){ toast(errText(d,'Couldn\'t send'),true); }); });
+  if(a==='sendone') return confirmBox('Send just this pay link?','One email asking for '+money(p.computed_cents)+(p.cover_fee?' plus the card fee they chose to cover':'')+' goes to '+p.donor_email+'. No one else gets one.','Send it',false,function(){ return api('send_links',{id:p.id}).then(function(d){ if(!d||!d.ok) throw d; if(!d.emailed) throw {message:d.waiting?'His made free throws aren\'t saved yet, so nothing was sent.':d.invoiced?'It\'s billed, but the email didn\'t go out. Use Resend pay link.':'Nothing was sent. It may already have a pay link.'}; return loadConfig().then(function(){ toast('Pay link sent to '+p.donor_email); }); }).catch(function(d){ toast(errText(d,'Couldn\'t send'),true); }); });
   if(a==='resend') return confirmBox('Resend the pay link?','A new email with the '+money(p.computed_cents)+' pay link goes to '+p.donor_email+'.','Resend',false,function(){ return api('resend',{id:p.id}).then(after(p,'Pay link sent')).catch(function(d){ toast(errText(d,'Couldn\'t send'),true); }); });
   if(a==='refund') return confirmBox('Refund '+money(p.computed_cents)+'?','The full amount goes back to '+(p.donor_name||'their')+(p.card_last4?'\'s card ending '+p.card_last4:' card')+' and comes off every total. They get a refund email. This can\'t be undone.','Refund '+money(p.computed_cents),true,function(){ return api('refund',{id:p.id}).then(after(p,'Refunded '+money(p.computed_cents))).catch(function(d){ toast(errText(d,'Refund failed'),true); }); });
   if(a==='cancel') return confirmBox('Cancel this pledge?','It stops counting, and they won\'t get a pay link. Nothing is charged.','Cancel pledge',true,function(){ return api('cancel',{id:p.id}).then(after(p,'Pledge canceled')).catch(function(d){ toast(errText(d,'Couldn\'t cancel'),true); }); });
