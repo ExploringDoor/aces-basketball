@@ -39,5 +39,5 @@ export const schoolSpots = {
   "Brandeis": [42.3665, -71.258, "Waltham, MA"],
   "DeSales": [40.538, -75.3798, "Center Valley, PA"],
   "Delaware State": [39.1868, -75.5424, "Dover, DE"],
-  "Harcum": [40.0208, -75.3117, "Bryn Mawr, PA"],
+  "Harcum College": [40.0208, -75.3117, "Bryn Mawr, PA"],
 };
