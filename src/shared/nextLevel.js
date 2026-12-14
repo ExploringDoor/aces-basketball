@@ -18,6 +18,7 @@ export const nextLevel = [
   // Division I
   { name: "Demetrius Lilley",   cls: "'22", college: "Penn State, La Salle, Binghamton", level: "D-I", note: "2 time District 1 champion" },
   { name: "Sam Brown",          cls: "'23", college: "Penn, Davidson", level: "D-I", note: "" },
+  { name: "Teddy Pendergrass III", cls: "'23", college: "Delaware State, Harcum", level: "D-I", note: "" },
   { name: "Jack Forrest",       cls: "'19", college: "Columbia, Saint Joseph's, Bucknell", level: "D-I", note: "Central League MVP" },
   { name: "Greg Robbins",       cls: "'09", college: "Richmond", level: "D-I", note: "2006 state champion as a freshman" },
   { name: "Justin McFadden",    cls: "'14", college: "Binghamton", level: "D-I", note: "Central League MVP, 2013 state champion" },

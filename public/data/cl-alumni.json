@@ -8683,5 +8683,323 @@
   "ftm": 2,
   "fta": 5,
   "grad": 2025
+ },
+ "teddy-pendergrass": {
+  "name": "Teddy Pendergrass III",
+  "hs": "Lower Merion",
+  "college": "Harcum",
+  "division": "JUCO",
+  "cls": "So.",
+  "num": "10",
+  "schedule_url": "https://region19.org/sports/mbkb/2026-27/schedule?teamId=9tmoifzd7ab284y4",
+  "stats_url": "https://region19.org/sports/mbkb/2026-27/teams/harcumcollege",
+  "stats_asof": "2026-12-14",
+  "gp": 10,
+  "gs": 0,
+  "min": 127,
+  "pts": 46,
+  "reb": 20,
+  "ast": 20,
+  "stl": 11,
+  "blk": 0,
+  "fgm": 18,
+  "fga": 39,
+  "tpm": 3,
+  "tpa": 17,
+  "ftm": 7,
+  "fta": 12,
+  "grad": 2023,
+  "games": [
+   {
+    "date": "2026-11-02",
+    "opp": "East Charlotte Christian Academy",
+    "site": "H",
+    "result": "W 109-62",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261102_iovu.xml",
+    "box": {
+     "min": 16,
+     "fg": "1-4",
+     "tp": "0-1",
+     "ft": "2-4",
+     "reb": 4,
+     "ast": 3,
+     "stl": 4,
+     "blk": 0,
+     "pts": 4
+    }
+   },
+   {
+    "date": "2026-11-07",
+    "opp": "CCBC Catonsville",
+    "site": "N",
+    "result": "W 84-73",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261107_n2xd.xml",
+    "box": {
+     "dnp": true
+    }
+   },
+   {
+    "date": "2026-11-08",
+    "opp": "CCBC Dundalk",
+    "site": "A",
+    "result": "W 74-70",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261108_kj3c.xml",
+    "box": {
+     "min": 11,
+     "fg": "1-2",
+     "tp": "0-1",
+     "ft": "0-0",
+     "reb": 1,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 2
+    }
+   },
+   {
+    "date": "2026-11-14",
+    "opp": "Monroe CC",
+    "site": "A",
+    "result": "L 60-105",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261114_8jv8.xml",
+    "box": {
+     "min": 15,
+     "fg": "3-6",
+     "tp": "1-3",
+     "ft": "1-2",
+     "reb": 2,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 8
+    }
+   },
+   {
+    "date": "2026-11-15",
+    "opp": "Erie CC",
+    "site": "N",
+    "result": "W 105-85",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261115_8xbh.xml",
+    "box": {
+     "min": 14,
+     "fg": "1-4",
+     "tp": "0-2",
+     "ft": "0-0",
+     "reb": 0,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 2
+    }
+   },
+   {
+    "date": "2026-11-17",
+    "opp": "Delaware Tech",
+    "site": "H",
+    "result": "W 68-64",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261117_ba47.xml",
+    "box": {
+     "min": 10,
+     "fg": "0-3",
+     "tp": "0-2",
+     "ft": "0-0",
+     "reb": 2,
+     "ast": 0,
+     "stl": 1,
+     "blk": 0,
+     "pts": 0
+    }
+   },
+   {
+    "date": "2026-11-21",
+    "opp": "Middlesex",
+    "site": "A",
+    "result": "W 49-47",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261121_xss0.xml",
+    "box": {
+     "dnp": true
+    }
+   },
+   {
+    "date": "2026-12-05",
+    "opp": "Raritan Valley",
+    "site": "A",
+    "result": "L 84-106",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261205_2qpz.xml",
+    "box": {
+     "min": 11,
+     "fg": "2-5",
+     "tp": "0-3",
+     "ft": "1-2",
+     "reb": 2,
+     "ast": 3,
+     "stl": 2,
+     "blk": 0,
+     "pts": 5
+    }
+   },
+   {
+    "date": "2026-12-08",
+    "opp": "Morris",
+    "site": "A",
+    "result": "W 112-110 3OT",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261208_kdsk.xml",
+    "box": {
+     "min": 9,
+     "fg": "1-1",
+     "tp": "0-0",
+     "ft": "0-0",
+     "reb": 0,
+     "ast": 2,
+     "stl": 0,
+     "blk": 0,
+     "pts": 2
+    }
+   },
+   {
+    "date": "2026-12-09",
+    "opp": "Cecil College",
+    "site": "H",
+    "result": "W 100-71",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261209_104w.xml",
+    "box": {
+     "min": 15,
+     "fg": "2-2",
+     "tp": "1-1",
+     "ft": "2-2",
+     "reb": 4,
+     "ast": 1,
+     "stl": 2,
+     "blk": 0,
+     "pts": 7
+    }
+   },
+   {
+    "date": "2026-12-11",
+    "opp": "Howard CC",
+    "site": "A",
+    "result": "L 66-77",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261211_z5t8.xml",
+    "box": {
+     "min": 13,
+     "fg": "2-3",
+     "tp": "0-1",
+     "ft": "0-0",
+     "reb": 2,
+     "ast": 2,
+     "stl": 2,
+     "blk": 0,
+     "pts": 4
+    }
+   },
+   {
+    "date": "2026-12-12",
+    "opp": "Essex",
+    "site": "H",
+    "result": "W 102-60",
+    "url": "https://region19.org/sports/mbkb/2026-27/boxscores/20261212_32tv.xml",
+    "box": {
+     "min": 13,
+     "fg": "5-9",
+     "tp": "1-3",
+     "ft": "1-2",
+     "reb": 3,
+     "ast": 3,
+     "stl": 0,
+     "blk": 0,
+     "pts": 12
+    }
+   },
+   {
+    "date": "2027-01-16",
+    "opp": "Middlesex",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-19",
+    "opp": "College of Southern Maryland",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-21",
+    "opp": "Frederick CC",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-23",
+    "opp": "Essex",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-01-26",
+    "opp": "Manor College",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-27",
+    "opp": "Mercer",
+    "site": "H",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-01-29",
+    "opp": "Chesapeake College",
+    "site": "A",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-01-30",
+    "opp": "Raritan Valley",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-01",
+    "opp": "Cheyney",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-03",
+    "opp": "Frederick CC",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-06",
+    "opp": "Rockland CC",
+    "site": "H",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-09",
+    "opp": "Morris",
+    "site": "H",
+    "time": "7:00 PM"
+   },
+   {
+    "date": "2027-02-11",
+    "opp": "Delaware Tech",
+    "site": "A",
+    "time": "6:00 PM"
+   },
+   {
+    "date": "2027-02-13",
+    "opp": "Orange County CC",
+    "site": "A",
+    "time": "2:00 PM"
+   },
+   {
+    "date": "2027-02-16",
+    "opp": "Mercer",
+    "site": "A",
+    "time": "7:00 PM"
+   }
+  ]
  }
 }
