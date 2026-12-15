@@ -5,9 +5,12 @@
 // schedule; everyone else's from /api/cl-games (Beyond the Arc, the same source as the table).
 // The open team is in the address (/standings?team=garnet-valley), so a link opens it and the
 // phone's Back button closes it.
+// Defense and Offense tabs (Adam, 12/15/26): points allowed and points scored a game for all 12
+// teams, from the same games (src/shared/leaguePoints.js). /standings?view=defense opens one.
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { FadeIn, Spade, standings, scheduleSeason, teamLogos, centralLeagueTeams, allGames } from "../shared";
+import { pointsTable } from "../shared/leaguePoints";
 
 const OSW = "'Oswald',sans-serif";
 const SANS = "'Source Sans 3',sans-serif";
@@ -22,6 +25,15 @@ const teamFromUrl = () => {
   const s = new URLSearchParams(window.location.search).get("team") || "";
   const t = standings.find((x) => slug(x.team) === s);
   return t ? t.team : null;
+};
+const VIEWS = [["standings", "Standings"], ["defense", "Defense"], ["offense", "Offense"]];
+const viewFromUrl = () => {
+  const v = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("view");
+  return v === "defense" || v === "offense" ? v : "standings";
+};
+const pageUrl = (view, team) => {
+  const q = [view !== "standings" && `view=${view}`, team && `team=${slug(team)}`].filter(Boolean).join("&");
+  return window.location.pathname + (q ? `?${q}` : "");
 };
 const isLeagueTeam = (n) => standings.some((t) => t.team === n);
 const dayParts = (iso) => {
@@ -278,37 +290,111 @@ function TeamSheet({ team, place, feed, feedState, onClose, onTeam }) {
   );
 }
 
+// The Defense / Offense table. Same rows as the standings: logo, gold for Lower Merion, tap for the team.
+function PointsTable({ view, feed, feedState, onTeam, onRetry }) {
+  const [leagueOnly, setLeagueOnly] = useState(false);
+  const defense = view === "defense";
+  const rows = pointsTable(standings.map((t) => t.team), (team) => gamesFor(team, feed), view, leagueOnly);
+  const cols = "22px minmax(0,1fr) 28px 42px 58px";
+  const num = { textAlign: "center", fontFamily: OSW };
+  return (
+    <>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px 16px", flexWrap: "wrap", margin: "18px 0 12px" }}>
+        <p style={{ fontFamily: SANS, fontSize: 15, color: "rgba(255,255,255,0.7)", margin: 0 }}>
+          {defense ? "Points allowed a game, fewest first." : "Points scored a game, most first."}
+        </p>
+        <div role="group" aria-label="Which games count" style={{ display: "flex", gap: 6 }}>
+          {[[false, "All games"], [true, "League only"]].map(([v, label]) => (
+            <button key={label} className="st-opt" aria-pressed={leagueOnly === v} onClick={() => setLeagueOnly(v)} style={{
+              minHeight: 40, padding: "0 14px", borderRadius: 8, cursor: "pointer", fontFamily: SANS, fontSize: 14, fontWeight: 600,
+              color: leagueOnly === v ? "#fff" : "rgba(255,255,255,0.6)",
+              background: leagueOnly === v ? "rgba(201,164,74,0.2)" : "transparent",
+              border: `1px solid ${leagueOnly === v ? "var(--gold)" : "rgba(255,255,255,0.16)"}`,
+            }}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <div style={{ borderRadius: 12, overflow: "hidden", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ display: "grid", gridTemplateColumns: cols, gap: 6, padding: "12px 16px", background: "rgba(132,0,54,0.4)", fontFamily: OSW, fontSize: 10, letterSpacing: 1.4, color: "var(--gold)", textTransform: "uppercase", alignItems: "center" }}>
+          <div>#</div><div>Team</div>
+          <div style={{ textAlign: "center" }}>GP</div>
+          <div style={{ textAlign: "center" }}>Total</div>
+          <div style={{ textAlign: "center" }}>Per game</div>
+        </div>
+        {feedState !== "ok" ? (
+          <div style={{ padding: "26px 16px", fontFamily: SANS, fontSize: 15, color: "rgba(255,255,255,0.65)" }}>
+            {feedState === "loading" ? "Loading the scores…" : (
+              <>The scores didn't load. <button className="st-opt" onClick={onRetry} style={{ font: "inherit", fontWeight: 700, color: "var(--gold)", background: "none", border: "none", padding: "8px 4px", cursor: "pointer", textDecoration: "underline" }}>Try again</button></>
+            )}
+          </div>
+        ) : rows.map((r, i) => {
+          const isLM = r.team === "Lower Merion";
+          const logo = teamLogos[r.team];
+          return (
+            <button key={r.team} className="st-row" onClick={() => onTeam(r.team)} aria-label={`${r.team}: ${r.gp ? `${r.avg.toFixed(1)} points ${defense ? "allowed" : "scored"} a game` : "no games yet"}. Schedule and results`} style={{
+              display: "grid", gridTemplateColumns: cols, gap: 6, alignItems: "center", width: "100%",
+              font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer", margin: 0, padding: "8px 16px",
+              background: isLM ? "rgba(132,0,54,0.18)" : i % 2 === 0 ? "rgba(255,255,255,0.02)" : "transparent",
+              border: "none", borderLeft: isLM ? "3px solid var(--gold)" : "3px solid transparent", borderBottom: "1px solid rgba(255,255,255,0.04)",
+            }}>
+              <div style={{ fontFamily: OSW, fontSize: 13, color: r.rank === 1 ? "var(--gold)" : "rgba(255,255,255,0.35)", fontWeight: r.rank === 1 ? 700 : 400 }}>{r.rank || ""}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
+                {logo && (
+                  <div style={{ width: "clamp(40px, 7vw, 56px)", height: "clamp(40px, 7vw, 56px)", borderRadius: "50%", background: "#fff", border: "2px solid rgba(201,164,74,0.35)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                    <img src={logo} alt="" style={{ width: "90%", height: "90%", objectFit: "contain" }} />
+                  </div>
+                )}
+                <span style={{ fontFamily: SANS, fontSize: 14, lineHeight: 1.2, fontWeight: isLM ? 700 : 500, color: isLM ? "var(--gold)" : "rgba(255,255,255,0.85)" }}>{r.team}</span>
+              </div>
+              <div style={{ ...num, fontSize: 14, color: "rgba(255,255,255,0.55)" }}>{r.gp}</div>
+              <div style={{ ...num, fontSize: 14, color: "rgba(255,255,255,0.55)" }}>{r.pts}</div>
+              <div style={{ ...num, fontSize: 20, fontWeight: 600, color: isLM ? "var(--gold)" : "#fff" }}>{r.gp ? r.avg.toFixed(1) : ""}</div>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.35)", marginTop: 14 }}>
+        GP = games played · {leagueOnly ? "Central League games only" : "Every game this season"} · Updated after every game.
+      </div>
+    </>
+  );
+}
+
 export default function StandingsPage() {
+  const [view, setView] = useState(viewFromUrl);
   const [sel, setSel] = useState(teamFromUrl);
   const [feed, setFeed] = useState(null);
   const [feedState, setFeedState] = useState("loading");
 
   // Everyone's games, fetched once when the page opens so a tap shows them right away.
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let alive = true;
+    setFeedState("loading");
     fetch("/api/cl-games")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("http " + r.status))))
       .then((j) => { if (alive) { setFeed(Array.isArray(j.games) ? j.games : []); setFeedState("ok"); } })
       .catch(() => { if (alive) setFeedState("error"); });
     return () => { alive = false; };
-  }, []);
+  }, [tries]);
   // Back and forward buttons open and close the pop-up.
   useEffect(() => {
-    const onPop = () => setSel(teamFromUrl());
+    const onPop = () => { setSel(teamFromUrl()); setView(viewFromUrl()); };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const openTeam = (team) => {
-    const url = `${window.location.pathname}?team=${slug(team)}`;
+    const url = pageUrl(view, team);
     if (sel) window.history.replaceState(window.history.state, "", url);   // switching teams inside the pop-up
     else window.history.pushState({ acesTeamSheet: true }, "", url);
     setSel(team);
   };
   const closeTeam = () => {
     if (window.history.state && window.history.state.acesTeamSheet) window.history.back();
-    else { window.history.replaceState(null, "", window.location.pathname); setSel(null); }
+    else { window.history.replaceState(null, "", pageUrl(view)); setSel(null); }
   };
+  const pickView = (v) => { window.history.replaceState(window.history.state, "", pageUrl(v)); setView(v); };
 
   // Computed every render: live scores and the league table can change while the page is open.
   // Sort by league win pct, then league wins; teams tied on that list Lower Merion first (Adam,
@@ -338,6 +424,7 @@ export default function StandingsPage() {
         .st-row { transition: background .15s ease; }
         .st-row:hover { background: rgba(201,164,74,0.10) !important; }
         .st-row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+        .st-opt:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
       `}</style>
       {sel && <TeamSheet team={sel} place={placeOf(sel)} feed={feed} feedState={feedState} onClose={closeTeam} onTeam={openTeam} />}
       <div className="ghost-word" style={{ top: 110, transform: "none" }}>THE RACE</div>
@@ -360,7 +447,20 @@ export default function StandingsPage() {
         </FadeIn>
 
         <FadeIn delay={0.12}>
-          <div style={{ marginTop: 28, borderRadius: 12, overflow: "hidden", border: "1px solid rgba(255,255,255,0.06)" }}>
+          {!preseason && (
+            <div role="group" aria-label="Choose a table" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 4, padding: 4, marginTop: 26, borderRadius: 12, background: "rgba(0,0,0,0.45)", border: "1px solid rgba(201,164,74,0.3)" }}>
+              {VIEWS.map(([v, label]) => (
+                <button key={v} className="st-opt" aria-pressed={view === v} onClick={() => pickView(v)} style={{
+                  minHeight: 46, border: "none", borderRadius: 9, cursor: "pointer", fontFamily: OSW, fontSize: 15, letterSpacing: 1, fontWeight: view === v ? 600 : 400,
+                  color: view === v ? "#1a0010" : "rgba(255,255,255,0.75)", background: view === v ? "var(--gold)" : "transparent",
+                }}>{label}</button>
+              ))}
+            </div>
+          )}
+          {!preseason && view !== "standings" ? (
+            <PointsTable view={view} feed={feed} feedState={feedState} onTeam={openTeam} onRetry={() => setTries((n) => n + 1)} />
+          ) : (<>
+          <div style={{ marginTop: preseason ? 28 : 14, borderRadius: 12, overflow: "hidden", border: "1px solid rgba(255,255,255,0.06)" }}>
             {/* Header */}
             <div style={{ display: "grid", gridTemplateColumns: "34px 1fr 64px 64px 46px 52px", gap: 6, padding: "12px 16px", background: "rgba(132,0,54,0.4)", fontFamily: OSW, fontSize: 10, letterSpacing: 2, color: "var(--gold)", textTransform: "uppercase", alignItems: "center" }}>
               <div>#</div><div>Team</div>
@@ -402,6 +502,7 @@ export default function StandingsPage() {
           <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.35)", marginTop: 14 }}>
             League = Central League play · GB = games back · Updated after every game.
           </div>
+          </>)}
         </FadeIn>
       </div>
     </section>

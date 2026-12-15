@@ -168,5 +168,37 @@ await test('a game listed upcoming and then final counts once, as the final', ()
   assert.deepEqual([g['Lower Merion'].confW, g['Lower Merion'].w, g.Ridley.confL], [1, 1, 1]);
 });
 
+// The Defense and Offense tabs (Adam, 12/15/26)
+const { pointsTable } = await import('../src/shared/leaguePoints.js');
+const finalsOf = (rows) => (team) => seasonFinals(rows, '2026-27').filter((g) => g.away === team || g.home === team)
+  .map((g) => ({ final: true, us: g.home === team ? g.hs : g.as, them: g.home === team ? g.as : g.hs, league: g.league }));
+
+await test('defense: points allowed a game, fewest first; offense: points scored, most first', () => {
+  const d = pointsTable(CL_TEAMS, finalsOf(FEED), 'defense', false), o = pointsTable(CL_TEAMS, finalsOf(FEED), 'offense', false);
+  assert.equal(d.length, 12); assert.equal(o.length, 12);
+  assert.deepEqual(d[0], { team: 'Springfield', gp: 1, pts: 35, avg: 35, rank: 1 });
+  const lm = (t) => t.find((r) => r.team === 'Lower Merion');
+  assert.deepEqual([lm(d).gp, lm(d).pts, lm(d).avg], [2, 102, 51]);   // 52 + 50 allowed
+  assert.deepEqual([lm(o).pts, lm(o).avg], [118, 59]);                  // 63 + 55 scored
+  assert.deepEqual(o.slice(0, 1).map((r) => [r.team, r.avg]), [['Garnet Valley', 69]]);
+  for (let i = 1; i < 12; i++) { assert.ok(d[i].avg >= d[i - 1].avg); assert.ok(o[i].avg <= o[i - 1].avg); }
+});
+
+await test('league only leaves out non-league games', () => {
+  const lm = pointsTable(CL_TEAMS, finalsOf(FEED), 'defense', true).find((r) => r.team === 'Lower Merion');
+  assert.deepEqual([lm.gp, lm.pts], [1, 50]);
+});
+
+await test('even averages share a rank with Lower Merion first; a team with no games goes last, unranked', () => {
+  const g = { 'Conestoga': [[50, 40]], 'Lower Merion': [[60, 40]], 'Radnor': [[70, 45]], 'Ridley': [] };
+  const t = pointsTable(Object.keys(g), (n) => g[n].map(([us, them]) => ({ final: true, us, them, league: true })), 'defense', false);
+  assert.deepEqual(t.map((r) => [r.team, r.rank]), [['Lower Merion', 1], ['Conestoga', 1], ['Radnor', 3], ['Ridley', null]]);
+});
+
+await test('a game still to play never counts', () => {
+  const t = pointsTable(['Radnor'], () => [{ final: false, us: null, them: null, league: true }, { final: true, us: 50, them: 48, league: true }], 'offense', false);
+  assert.deepEqual([t[0].gp, t[0].avg], [1, 50]);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
