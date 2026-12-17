@@ -2,9 +2,13 @@
 // The feed is the newest @acesbasketball posts, full picture + full caption (shared/InstagramPosts.jsx):
 // new posts show up on their own, nothing to edit here.
 import { FadeIn, Spade, Icon, instagram } from "../shared";
-import InstagramPosts from "../shared/InstagramPosts";
+import InstagramPosts, { useInstagram } from "../shared/InstagramPosts";
+
+const count = (n, typed) => (Number.isFinite(n) && n > 0 ? n.toLocaleString("en-US") : typed);
 
 export default function SocialPage() {
+  const live = useInstagram();   // live post and follower counts; the typed ones only show if Instagram gives none
+  const counts = (live && live.counts) || {};
   return (
     <section id="social" style={{ background: "#0a0005", padding: "120px 5% 100px", minHeight: "100vh" , position: "relative", overflow: "hidden" }}>
       <div className="ghost-word" style={{ top: 110, transform: "none", left: "auto", right: "-2%" }}>FOLLOW</div>
@@ -30,8 +34,8 @@ export default function SocialPage() {
                 </div>
                 <div style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 13, color: "rgba(255,255,255,0.5)", marginTop: 3 }}>{instagram.name}</div>
                 <div style={{ display: "flex", gap: 18, marginTop: 8 }}>
-                  <span style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 12.5, color: "rgba(255,255,255,0.6)" }}><b style={{ color: "#fff" }}>{instagram.posts}</b> posts</span>
-                  <span style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 12.5, color: "rgba(255,255,255,0.6)" }}><b style={{ color: "#fff" }}>{instagram.followers}</b> followers</span>
+                  <span style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 12.5, color: "rgba(255,255,255,0.6)" }}><b style={{ color: "#fff" }}>{count(counts.posts, instagram.posts)}</b> posts</span>
+                  <span style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 12.5, color: "rgba(255,255,255,0.6)" }}><b style={{ color: "#fff" }}>{count(counts.followers, instagram.followers)}</b> followers</span>
                 </div>
               </div>
               <a href={instagram.url} target="_blank" rel="noopener noreferrer" style={{

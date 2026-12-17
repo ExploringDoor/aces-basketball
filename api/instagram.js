@@ -8,10 +8,12 @@
 // Instagram ever stops answering, the response is { posts: [] } and the page falls back to the
 // profile grid (src/shared/InstagramFeed.jsx).
 //
-// GET -> { posts: [{ code, path }], at }   path is "p" or "reel"
+// GET -> { posts: [{ code, path }], counts: { posts, followers }, at }   path is "p" or "reel"
+// Cache: a visitor never sees a list more than about 15 minutes old. (Until 12/16/26 the first visitor
+// after a quiet spell got the old saved list, up to a day old; Adam: "why doesn't the IG page update".)
 const HANDLE = 'acesbasketball';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
-const FRESH_MS = 10 * 60e3;          // ask Instagram at most every 10 minutes per server
+const FRESH_MS = 4 * 60e3;           // ask Instagram at most every 4 minutes per server
 const MAX_POSTS = 12;
 
 /** The posts listed on a profile embed page, newest first. */
@@ -30,7 +32,19 @@ export function parseProfileEmbed(html) {
   return out;
 }
 
-let memo = null;   // { at, posts }
+/** The account's live post and follower counts from the same page, or null for one it does not give. */
+export function parseCounts(html) {
+  const t = String(html || '').replace(/\\"/g, '"');
+  const num = (re) => { const m = re.exec(t); return m ? Number(m[1]) : null; };
+  return {
+    posts: num(/"posts_count":(\d+)/) ?? num(/"edge_owner_to_timeline_media":\{"count":(\d+)/),
+    followers: num(/"followers_count":(\d+)/) ?? num(/"edge_followed_by":\{"count":(\d+)/),
+  };
+}
+
+const CACHE_OK = 'public, s-maxage=300, stale-while-revalidate=300';
+
+let memo = null;   // { at, posts, counts }
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' });
@@ -41,16 +55,17 @@ export default async function handler(req, res) {
         signal: AbortSignal.timeout(6000),
       });
       if (!r.ok) throw new Error('ig_' + r.status);
-      const posts = parseProfileEmbed(await r.text());
+      const html = await r.text();
+      const posts = parseProfileEmbed(html);
       if (!posts.length) throw new Error('ig_no_posts');
-      memo = { at: Date.now(), posts };
+      memo = { at: Date.now(), posts, counts: parseCounts(html) };
     }
-    res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=86400');
-    return res.status(200).json({ posts: memo.posts, at: memo.at });
+    res.setHeader('Cache-Control', CACHE_OK);
+    return res.status(200).json({ posts: memo.posts, counts: memo.counts, at: memo.at });
   } catch (e) {
     if (memo) {   // keep showing the last good list
-      res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=86400');
-      return res.status(200).json({ posts: memo.posts, at: memo.at, stale: true });
+      res.setHeader('Cache-Control', 'public, s-maxage=120');
+      return res.status(200).json({ posts: memo.posts, counts: memo.counts, at: memo.at, stale: true });
     }
     res.setHeader('Cache-Control', 'public, s-maxage=120');
     return res.status(200).json({ posts: [], error: 'unavailable' });

@@ -6,15 +6,41 @@
 import { useEffect, useRef, useState } from "react";
 import InstagramFeed from "./InstagramFeed";
 
-let listPromise = null;
-function loadPosts() {
-  if (!listPromise) {
-    listPromise = fetch("/api/instagram")
-      .then((r) => (r.ok ? r.json() : { posts: [] }))
-      .then((j) => (Array.isArray(j && j.posts) ? j.posts : []).filter((p) => p && /^[A-Za-z0-9_-]{5,20}$/.test(p.code) && (p.path === "p" || p.path === "reel")))
-      .catch(() => []);
+// One read is shared by everything on the page and kept for 5 minutes, so a page left open (or the
+// site saved to a phone's home screen) asks again when someone comes back to it.
+const KEEP_MS = 5 * 60e3;
+let last = null;   // { at, promise }
+function loadInstagram() {
+  if (!last || Date.now() - last.at > KEEP_MS) {
+    last = {
+      at: Date.now(),
+      promise: fetch("/api/instagram")
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((j) => ({
+          posts: (Array.isArray(j && j.posts) ? j.posts : []).filter((p) => p && /^[A-Za-z0-9_-]{5,20}$/.test(p.code) && (p.path === "p" || p.path === "reel")),
+          counts: (j && j.counts) || {},
+        }))
+        .catch(() => ({ posts: [], counts: {} })),
+    };
   }
-  return listPromise;
+  return last.promise;
+}
+
+/** The newest posts + live counts. null until the first answer; a later empty answer keeps the old one. */
+export function useInstagram() {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    let on = true;
+    const load = () => loadInstagram().then((d) => {
+      if (on) setData((was) => (was && was.posts.length && !d.posts.length ? was : d));
+    });
+    const back = () => { if (document.visibilityState === "visible") load(); };
+    load();
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("pageshow", back);
+    return () => { on = false; document.removeEventListener("visibilitychange", back); window.removeEventListener("pageshow", back); };
+  }, []);
+  return data;
 }
 
 function PostEmbed({ code, path }) {
@@ -47,12 +73,8 @@ function PostEmbed({ code, path }) {
 }
 
 export default function InstagramPosts({ handle = "acesbasketball", count = 6 }) {
-  const [posts, setPosts] = useState(null);
-  useEffect(() => {
-    let on = true;
-    loadPosts().then((p) => { if (on) setPosts(p); });
-    return () => { on = false; };
-  }, []);
+  const data = useInstagram();
+  const posts = data && data.posts;
   if (posts === null) return <div style={{ minHeight: 320 }} />;
   if (!posts.length) return <div style={{ maxWidth: 760, margin: "0 auto" }}><InstagramFeed handle={handle} /></div>;
   return (

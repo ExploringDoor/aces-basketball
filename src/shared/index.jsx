@@ -388,8 +388,8 @@ export const instagram = {
   handle: "acesbasketball",
   url: "https://www.instagram.com/acesbasketball/",
   name: "Lower Merion Aces Basketball",
-  posts: "894",
-  followers: "6.3K",
+  posts: "904",        // only a fallback: the Follow Us page shows Instagram's live counts
+  followers: "6.4K",
 };
 
 // ─── Schedule ─────────────────────────────────────────────────
