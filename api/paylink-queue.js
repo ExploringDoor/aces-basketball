@@ -2,9 +2,10 @@
 // (Adam's own Firebase login on his Mac, never a password typed anywhere) marks a pledge
 // send_paylink_now: true; this every-minute cron sends that pledge's pay link the normal way
 // (sendOnePayLink = the admin "Send just this pay link" code) and clears the mark. Donors can't set
-// it: pledges are admin only in firestore.rules. Nothing marked = one small query.
+// it: pledges are admin only in firestore.rules. Nothing marked = two small queries.
+// send_reminder_now works the same way for a pledge already sent and still unpaid (12/17).
 import { fsQuery, fsPatch } from './_firestore.js';
-import { sendOnePayLink } from './shootathon.js';
+import { sendOnePayLink, sendOneReminder } from './shootathon.js';
 
 function ctEq(a, b) {
   a = String(a); b = String(b);
@@ -28,5 +29,16 @@ export default async function handler(req, res) {
       out.push({ id: p.id, status: r.status, emailed: (r.body && r.body.emailed) || 0 });
     } catch (e) { out.push({ id: p.id, error: true }); }
   }
-  return res.status(200).json({ ok: true, sent: out });
+  // Reminders (12/17): a pledge marked send_reminder_now gets the pay link email again, worded as a
+  // reminder, only while it is still unpaid ('invoiced'). Cleared first by a claim inside sendOneReminder.
+  let rem = [];
+  try { rem = await fsQuery('pledges', 'send_reminder_now', 'EQUAL', true); } catch (e) { rem = []; }
+  const reminded = [];
+  for (const p of rem.slice(0, 5)) {
+    try {   // sendOneReminder claims (clears the mark) itself, with a precondition, before it sends
+      const r = await sendOneReminder(p.id);
+      reminded.push({ id: p.id, status: r.status, ok: !!(r.body && r.body.ok), skipped: (r.body && r.body.skipped) || undefined, error: (r.body && r.body.error) || undefined });
+    } catch (e) { reminded.push({ id: p.id, error: true }); }
+  }
+  return res.status(200).json({ ok: true, sent: out, reminded });
 }

@@ -12,6 +12,7 @@ import { buildPledgeEmail, buildPayLinkEmail, buildDonationReceiptEmail } from '
 import pledge, { _resetSnapshotCache } from '../api/pledge.js';
 import shootathon from '../api/shootathon.js';
 import webhook from '../api/webhook-stripe.js';
+import paylinkQueue from '../api/paylink-queue.js';
 import { SITE_TAG } from '../api/_site.js';
 import { hit, clientIp, emailKey, HOUR } from '../api/_ratelimit.js';
 
@@ -609,6 +610,122 @@ await test('one endless word as a name is cut short on the wall', async () => {
   fake.reset(); seedEvent();
   await fromIp('203.0.113.7', { ...okPer, donor_name: 'x'.repeat(120) });
   assert.equal((await call(pledge, {})).body.recent[0].name.length, 24);
+});
+
+// ════════════════════════════════════════════════════════════════════════
+group('reminders for unpaid pay links (12/17)');
+const CRON = { authorization: 'Bearer ' + process.env.CRON_SECRET };
+async function invoicedPledge(makes = 10) {
+  fake.reset(); seedEvent();
+  const id = (await call(pledge, { method: 'POST', body: { ...okPer } })).body.id;   // $0.50 a make
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'set_makes', makes: { 'jimmy-d': makes } } });
+  await call(shootathon, { method: 'POST', headers: ADMIN, body: { action: 'send_links' } });
+  return id;
+}
+await test('reminder email: says Reminder, same total and pay link', () => {
+  const { html, subject } = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, amount_cents: 6600, donor_name: 'Pat Smith' }, 'Gabriel Neill', 'https://dba.test/donate-pay.html?p=abc', 66, { reminder: true });
+  assert.equal(subject, 'Reminder: Gabriel Neill made 66 free throws. Your total is $66.00');
+  assert.match(html, /FREE THROW FUNDRAISER REMINDER/); assert.match(html, /friendly reminder/); assert.match(html, /already paid/);
+  assert.match(html, /Pay \$66\.00/); assert.match(html, /donate-pay\.html\?p=abc/); assert.match(html, /Hi Pat,/);
+  assert.doesNotMatch(html + subject, /[–—]/);
+  const first = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, amount_cents: 6600 }, 'Gabriel Neill', 'https://dba.test/x', 66);
+  assert.doesNotMatch(first.subject + first.html, /Reminder|REMINDER|friendly reminder/);
+});
+await test('a marked unpaid pledge gets one reminder, the mark is cleared, the amount is untouched', async () => {
+  const id = await invoicedPledge(10);
+  const amt = fake.doc('pledges/' + id).amount_cents;
+  const sentAt = fake.doc('pledges/' + id).paylink_email_at;
+  const before = fake.mailsTo('pat@x.com').length;
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  const r = await call(paylinkQueue, { method: 'GET', headers: CRON });
+  assert.equal(r.statusCode, 200); assert.equal(r.body.reminded.length, 1); assert.equal(r.body.reminded[0].ok, true);
+  const m = fake.mailsTo('pat@x.com').slice(before);
+  assert.equal(m.length, 1); assert.match(m[0].subject, /^Reminder: Jimmy D made 10 free throws\. Your total is \$5\.00$/);
+  const d = fake.doc('pledges/' + id);
+  assert.equal(d.send_reminder_now, false); assert.equal(d.status, 'invoiced'); assert.equal(d.amount_cents, amt);
+  assert.ok(d.reminder_email_at); assert.equal(d.reminder_email_sent, true); assert.equal(d.reminder_count, 1);
+  assert.equal(d.paylink_email_at, sentAt, 'the first pay link time is kept');
+  // nothing marked: the queue sends nothing more
+  const r2 = await call(paylinkQueue, { method: 'GET', headers: CRON });
+  assert.equal(r2.body.reminded.length, 0); assert.equal(fake.mailsTo('pat@x.com').length, before + 1);
+});
+await test('marked twice the same day: still only one reminder', async () => {
+  const id = await invoicedPledge(10);
+  const before = fake.mailsTo('pat@x.com').length;
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  await call(paylinkQueue, { method: 'GET', headers: CRON });
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  const r = await call(paylinkQueue, { method: 'GET', headers: CRON });
+  assert.equal(r.body.reminded[0].skipped, 'recent_reminder');
+  assert.equal(fake.mailsTo('pat@x.com').length, before + 1);
+  assert.equal(fake.doc('pledges/' + id).send_reminder_now, false);
+});
+await test('a pledge that got paid (or was never sent) is never reminded', async () => {
+  const id = await invoicedPledge(10);
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { status: 'paid', send_reminder_now: true }));
+  const before = fake.mailsTo('pat@x.com').length;
+  const r = await call(paylinkQueue, { method: 'GET', headers: CRON });
+  assert.equal(r.body.reminded[0].error, 'not_invoiced');
+  assert.equal(fake.mailsTo('pat@x.com').length, before);
+  assert.equal(fake.doc('pledges/' + id).status, 'paid'); assert.equal(fake.doc('pledges/' + id).send_reminder_now, false);
+});
+await test('the queue without the cron secret does nothing', async () => {
+  const id = await invoicedPledge(10);
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  const before = fake.mailsTo('pat@x.com').length;
+  const r = await call(paylinkQueue, { method: 'GET', headers: {} });
+  assert.equal(r.statusCode, 401); assert.equal(fake.mailsTo('pat@x.com').length, before);
+});
+await test('the reminder pay link still opens a checkout for the right amount', async () => {
+  const id = await invoicedPledge(10);
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  await call(paylinkQueue, { method: 'GET', headers: CRON });
+  await call(pledge, { method: 'GET', query: { pay: id } });
+  assert.equal(fake.stripe.session(fake.doc('pledges/' + id).stripe_session_id).amount_total, 500);
+});
+
+await test('two queue runs at the same moment send the reminder once', async () => {
+  const id = await invoicedPledge(10);
+  const before = fake.mailsTo('pat@x.com').length;
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  await Promise.all([call(paylinkQueue, { method: 'GET', headers: CRON }), call(paylinkQueue, { method: 'GET', headers: CRON }), call(paylinkQueue, { method: 'GET', headers: CRON })]);
+  assert.equal(fake.mailsTo('pat@x.com').length, before + 1);
+  assert.equal(fake.doc('pledges/' + id).reminder_count, 1); assert.equal(fake.doc('pledges/' + id).send_reminder_now, false);
+});
+await test('a marked pledge from another site or another fundraiser is never reminded', async () => {
+  for (const over of [{ site: 'downer' }, { site: undefined }, { event_id: 'spring-2027' }, { kind: 'flat' }]) {
+    const id = await invoicedPledge(10);
+    const d = Object.assign(fake.doc('pledges/' + id), over, { send_reminder_now: true });
+    if ('site' in over && over.site === undefined) delete d.site;
+    fake.seed('pledges/' + id, d);
+    const before = fake.mailsTo('pat@x.com').length;
+    const r = await call(paylinkQueue, { method: 'GET', headers: CRON });
+    assert.equal(r.body.reminded[0].error, 'not_this_fundraiser', JSON.stringify(over));
+    assert.equal(fake.mailsTo('pat@x.com').length, before); assert.equal(fake.doc('pledges/' + id).send_reminder_now, false);
+  }
+});
+await test('a reminder that failed to send can be tried again right away', async () => {
+  const id = await invoicedPledge(10);
+  const before = fake.mailsTo('pat@x.com').length;
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  fake.state.opts.fail.sendgrid = 500;
+  await call(paylinkQueue, { method: 'GET', headers: CRON });
+  fake.state.opts.fail.sendgrid = 0;
+  assert.equal(fake.doc('pledges/' + id).reminder_email_sent, false); assert.equal(fake.doc('pledges/' + id).reminder_count, 0);
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  const r = await call(paylinkQueue, { method: 'GET', headers: CRON });
+  assert.equal(r.body.reminded[0].ok, true); assert.equal(r.body.reminded[0].skipped, undefined);
+  assert.equal(fake.mailsTo('pat@x.com').length - before, 1); assert.equal(fake.doc('pledges/' + id).reminder_count, 1);
+});
+await test('if the database refuses writes, nothing is sent', async () => {
+  const id = await invoicedPledge(10);
+  const before = fake.mailsTo('pat@x.com').length;
+  fake.seed('pledges/' + id, Object.assign(fake.doc('pledges/' + id), { send_reminder_now: true }));
+  fake.state.opts.fail.firestore = 503;
+  await call(paylinkQueue, { method: 'GET', headers: CRON });
+  await call(paylinkQueue, { method: 'GET', headers: CRON });
+  fake.state.opts.fail.firestore = 0;
+  assert.equal(fake.mailsTo('pat@x.com').length, before);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

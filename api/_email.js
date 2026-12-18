@@ -269,7 +269,8 @@ export function buildPledgeEmail(pledge, targetName) {
 // per-made-throw pledges reach here (one-time donations are paid at donation time).
 // Rewritten from scratch 12/13 in our own words and layout (Adam: nothing like the GivingZone email
 // donors got in past years). A results card: his made throws, the math, one button.
-export function buildPayLinkEmail(pledge, targetName, link, makes) {
+export function buildPayLinkEmail(pledge, targetName, link, makes, opts = {}) {
+  const reminder = !!(opts && opts.reminder);
   const made = parseInt(makes, 10) || 0;
   const amount = dollars(pledge.amount_cents);
   // The donor chose to cover the card fee: show it as its own line so the total adds up (12/12)
@@ -292,7 +293,9 @@ export function buildPayLinkEmail(pledge, targetName, link, makes) {
   const line = (k, v, strong) => `<tr><td style="${cell};color:#555">${k}</td><td style="${cell};text-align:right;white-space:nowrap${strong ? ';font-weight:700;color:#222' : ''}">${v}</td></tr>`;
   const inner = `
     <p style="margin:0 0 14px;font-size:15px">${hi}</p>
-    <p style="color:#444;line-height:1.6;margin:0 0 18px;font-size:15px">Thank you for sponsoring <strong>${who}</strong> in the LM Aces Free Throw Fundraiser on Sunday, December 13. Here is how ${first} did at the line and what your pledge comes to.</p>
+    ${reminder
+    ? `<p style="color:#444;line-height:1.6;margin:0 0 18px;font-size:15px">Just a friendly reminder: your pledge for <strong>${who}</strong> in the LM Aces Free Throw Fundraiser on Sunday, December 13 is still open. Here is how ${first} did at the line and what your pledge comes to. If you have already paid, thank you, and you can ignore this email.</p>`
+    : `<p style="color:#444;line-height:1.6;margin:0 0 18px;font-size:15px">Thank you for sponsoring <strong>${who}</strong> in the LM Aces Free Throw Fundraiser on Sunday, December 13. Here is how ${first} did at the line and what your pledge comes to.</p>`}
     <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 20px">
       <tr>
         <td bgcolor="#f7f1f3" style="width:50%;background-color:#f7f1f3;background-image:linear-gradient(#f7f1f3,#f7f1f3);border-radius:10px 0 0 10px;padding:18px 10px;text-align:center">
@@ -315,7 +318,10 @@ export function buildPayLinkEmail(pledge, targetName, link, makes) {
     <div style="text-align:center;margin:0 0 12px"><a href="${href}" style="display:inline-block;${MAROON_BG};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 40px;border-radius:8px">Pay ${amount}</a></div>
     <p style="color:#888;font-size:12px;line-height:1.6;text-align:center;margin:0">Paying takes about a minute on a secure card page. Nothing is charged until you pay.<br>If the button does not open, copy this address into your browser:<br><span style="color:#840036;word-break:break-all">${href}</span></p>
     ${donTaxFooter(false)}`;
-  return { subject: `${player || 'Your player'} made ${made} free throws. Your total is ${amount}`, html: donShell('FREE THROW FUNDRAISER RESULTS', inner) };
+  const subject = `${player || 'Your player'} made ${made} free throws. Your total is ${amount}`;
+  return reminder
+    ? { subject: `Reminder: ${subject}`, html: donShell('FREE THROW FUNDRAISER REMINDER', inner) }
+    : { subject, html: donShell('FREE THROW FUNDRAISER RESULTS', inner) };
 }
 
 // 3) Sent once the donation is PAID — the donor's receipt.

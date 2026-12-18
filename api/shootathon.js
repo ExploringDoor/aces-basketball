@@ -26,7 +26,7 @@ import { SHOOTATHON, LIMITS, slugify, isSlug, intOrNull, computePledgeCents, ple
 import { clip, stripTags, validEmail } from './_clinic.js';
 import { verifyPayment, finalizeDonationPaid } from './_finalize.js';
 import { sendMail, buildPayLinkEmail, buildDonationRefundEmail, buildDonationReceiptEmail, emailConfigured } from './_email.js';
-import { SITE_TAG } from './_site.js';
+import { SITE_TAG, ownsRecord } from './_site.js';
 import { refundStripe, refundSquare } from './_refund.js';
 import { lockedOut, staffCodeName, isOwner } from './_staffauth.js';
 
@@ -273,7 +273,30 @@ export function sendOnePayLink(id) {
   return actionSendLinks({ headers: { 'x-forwarded-proto': 'https', host: 'www.aceshoops.com' } }, { id });
 }
 
-async function actionResend(req, b) {
+// A reminder for ONE pledge whose pay link already went out and is still unpaid (12/17, Adam said
+// yes to reminding the unpaid sponsors). Same email, amount and pay link as Resend, worded as a
+// reminder. For api/paylink-queue.js (a pledge marked send_reminder_now).
+// Claim before send: re-read the pledge, then clear the mark with a precondition on its updateTime,
+// so two overlapping cron runs can never both send. Only this fundraiser's Aces per throw pledges
+// that are still invoiced get one, and never twice in one day once one was actually sent.
+const REMINDER_GAP_MS = 20 * 3600 * 1000;
+export async function sendOneReminder(id) {
+  if (!safeId(id)) return { status: 400, body: { error: 'bad_id' } };
+  if (!emailConfigured()) return { status: 503, body: { error: 'email_not_configured' } };
+  const cur = await fsGetMeta(`pledges/${id}`);
+  if (!cur || !cur.doc) return { status: 404, body: { error: 'not_found' } };
+  const p = cur.doc;
+  if (p.send_reminder_now !== true) return { status: 200, body: { ok: true, skipped: 'not_marked' } };   // another run has it
+  const claim = await fsPatchVerified(`pledges/${id}`, { send_reminder_now: false, reminder_claimed_at: new Date().toISOString() }, 2, { ifUpdateTime: cur.updateTime });
+  if (!claim.ok) return { status: 409, body: { error: 'not_claimed' } };   // lost the race, or the write failed: send nothing
+  if (!ownsRecord(p) || p.event_id !== SHOOTATHON.eventId || p.kind !== 'per_shot') return { status: 400, body: { error: 'not_this_fundraiser' } };
+  if (p.status !== 'invoiced') return { status: 400, body: { error: 'not_invoiced' } };
+  if (p.reminder_email_sent === true && p.reminder_email_at && Date.now() - Date.parse(p.reminder_email_at) < REMINDER_GAP_MS) return { status: 200, body: { ok: true, skipped: 'recent_reminder' } };
+  return actionResend({ headers: { 'x-forwarded-proto': 'https', host: 'www.aceshoops.com' } }, { id }, { reminder: true });
+}
+
+async function actionResend(req, b, opts = {}) {
+  const reminder = !!(opts && opts.reminder);
   if (!safeId(b && b.id)) return { status: 400, body: { error: 'bad_id' } };
   if (!emailConfigured()) return { status: 503, body: { error: 'email_not_configured' } };
   const p = await fsGet(`pledges/${b.id}`);
@@ -293,9 +316,10 @@ async function actionResend(req, b) {
       if (p.stripe_session_id) await expireCheckout(p.stripe_session_id);
     }
   }
-  const { subject, html } = buildPayLinkEmail(p, targetName(event, tg), payLink(baseUrl(req), p.id), makes);
+  const { subject, html } = buildPayLinkEmail(p, targetName(event, tg), payLink(baseUrl(req), p.id), makes, { reminder });
   const ok = await sendMail({ to: p.donor_email, subject, html });
-  await fsPatch(`pledges/${b.id}`, { paylink_email_sent: !!ok, paylink_email_at: new Date().toISOString() });
+  if (reminder) await fsPatch(`pledges/${b.id}`, { reminder_email_sent: !!ok, reminder_email_at: new Date().toISOString(), reminder_count: (parseInt(p.reminder_count, 10) || 0) + (ok ? 1 : 0) });
+  else await fsPatch(`pledges/${b.id}`, { paylink_email_sent: !!ok, paylink_email_at: new Date().toISOString() });
   return { status: ok ? 200 : 502, body: ok ? { ok: true } : { error: 'send_failed' } };
 }
 
