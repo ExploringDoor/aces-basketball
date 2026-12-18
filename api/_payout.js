@@ -15,6 +15,8 @@
 // So a second payment on the same pledge, a payment whose pledge record lost its PaymentIntent, or a
 // payment the webhook never recorded is still counted, and listed for a look.
 // ⚠ The metadata has no event id: when a NEXT fundraiser starts, scope the search by date.
+//   Scoping it down lowers the payment count, which the handler refuses (count may never drop):
+//   reset `payments` in shootathon/_payout_aces by hand at the same time.
 //
 // Anything that can't be read exactly (a charge or fee not expanded, a currency other than USD,
 // fewer payments than last time) throws, so a short or wrong total is never written.
@@ -78,9 +80,9 @@ export function stripeSource(key, fetchImpl = fetch) {
     },
     get: (pi) => stripeGet(`/v1/payment_intents/${encodeURIComponent(pi)}?expand[]=latest_charge.balance_transaction`, key, fetchImpl),
     // What a dispute moved in the balance: the amount taken back plus the dispute fee (negative),
-    // and money returned if it was won (positive).
+    // and money returned if it was won (positive). balance_transactions always comes inline (not expandable).
     async disputeNet(pi) {
-      const d = await stripeGet(`/v1/disputes?payment_intent=${encodeURIComponent(pi)}&limit=100&expand[]=data.balance_transactions`, key, fetchImpl);
+      const d = await stripeGet(`/v1/disputes?payment_intent=${encodeURIComponent(pi)}&limit=100`, key, fetchImpl);
       if (!d || !Array.isArray(d.data)) throw new Error('stripe_disputes_bad_body');
       let net = 0;
       for (const dp of d.data) for (const bt of (dp.balance_transactions || [])) {
