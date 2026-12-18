@@ -8,9 +8,8 @@
 // Mont, Gallman all on the email"). The addresses live only in Vercel env (this repo is public).
 // Each person gets their own copy. Test sends (?asof=, ?send=1) still go to Adam only.
 //
-// Data: public/data/cl-alumni.json (the Alumni Tracker file), bundled with this function
-// (vercel.json includeFiles), so each deploy (the daily box score update pushes one) carries the
-// latest numbers.
+// Data: the Alumni Tracker, from Firestore (the server fills it in after every game, see
+// api/tracker-sync.js), else public/data/cl-alumni.json bundled with this function.
 //
 // Cron runs at 11:00 and 12:00 UTC on Mondays; only the run that lands at 7 AM Eastern sends
 // (one of them, whichever matches daylight saving time). Off season (no games last week or this
@@ -18,11 +17,10 @@
 //
 // Auth: Vercel cron sends `Authorization: Bearer <CRON_SECRET>`. An admin (x-admin-key) may call
 // GET ?preview=1 to see the email without sending, or ?send=1 to send it now.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { collegeWeekFor, buildCollegeWeeklyEmail, easternParts } from './_college.js';
+import { loadTracker } from './_tracker.js';
 
 const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$/i;
 /** Who gets the Monday email: Adam first, then (real send only) the coaches, no repeats. */
@@ -43,17 +41,16 @@ function ctEq(a, b) {
 const isCron = (req) => { const c = process.env.CRON_SECRET || ''; return !!c && ctEq(req.headers['authorization'] || '', `Bearer ${c}`); };
 const isAdmin = (req) => keyGate(req, req.headers['x-admin-key'], [process.env.ADMIN_PASSWORD]);
 
-// The bundled copy first; if the bundle doesn't have it, the copy the live site serves.
-const DATA_URL = process.env.TRACKER_DATA_URL || 'https://aces-basketball.vercel.app/data/cl-alumni.json';
-export async function loadPlayers() {
-  let raw;
-  try { raw = JSON.parse(readFileSync(join(process.cwd(), 'public', 'data', 'cl-alumni.json'), 'utf8')); }
-  catch (e) {
-    const r = await fetch(DATA_URL, { headers: { accept: 'application/json' } });
-    if (!r.ok) throw new Error('tracker data ' + r.status);
-    raw = await r.json();
+// The live tracker (Firestore, kept up to date by api/tracker-sync.js). If Firestore can't be read
+// (3 tries) this throws and no email goes out: the bundled copy is only the starting point and would
+// send last week's numbers. Only when the live copy doesn't exist yet is the bundled copy used.
+export async function loadPlayers(tries = 3) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try { return Object.values((await loadTracker({ strict: true })).data || {}); }
+    catch (e) { last = e; if (i < tries - 1) await new Promise((r) => setTimeout(r, 1500)); }
   }
-  return Object.values(raw || {});
+  throw last;
 }
 
 export default function handler(req, res) { return run(req, res, new Date()); }

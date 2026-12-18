@@ -31,6 +31,13 @@
     "api/college-weekly.js": {
       "includeFiles": "public/data/cl-alumni.json"
     },
+    "api/tracker.js": {
+      "includeFiles": "public/data/cl-alumni.json"
+    },
+    "api/tracker-sync.js": {
+      "maxDuration": 120,
+      "includeFiles": "public/data/cl-alumni.json"
+    },
     "api/pledge.js": {
       "includeFiles": "api/_pledge_fallback.json"
     },
@@ -96,6 +103,10 @@
     {
       "path": "/api/box-email",
       "schedule": "* * * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/tracker-sync",
+      "schedule": "*/20 * * 1,2,3,4,11,12 *"
     }
   ],
   "headers": [

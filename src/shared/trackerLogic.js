@@ -90,3 +90,13 @@ export function honorsOf(p) {
     .filter((h) => h && h.date && h.text)
     .sort((a, b) => b.date.localeCompare(a.date));
 }
+
+// The tracker data for the page and the home strip: the live copy the server keeps up to date
+// (/api/tracker, see api/tracker-sync.js), or the copy that shipped with the site if the live one
+// can't be reached.
+export function fetchTracker() {
+  const get = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+  return get("/api/tracker")
+    .then((d) => (d && typeof d === "object" && !Array.isArray(d) && Object.keys(d).length ? d : Promise.reject("empty")))
+    .catch(() => get("/data/cl-alumni.json"));
+}

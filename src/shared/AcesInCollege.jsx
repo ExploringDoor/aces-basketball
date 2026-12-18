@@ -1,10 +1,10 @@
 // Home page strip: "Aces in College". Lower Merion grads' box lines from the latest night
-// any of them played (within the last week), plus who plays tonight. Reads the same file as
-// the Alumni Tracker (public/data/cl-alumni.json), which is updated every morning. Hides itself
+// any of them played (within the last week), plus who plays tonight. Reads the same data as
+// the Alumni Tracker (/api/tracker), which the server fills in after every game. Hides itself
 // when there's nothing recent to show (off season).
 import { useEffect, useState } from "react";
 import { Avatar } from "./index";
-import { findReunions, reunionOpponents, gameBadges } from "./trackerLogic";
+import { findReunions, reunionOpponents, gameBadges, fetchTracker } from "./trackerLogic";
 
 const OSW = "'Oswald',sans-serif";
 const SANS = "'Source Sans 3',sans-serif";
@@ -31,8 +31,7 @@ export default function AcesInCollege({ goTo }) {
   const [players, setPlayers] = useState(null);
   useEffect(() => {
     let live = true;
-    fetch("/data/cl-alumni.json", { cache: "no-cache" })
-      .then((r) => (r.ok ? r.json() : null))
+    fetchTracker()
       .then((d) => { if (live && d) setPlayers(Object.values(d).filter(Boolean)); })
       .catch(() => {});
     return () => { live = false; };

@@ -2,12 +2,12 @@
 // Central League grads on this season's men's college rosters: who plays this week,
 // the latest box scores, season stats and each player's full schedule.
 //
-// Data: public/data/cl-alumni.json (one record per player, keyed by id). It is fetched at
-// runtime, so a daily update only changes that file. Every box line, result and link
-// comes from the college's official athletics site.
+// Data: one record per player, keyed by id, fetched at runtime from /api/tracker (the live copy
+// the server fills in after every game, api/tracker-sync.js), else public/data/cl-alumni.json.
+// Every box line, result and link comes from the college's official athletics site.
 import { useEffect, useMemo, useState } from "react";
 import { Spade, teamLogos, Avatar } from "../shared";
-import { findReunions, reunionOpponents, gameBadges, honorsOf } from "../shared/trackerLogic";
+import { findReunions, reunionOpponents, gameBadges, honorsOf, fetchTracker } from "../shared/trackerLogic";
 import TrackerTipForm from "../shared/TrackerTipForm";
 
 const OSW = "'Oswald',sans-serif";
@@ -16,8 +16,6 @@ const WIN = "#4ade80";
 const LOSS = "#f87171";
 const MUTED = "rgba(255,255,255,0.5)";
 const LINE = "1px solid rgba(255,255,255,0.07)";
-
-const DATA_URL = "/data/cl-alumni.json";
 
 // ── small helpers ─────────────────────────────────────────
 const gamesOf = (p) => (Array.isArray(p.games) ? p.games : []);
@@ -101,8 +99,7 @@ export default function AlumniTrackerPage() {
 
   useEffect(() => {
     let live = true;
-    fetch(DATA_URL, { cache: "no-cache" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    fetchTracker()
       .then((d) => {
         if (!live) return;
         const list = Object.entries(d || {}).map(([id, p]) => {
