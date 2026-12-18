@@ -1,4 +1,6 @@
-// Vercel Serverless Function — /api/booster-payout   (hourly cron, see vercel.json)
+// Vercel Serverless Function — /api/booster-payout. NOT on a schedule (Adam 12/17: "no need to have a live
+// tracker, just update when I ask"): it runs when someone marks shootathon/_payout_aces refresh_now: true
+// (api/paylink-queue.js picks that up within a minute), or when an admin calls this endpoint.
 // Keeps the running total of what Adam owes the boosters from the LM Aces Free Throw Fundraiser
 // (see _payout.js for the math). Writes it to shootathon/_payout_aces: the computed fields only, so
 // the hand kept `sent` list (what Adam has already sent Phil) is never touched.
@@ -29,12 +31,18 @@ const isAdmin = (req) => keyGate(req, req.headers['x-admin-key'], [process.env.A
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (!isCron(req) && !(await isAdmin(req))) return res.status(401).json({ error: 'unauthorized' });
+  const r = await runPayout();
+  return res.status(r.status).json(r.body);
+}
+
+// One update of the totals. Returns { status, body } (body = totals only, never donor details).
+export async function runPayout() {
   const key = process.env.STRIPE_SECRET_KEY || '';
-  if (!key) return res.status(503).json({ error: 'stripe_not_configured' });
+  if (!key) return { status: 503, body: { error: 'stripe_not_configured' } };
   const now = new Date().toISOString();
   const stop = async (why) => {
     try { await fsPatchVerified(PAYOUT_PATH, { last_error: String(why).slice(0, 200), last_try_at: now }); } catch (e) { /* nothing more to do */ }
-    return res.status(200).json({ ok: false, error: 'not_updated' });
+    return { status: 200, body: { ok: false, error: 'not_updated' } };
   };
 
   // 1) What is there now (the `sent` list and last run's count). A failed read stops everything.
@@ -55,6 +63,6 @@ export default async function handler(req, res) {
   // 3) Save the computed fields only.
   const fields = Object.assign({}, totals, { sent_total_cents: sent, owed_cents: totals.net_cents - sent, computed_at: now, last_try_at: now, last_error: '' });
   const w = await fsPatchVerified(PAYOUT_PATH, fields);
-  if (!w.ok) return res.status(200).json({ ok: false, error: 'save_failed' });
-  return res.status(200).json({ ok: true, charged_cents: totals.charged_cents, fee_cents: totals.fee_cents, refunded_cents: totals.refunded_cents, net_cents: totals.net_cents, owed_cents: fields.owed_cents, payments: totals.payments, notes: totals.notes.length });
+  if (!w.ok) return { status: 200, body: { ok: false, error: 'save_failed' } };
+  return { status: 200, body: { ok: true, charged_cents: totals.charged_cents, fee_cents: totals.fee_cents, refunded_cents: totals.refunded_cents, net_cents: totals.net_cents, owed_cents: fields.owed_cents, payments: totals.payments, notes: totals.notes.length } };
 }

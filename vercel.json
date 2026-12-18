@@ -96,10 +96,6 @@
     {
       "path": "/api/box-email",
       "schedule": "* * * 1,2,3,11,12 *"
-    },
-    {
-      "path": "/api/booster-payout",
-      "schedule": "7 * * * *"
     }
   ],
   "headers": [

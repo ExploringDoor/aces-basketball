@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as fake from './_fake.js';
 import { computePayout, moneyPledges, readPI, stripeSource, sentTotal, SEARCH_QUERY } from '../api/_payout.js';
 import handler from '../api/booster-payout.js';
+import paylinkQueue from '../api/paylink-queue.js';
 
 fake.install();
 let pass = 0, fail = 0;
@@ -116,6 +117,32 @@ await test('if the payout doc cannot be read, nothing is written', async () => {
   const res = mockRes(); await handler({ method: 'GET', headers: CRON, query: {} }, res);
   fake.state.opts.fail.firestore = 0;
   assert.equal(res.body.ok, false); assert.equal(fake.doc('shootathon/_payout_aces').owed_cents, 0);
+});
+
+await test('no hourly schedule: vercel.json has no booster-payout cron', async () => {
+  const v = JSON.parse((await import('node:fs')).readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.ok(!v.crons.some((c) => c.path === '/api/booster-payout'));
+});
+await test('the minute queue leaves the payout alone unless asked', async () => {
+  fake.reset();
+  fake.seed('shootathon/_payout_aces', { net_cents: 123, payments: 1, refresh_now: false });
+  const res = mockRes(); await paylinkQueue({ method: 'GET', headers: CRON, query: {} }, res);
+  assert.equal(res.body.payout, undefined);
+  assert.equal(fake.calls({ host: 'api.stripe.com' }).length, 0);
+  const d = fake.doc('shootathon/_payout_aces'); assert.equal(d.net_cents, 123); assert.equal(d.last_error, undefined);
+});
+await test('asked once (refresh_now), the queue runs it once and clears the ask', async () => {
+  fake.reset();
+  fake.seed('shootathon/_payout_aces', { net_cents: 123, payments: 1, refresh_now: true, sent: [{ cents: 50 }] });
+  fake.seed('pledges/a', P('a', { amount_paid_cents: 5000 }));
+  const res = mockRes(); await paylinkQueue({ method: 'GET', headers: CRON, query: {} }, res);
+  assert.ok(res.body.payout);                                   // it ran (the fake Stripe has no search, so it stops safely)
+  const d = fake.doc('shootathon/_payout_aces');
+  assert.equal(d.refresh_now, false); assert.ok(d.refresh_claimed_at); assert.ok(d.last_error);
+  assert.equal(d.net_cents, 123); assert.equal(d.sent.length, 1);  // last good totals + sent kept
+  const before = fake.calls({ host: 'api.stripe.com' }).length;
+  await paylinkQueue({ method: 'GET', headers: CRON, query: {} }, mockRes());
+  assert.equal(fake.calls({ host: 'api.stripe.com' }).length, before, 'not run again');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

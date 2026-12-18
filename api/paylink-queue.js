@@ -4,7 +4,10 @@
 // (sendOnePayLink = the admin "Send just this pay link" code) and clears the mark. Donors can't set
 // it: pledges are admin only in firestore.rules. Nothing marked = two small queries.
 // send_reminder_now works the same way for a pledge already sent and still unpaid (12/17).
-import { fsQuery, fsPatch } from './_firestore.js';
+// shootathon/_payout_aces refresh_now: true updates the booster payout totals once (12/17).
+import { fsQuery, fsPatch, fsGetMeta, fsPatchVerified } from './_firestore.js';
+import { runPayout } from './booster-payout.js';
+import { PAYOUT_PATH } from './_payout.js';
 import { sendOnePayLink, sendOneReminder } from './shootathon.js';
 
 function ctEq(a, b) {
@@ -40,5 +43,15 @@ export default async function handler(req, res) {
       reminded.push({ id: p.id, status: r.status, ok: !!(r.body && r.body.ok), skipped: (r.body && r.body.skipped) || undefined, error: (r.body && r.body.error) || undefined });
     } catch (e) { reminded.push({ id: p.id, error: true }); }
   }
-  return res.status(200).json({ ok: true, sent: out, reminded });
+  // Booster payout totals, only when asked (12/17): someone with database access marks
+  // shootathon/_payout_aces refresh_now: true. Claimed first so it runs once.
+  let payout;
+  try {
+    const m = await fsGetMeta(PAYOUT_PATH);
+    if (m && m.doc && m.doc.refresh_now === true) {
+      const c = await fsPatchVerified(PAYOUT_PATH, { refresh_now: false, refresh_claimed_at: new Date().toISOString() }, 2, { ifUpdateTime: m.updateTime });
+      if (c.ok) payout = (await runPayout()).body;
+    }
+  } catch (e) { payout = { ok: false }; }
+  return res.status(200).json({ ok: true, sent: out, reminded, payout });
 }
