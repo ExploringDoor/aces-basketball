@@ -1,40 +1,94 @@
 // What Adam owes the boosters from the LM Aces Free Throw Fundraiser (12/17, Adam: "keep track of
 // how much total I am going to have to send to Phil ... with all totals correct (fees taken out)").
 //
-// Every fundraiser payment went through Stripe. For each one we ask Stripe itself what was really
-// charged, refunded and kept as the card fee, so the totals match the Stripe account to the cent:
+// Every fundraiser payment went through Stripe, so the totals come from Stripe itself, to the cent:
 //   charged   what donors paid by card (including any card fee they chose to cover)
-//   fee       Stripe's actual fees on those charges (Stripe keeps the fee even when it refunds)
+//   fee       Stripe's actual fee on each charge (Stripe keeps it even when it refunds)
 //   refunded  money given back to donors
-//   net       charged - fee - refunded = what belongs to the boosters
+//   disputes  money Stripe took back for a card dispute, plus its dispute fee (a negative number)
+//   net       charged - fee - refunded + disputes = what belongs to the boosters
 // `sent` is a list kept by hand of what Adam has already sent; owed = net - what was sent.
+//
+// Which payments: every PaymentIntent Stripe has with metadata site 'aces' + kind 'donation' (every
+// Aces donation checkout has set that since 11/4; the first fundraiser payment was 11/6), PLUS the
+// PaymentIntent on every paid pledge (Stripe's search can lag a minute behind). Counted once each.
+// So a second payment on the same pledge, a payment whose pledge record lost its PaymentIntent, or a
+// payment the webhook never recorded is still counted, and listed for a look.
+// ⚠ The metadata has no event id: when a NEXT fundraiser starts, scope the search by date.
+//
+// Anything that can't be read exactly (a charge or fee not expanded, a currency other than USD,
+// fewer payments than last time) throws, so a short or wrong total is never written.
 
 import { SHOOTATHON } from './_shootathon.js';
 import { ownsRecord } from './_site.js';
 
 export const PAYOUT_PATH = 'shootathon/_payout_aces';
+export const SEARCH_QUERY = "metadata['site']:'aces' AND metadata['kind']:'donation'";
 
-// The pledges that took money: this fundraiser's Aces pledges with a Stripe payment, whatever their
-// status now (a paid gift later refunded or removed still went through Stripe and still had a fee).
+// The pledges that took money through Stripe: this fundraiser's Aces pledges with a PaymentIntent and
+// a payment, whatever their status now (refunded or removed later still went through Stripe).
 export function moneyPledges(pledges) {
   return (pledges || []).filter((p) => p && ownsRecord(p) && p.event_id === SHOOTATHON.eventId
     && p.stripe_payment_intent && (p.paid_at || (p.amount_paid_cents || 0) > 0));
 }
+// Paid online through Stripe but the record has no PaymentIntent: the search should still find the
+// money; listed so someone looks.
+export function paidWithoutPI(pledges) {
+  return (pledges || []).filter((p) => p && ownsRecord(p) && p.event_id === SHOOTATHON.eventId && !p.offline
+    && p.status === 'paid' && (p.payment_provider || 'stripe') === 'stripe' && !p.stripe_payment_intent).map((p) => p.id);
+}
 
-// One payment as Stripe sees it.
-export async function stripeCharge(pi, key, fetchImpl = fetch) {
-  const r = await fetchImpl(`https://api.stripe.com/v1/payment_intents/${encodeURIComponent(pi)}?expand[]=latest_charge.balance_transaction`,
-    { headers: { Authorization: `Bearer ${key}` } });
+// One PaymentIntent (as Stripe returns it, latest_charge.balance_transaction expanded) -> numbers.
+// Throws on anything that isn't exact.
+export function readPI(pi) {
+  if (!pi || !pi.id) throw new Error('stripe_bad_payment');
+  if (pi.status !== 'succeeded') return { id: pi.id, ok: false, status: pi.status || '', pledge_id: (pi.metadata && pi.metadata.pledge_id) || '' };
+  const ch = pi.latest_charge;
+  if (!ch || typeof ch !== 'object') throw new Error('stripe_charge_not_expanded_' + pi.id);
+  const bt = ch.balance_transaction;
+  if (!bt || typeof bt !== 'object') throw new Error('stripe_fee_not_ready_' + pi.id);
+  if (String(ch.currency || pi.currency || '').toLowerCase() !== 'usd' || String(bt.currency || '').toLowerCase() !== 'usd') throw new Error('stripe_not_usd_' + pi.id);
+  const n = (v) => (Number.isInteger(v) && v >= 0 ? v : (() => { throw new Error('stripe_bad_number_' + pi.id); })());
+  return { id: pi.id, ok: true, charged: n(ch.amount_captured), refunded: n(ch.amount_refunded), fee: n(bt.fee), disputed: !!ch.disputed, pledge_id: (pi.metadata && pi.metadata.pledge_id) || '' };
+}
+
+async function stripeGet(path, key, fetchImpl) {
+  const r = await fetchImpl('https://api.stripe.com' + path, { headers: { Authorization: `Bearer ${key}` } });
   if (!r.ok) throw new Error('stripe_' + r.status);
-  const d = await r.json();
-  const ch = (d && typeof d.latest_charge === 'object' && d.latest_charge) || {};
-  const bt = (typeof ch.balance_transaction === 'object' && ch.balance_transaction) || null;
+  return r.json();
+}
+// The real Stripe calls, for the handler. Tests pass their own.
+export function stripeSource(key, fetchImpl = fetch) {
   return {
-    status: d.status || '',
-    charged: ch.amount_captured || 0,
-    refunded: ch.amount_refunded || 0,
-    fee: bt ? (bt.fee || 0) : null,   // null = Stripe has not settled the fee yet
-    disputed: !!ch.disputed,
+    async search() {
+      const out = [];
+      let page = '';
+      for (let i = 0; i < 60; i++) {
+        const qs = new URLSearchParams({ query: SEARCH_QUERY, limit: '100' });
+        qs.append('expand[]', 'data.latest_charge.balance_transaction');
+        if (page) qs.set('page', page);
+        const d = await stripeGet('/v1/payment_intents/search?' + qs.toString(), key, fetchImpl);
+        if (!d || !Array.isArray(d.data)) throw new Error('stripe_search_bad_body');
+        out.push(...d.data);
+        if (!d.has_more) return out;
+        page = d.next_page || '';
+        if (!page) throw new Error('stripe_search_no_next_page');
+      }
+      throw new Error('stripe_search_too_many_pages');
+    },
+    get: (pi) => stripeGet(`/v1/payment_intents/${encodeURIComponent(pi)}?expand[]=latest_charge.balance_transaction`, key, fetchImpl),
+    // What a dispute moved in the balance: the amount taken back plus the dispute fee (negative),
+    // and money returned if it was won (positive).
+    async disputeNet(pi) {
+      const d = await stripeGet(`/v1/disputes?payment_intent=${encodeURIComponent(pi)}&limit=100&expand[]=data.balance_transactions`, key, fetchImpl);
+      if (!d || !Array.isArray(d.data)) throw new Error('stripe_disputes_bad_body');
+      let net = 0;
+      for (const dp of d.data) for (const bt of (dp.balance_transactions || [])) {
+        if (!bt || typeof bt !== 'object' || !Number.isInteger(bt.net)) throw new Error('stripe_dispute_not_expanded');
+        net += bt.net;
+      }
+      return net;
+    },
   };
 }
 
@@ -46,29 +100,51 @@ async function mapLimit(items, n, fn) {
   return out;
 }
 
-// The totals. getCharge(pi) -> stripeCharge's shape. Throws if any payment can't be read, so a
-// Stripe hiccup never writes a total that is short.
-export async function computePayout(pledges, getCharge, concurrency = 8) {
-  const list = moneyPledges(pledges);
-  const rows = await mapLimit(list, concurrency, async (p) => ({ p, s: await getCharge(p.stripe_payment_intent) }));
-  let charged = 0, fee = 0, refunded = 0, covered = 0, payments = 0;
-  const waiting = [], disputed = [], mismatched = [];
-  for (const { p, s } of rows) {
-    if (s.status !== 'succeeded' || !s.charged) { mismatched.push({ id: p.id, why: 'stripe_' + (s.status || 'no_charge') }); continue; }
-    payments++;
-    charged += s.charged;
-    refunded += s.refunded;
-    if (s.fee == null) waiting.push(p.id); else fee += s.fee;
-    if (s.disputed) disputed.push({ id: p.id, cents: s.charged });
-    if (p.cover_fee && p.fee_cents) covered += p.fee_cents;
-    const paidHere = p.amount_paid_cents || p.amount_cents || 0;
-    if (paidHere !== s.charged) mismatched.push({ id: p.id, why: 'amount', ours: paidHere, stripe: s.charged });
-    if ((p.amount_refunded_cents || 0) !== s.refunded) mismatched.push({ id: p.id, why: 'refund', ours: p.amount_refunded_cents || 0, stripe: s.refunded });
+// The totals. src = { search(), get(pi), disputeNet(pi) } (see stripeSource). Throws rather than
+// return anything short.
+export async function computePayout(pledges, src, concurrency = 6) {
+  const mine = moneyPledges(pledges);
+  const byPI = new Map();
+  for (const raw of await src.search()) { const r = readPI(raw); byPI.set(r.id, r); }
+  const missing = [...new Set(mine.map((p) => p.stripe_payment_intent))].filter((pi) => !byPI.has(pi));
+  for (const r of await mapLimit(missing, concurrency, async (pi) => readPI(await src.get(pi)))) byPI.set(r.id, r);
+
+  let charged = 0, fee = 0, refunded = 0, disputes = 0, payments = 0;
+  const disputed = [], notes = [];
+  const ok = [...byPI.values()].filter((r) => r.ok && r.charged > 0);
+  for (const r of ok) { payments++; charged += r.charged; refunded += r.refunded; fee += r.fee; }
+  for (const r of ok.filter((x) => x.disputed)) { const d = await src.disputeNet(r.id); disputes += d; disputed.push({ pi: r.id, pledge: r.pledge_id, cents: d }); }
+  if (!payments) throw new Error('no_payments_found');
+
+  // Things worth a look (all already counted correctly above).
+  const pledgeByPI = new Map(mine.map((p) => [p.stripe_payment_intent, p]));
+  for (const p of mine) {
+    const r = byPI.get(p.stripe_payment_intent);
+    if (!r || !r.ok) { notes.push({ pledge: p.id, why: 'pledge_paid_but_stripe_' + ((r && r.status) || 'missing') }); continue; }
+    const ours = p.amount_paid_cents || p.amount_cents || 0;
+    if (ours !== r.charged) notes.push({ pledge: p.id, why: 'amount', ours, stripe: r.charged });
+    if ((p.amount_refunded_cents || 0) !== r.refunded) notes.push({ pledge: p.id, why: 'refund', ours: p.amount_refunded_cents || 0, stripe: r.refunded });
   }
+  for (const r of ok) if (!pledgeByPI.has(r.id)) notes.push({ pledge: r.pledge_id, pi: r.id, why: 'stripe_payment_not_on_pledge', stripe: r.charged });
+  for (const id of paidWithoutPI(pledges)) notes.push({ pledge: id, why: 'paid_without_payment_intent' });
+  const covered = mine.filter((p) => p.cover_fee && p.fee_cents && p.status !== 'refunded').reduce((a, p) => a + p.fee_cents, 0);
+
   return {
-    charged_cents: charged, fee_cents: fee, refunded_cents: refunded, net_cents: charged - fee - refunded,
-    payments, donor_covered_cents: covered, fee_waiting: waiting, disputed, mismatched,
+    charged_cents: charged, fee_cents: fee, refunded_cents: refunded, disputes_cents: disputes,
+    net_cents: charged - fee - refunded + disputes, payments, donor_covered_cents: covered, disputed, notes,
   };
 }
 
-export const sentTotal = (doc) => ((doc && Array.isArray(doc.sent)) ? doc.sent : []).reduce((a, x) => a + (parseInt(x && x.cents, 10) || 0), 0);
+// What Adam has sent so far. Each entry needs whole cents as a positive integer; anything else is
+// refused (a typed "$1,000" must never quietly count as 0).
+export function sentTotal(doc) {
+  const list = (doc && doc.sent) == null ? [] : doc.sent;
+  if (!Array.isArray(list)) throw new Error('sent_not_a_list');
+  let t = 0;
+  for (const x of list) {
+    const c = x && x.cents;
+    if (!Number.isInteger(c) || c <= 0) throw new Error('sent_entry_bad_cents');
+    t += c;
+  }
+  return t;
+}

@@ -1,16 +1,20 @@
 // Vercel Serverless Function — /api/booster-payout   (hourly cron, see vercel.json)
 // Keeps the running total of what Adam owes the boosters from the LM Aces Free Throw Fundraiser
 // (see _payout.js for the math). Writes it to shootathon/_payout_aces: the computed fields only, so
-// the hand kept `sent` list (what Adam has already sent Phil) is never touched. A run that can't read
-// every payment from Stripe keeps the last good totals and records the error instead.
+// the hand kept `sent` list (what Adam has already sent Phil) is never touched.
+//
+// It writes NOTHING new unless every number is sure: the payout doc must read cleanly (so `sent` is
+// known), every `sent` entry must be whole cents, every payment must read from Stripe, and the count
+// of payments may never drop below the last run's (a refunded payment still counts as a payment).
+// Otherwise it keeps the last good totals and records last_error.
 //
 // Auth: Vercel cron sends `Authorization: Bearer <CRON_SECRET>`; an admin may also call it with the
 // x-admin-key header. The reply is totals only, never donor details.
 
-import { fsGet, fsPatchVerified, fsQueryStrict } from './_firestore.js';
+import { fsGetMeta, fsPatchVerified, fsQueryStrict } from './_firestore.js';
 import { SHOOTATHON } from './_shootathon.js';
 import { keyGate } from './_staffauth.js';
-import { PAYOUT_PATH, computePayout, stripeCharge, sentTotal } from './_payout.js';
+import { PAYOUT_PATH, computePayout, stripeSource, sentTotal } from './_payout.js';
 
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
@@ -28,19 +32,29 @@ export default async function handler(req, res) {
   const key = process.env.STRIPE_SECRET_KEY || '';
   if (!key) return res.status(503).json({ error: 'stripe_not_configured' });
   const now = new Date().toISOString();
+  const stop = async (why) => {
+    try { await fsPatchVerified(PAYOUT_PATH, { last_error: String(why).slice(0, 200), last_try_at: now }); } catch (e) { /* nothing more to do */ }
+    return res.status(200).json({ ok: false, error: 'not_updated' });
+  };
+
+  // 1) What is there now (the `sent` list and last run's count). A failed read stops everything.
+  let prev = null;
+  try { const m = await fsGetMeta(PAYOUT_PATH); prev = m ? m.doc : null; } catch (e) { return stop('payout_doc_read_failed'); }
+  let sent;
+  try { sent = sentTotal(prev); } catch (e) { return stop(e.message); }
+
+  // 2) The totals, all from Stripe.
   let totals;
   try {
     const pledges = await fsQueryStrict('pledges', 'event_id', 'EQUAL', SHOOTATHON.eventId);
-    totals = await computePayout(pledges, (pi) => stripeCharge(pi, key));
-  } catch (e) {
-    await fsPatchVerified(PAYOUT_PATH, { last_error: String((e && e.message) || e).slice(0, 200), last_try_at: now });
-    return res.status(200).json({ ok: false, error: 'not_updated' });
-  }
-  let doc = null;
-  try { doc = await fsGet(PAYOUT_PATH); } catch (e) { doc = null; }
-  const sent = sentTotal(doc);
+    totals = await computePayout(pledges, stripeSource(key));
+  } catch (e) { return stop((e && e.message) || e); }
+  const prevCount = prev && Number.isInteger(prev.payments) ? prev.payments : 0;
+  if (totals.payments < prevCount) return stop(`fewer_payments_than_last_run_${totals.payments}_${prevCount}`);
+
+  // 3) Save the computed fields only.
   const fields = Object.assign({}, totals, { sent_total_cents: sent, owed_cents: totals.net_cents - sent, computed_at: now, last_try_at: now, last_error: '' });
   const w = await fsPatchVerified(PAYOUT_PATH, fields);
   if (!w.ok) return res.status(200).json({ ok: false, error: 'save_failed' });
-  return res.status(200).json({ ok: true, charged_cents: totals.charged_cents, fee_cents: totals.fee_cents, refunded_cents: totals.refunded_cents, net_cents: totals.net_cents, owed_cents: fields.owed_cents, payments: totals.payments });
+  return res.status(200).json({ ok: true, charged_cents: totals.charged_cents, fee_cents: totals.fee_cents, refunded_cents: totals.refunded_cents, net_cents: totals.net_cents, owed_cents: fields.owed_cents, payments: totals.payments, notes: totals.notes.length });
 }
