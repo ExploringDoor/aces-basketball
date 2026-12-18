@@ -42,6 +42,7 @@ import ScoresPage         from "./pages/ScoresPage";
 import ScoutingPage       from "./pages/ScoutingPage";
 import PracticePage       from "./pages/PracticePage";
 import NewsletterPage     from "./pages/NewsletterPage";
+import PhoenixPage        from "./pages/PhoenixPage";
 
 const PAGES = {
   home: null, news: NewsPage, clinics: FallClinicsPage, store: StorePage, flyers: FlyerPage, standings: StandingsPage, history: HistoryPage, thousand: ThousandClubPage,
@@ -55,6 +56,7 @@ const PAGES = {
   scouting: ScoutingPage, // coach tool, not in the menu: who scouts whom, and the opponent reports
   practice: PracticePage, // coach tool, not in the menu: practice plans built from the drill library
   newsletter: NewsletterPage, // admin tool, not in the menu: write and send the Aces Newsletter to the families
+  phoenix: PhoenixPage, // team trip page, not in the menu: players and parents open it with one shared family code
 };
 
 // Menu ids that open a standalone page instead of an in-app page.

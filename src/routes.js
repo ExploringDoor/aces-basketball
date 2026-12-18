@@ -56,6 +56,7 @@ export const routes = {
   scouting:      { title: "Scouting", description: "Coach tool.", private: true },
   practice:      { title: "Practice Plans", description: "Coach tool.", private: true },
   newsletter:    { title: "Newsletter Admin", description: "Admin tool.", private: true },
+  phoenix:       { title: "Phoenix Trip", description: "Team trip page for Aces players and families.", private: true }, // shared family code, details from /api/trip
 };
 
 // Own-property checks, so an address like /constructor is just "not found".

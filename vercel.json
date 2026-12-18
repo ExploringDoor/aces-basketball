@@ -168,7 +168,7 @@
       "permanent": false
     },
     {
-      "source": "/:page(news|clinics|store|standings|history|thousand|schedule|story|championships|banners|rivalry|headtohead|seasons|scrapbook|nextlevel|tracker|numbers|league|alumni|coaching|roster|records|photos|videos|kobe|social|hof|support|youth|academics|sponsors|flyers|scores|scouting|practice|newsletter)/",
+      "source": "/:page(news|clinics|store|standings|history|thousand|schedule|story|championships|banners|rivalry|headtohead|seasons|scrapbook|nextlevel|tracker|numbers|league|alumni|coaching|roster|records|photos|videos|kobe|social|hof|support|youth|academics|sponsors|flyers|scores|scouting|practice|newsletter|phoenix)/",
       "destination": "/:page",
       "permanent": true
     },
@@ -205,7 +205,7 @@
   ],
   "rewrites": [
     {
-      "source": "/:page(news|clinics|store|standings|history|thousand|schedule|story|championships|banners|rivalry|headtohead|seasons|scrapbook|nextlevel|tracker|numbers|league|alumni|coaching|roster|records|photos|videos|kobe|social|hof|support|youth|academics|sponsors|flyers|scores|scouting|practice|newsletter)",
+      "source": "/:page(news|clinics|store|standings|history|thousand|schedule|story|championships|banners|rivalry|headtohead|seasons|scrapbook|nextlevel|tracker|numbers|league|alumni|coaching|roster|records|photos|videos|kobe|social|hof|support|youth|academics|sponsors|flyers|scores|scouting|practice|newsletter|phoenix)",
       "destination": "/:page.html"
     },
     {
