@@ -24,6 +24,7 @@ import { easternParts } from './_college.js';
 import {
   TRACKER_PATH, SYNC_PATH, bundledTracker, parseSchedule, parseBox, ourTeam, findPlayer, boxScores,
   resultString, seasonLine, seasonStartYear, oppSimilarity, oppAcronym, unsafeChange, gameDone, STAT_KEYS, PLACEHOLDER, lineLooksRight,
+  totalsLookRight,
 } from './_tracker.js';
 
 export const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
@@ -112,13 +113,10 @@ export function planRun(data, tries, statsDue, nowMs) {
 }
 
 // The schedule row for one of our games. The only row on that day counts when its opponent looks
-// like ours (name, initials like "TCNJ", a tournament placeholder) or at least the home/away side agrees.
-const pickRow = (rows, opp, site) => {
-  if (rows.length === 1) {
-    const r = rows[0];
-    const alike = oppSimilarity(r.opp, opp) >= 0.5 || oppAcronym(opp, r.opp) || oppAcronym(r.opp, opp) || PLACEHOLDER.test(String(opp || '')) || PLACEHOLDER.test(r.opp);
-    return alike || (site && r.site === site) ? r : null;
-  }
+// like ours (name, initials like "TCNJ", a tournament placeholder); see syncCollege for the rest.
+const alikeOpp = (r, opp) => oppSimilarity(r.opp, opp) >= 0.5 || oppAcronym(opp, r.opp) || oppAcronym(r.opp, opp) || PLACEHOLDER.test(String(opp || '')) || PLACEHOLDER.test(r.opp);
+const pickRow = (rows, opp) => {
+  if (rows.length === 1) return alikeOpp(rows[0], opp) ? rows[0] : null;
   const scored = rows.map((r) => ({ r, s: oppSimilarity(r.opp, opp) })).sort((a, b) => b.s - a.s);
   return scored.length && scored[0].s >= 0.5 && (scored.length < 2 || scored[0].s > scored[1].s) ? scored[0].r : null;
 };
@@ -140,22 +138,27 @@ export async function syncCollege(data, gr, ctx) {
     if (fetches++) await sleep(ctx.pauseMs ?? PAUSE_MS);
     try { return await ctx.fetchPage(url); } catch (e) { return { status: 0, text: '', error: String(e && e.message || e) }; }
   };
-  const sp = await get(gr.url);
-  ctx.hosts[host] = { at: new Date(ctx.nowMs).toISOString(), status: sp ? sp.status : 'skipped' };
-  if (unreadable(sp)) {
+  // A stats page owed with no game to look for: no need for the schedule.
+  const statsOnly = !gr.games.length;
+  const countStats = () => { for (const pid of gr.stats) { const n = (ctx.statsDue[pid] || 0) + 1; if (n > STATS_TRIES) delete ctx.statsDue[pid]; else ctx.statsDue[pid] = n; } };
+  const sp = statsOnly ? null : await get(gr.url);
+  if (!statsOnly) ctx.hosts[host] = { at: new Date(ctx.nowMs).toISOString(), status: sp ? sp.status : 'skipped' };
+  if (!statsOnly && unreadable(sp)) {
     gr.games.forEach(bump);
+    countStats();
     ctx.log.push(`${college}: schedule not readable (${sp ? sp.status : 'out of time'})`);
     return { changed };
   }
   const startYear = seasonStartYear(data[pids[0]].games);
-  const sched = parseSchedule(sp.text, gr.url, startYear);
+  const sched = statsOnly ? { kind: 'none', rows: [] } : parseSchedule(sp.text, gr.url, startYear);
   if (!sched) {
     gr.games.forEach(bump);
+    countStats();
     ctx.log.push(`${college}: schedule page not understood`);
     ctx.needs[college] = [`The ${college} schedule page changed and could not be read.`];
     return { changed };
   }
-  ctx.hosts[host].kind = sched.kind;
+  if (!statsOnly) ctx.hosts[host].kind = sched.kind;
   // Box score links must stay on the college's own site (a page can't send the server elsewhere).
   const sameSite = (u) => { try { return new URL(u).host === host && /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
   const rows = sched.rows.filter((r) => !r.other).map((r) => (r.box && !sameSite(r.box) ? { ...r, box: '' } : r));
@@ -176,7 +179,7 @@ export async function syncCollege(data, gr, ctx) {
     const others = p.games.filter((x, j) => j !== item.idx && x.date === g.date);
     const sameDayAll = rows.filter((r) => r.date === g.date);
     const sameDay = sameDayAll.filter((r) => !used.has(r) && !others.some((x) => oppSimilarity(x.opp, r.opp) >= 1));
-    let row = pickRow(sameDay, g.opp, g.site);
+    let row = pickRow(sameDay, g.opp);
     if (!row && sameDayAll.length && !sameDay.length && others.length && !g.result && PLACEHOLDER.test(String(g.opp || ''))) {
       // Two placeholders that day ("Consolation Game", "Championship Game") and one game played.
       remove.add(g);
@@ -185,7 +188,8 @@ export async function syncCollege(data, gr, ctx) {
       changed = true;
       continue;
     }
-    if (!row && !sameDayAll.length) {
+    if (!row) {
+      // Moved: his opponent shows up on a date he has no game, and nothing like it on his date.
       const ours = new Set(p.games.map((x) => x.date));
       const moved = rows.filter((r) => !ours.has(r.date) && !used.has(r) && !r.exhibition && oppSimilarity(r.opp, g.opp) >= 1);
       if (moved.length === 1) {
@@ -200,13 +204,27 @@ export async function syncCollege(data, gr, ctx) {
         changed = true;
         if (readyAt(g) > ctx.nowMs) continue;
         row = m;
+      } else if (!moved.length && sameDay.length === 1 && sameDay[0].site && sameDay[0].site === g.site && sameDay[0].opp) {
+        // One game that day on the same side under another name ("WashU" / "Washington University
+        // in St. Louis", or a replacement opponent): it's his game that day, under the college's name.
+        row = sameDay[0];
+        const ng = { ...g, opp: row.opp.replace(/^(#\d+|No\.\s*\d+)\s+/i, '').trim() };
+        if (!g.result && !g.box && !g.url && ng.opp !== g.opp) {
+          ctx.log.push(`${p.name}: ${g.date} opponent ${g.opp} is ${ng.opp} on the ${college} schedule`);
+          p.games[item.idx] = ng; g = ng;
+          delete ctx.tries[item.key];
+          item.key = gameKey(item.pid, g);
+          changed = true;
+        }
       }
     }
     if (!row) {
       bump(item);
-      needs.push(sameDay.length
-        ? `${p.name}: two games on ${g.date} on the ${college} schedule, not sure which is vs ${g.opp}.`
-        : `${p.name}: no game on ${g.date} vs ${g.opp} on the ${college} schedule (moved or canceled?).`);
+      needs.push(sameDayAll.length > 1
+        ? `${p.name}: ${sameDayAll.length} games on ${g.date} on the ${college} schedule, not sure which is vs ${g.opp}.`
+        : sameDayAll.length
+          ? `${p.name}: the ${college} schedule has ${sameDayAll[0].opp} on ${g.date}, not ${g.opp}.`
+          : `${p.name}: no game on ${g.date} vs ${g.opp} on the ${college} schedule (moved or canceled?).`);
       continue;
     }
     used.add(row);
@@ -256,9 +274,12 @@ export async function syncCollege(data, gr, ctx) {
     const ng = {};
     for (const [k, v] of Object.entries(g)) if (k !== 'time' && k !== 'result' && k !== 'box' && k !== 'url') ng[k] = v;
     if (!ng.site && row.site) ng.site = row.site;
-    ng.result = g.result || result;
+    // A result saved before the box score was readable can still gain its "OT" (same W/L and score).
+    const core = (x) => String(x || '').split(' ').slice(0, 2).join(' ');
+    ng.result = g.result && core(g.result) !== core(result) ? g.result : (box || !g.result ? result : g.result);
     if (g.box || line) ng.box = g.box || line;
     if (g.url || row.box) ng.url = g.url || row.box;
+    if (!gameDone(ng) && g.time) ng.time = g.time;   // keep the tip time until it's finished (retry timing)
     if (JSON.stringify(ng) !== JSON.stringify(g)) {
       p.games[item.idx] = ng;
       changed = true;
@@ -311,6 +332,11 @@ export async function syncCollege(data, gr, ctx) {
         if (!s) { if (lines.length) ctx.notes[pid] = `${p.name}: could not find him on ${p.college}'s season stats page.`; continue; }
       }
       delete ctx.statsDue[pid];
+      const down = ['gp', 'min', 'pts'].filter((k) => Number.isFinite(p[k]) && s[k] < p[k]);
+      if (!totalsLookRight(s) || down.length) {
+        ctx.notes[pid] = `${p.name}: ${p.college}'s season line ${down.length ? 'went down (' + down.join(', ') + ')' : "doesn't add up"}, kept the old totals: ${JSON.stringify(s)}`;
+        continue;
+      }
       const before = JSON.stringify(STAT_KEYS.map((k) => p[k]));
       for (const k of STAT_KEYS) p[k] = s[k];
       p.stats_asof = ctx.today;

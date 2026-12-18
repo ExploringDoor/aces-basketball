@@ -162,11 +162,12 @@ await test('classic box: the full game table, not the per half copies; OT from t
   assert.deepEqual(T.findPlayer(team.rows, { name: 'Ben Robinson', num: '10' }).row.line, robinson);
 });
 await test('finding him: same last names, jersey numbers, suffixes, nicknames', () => {
-  const rows = [{ name: 'Robinson, Jayden', num: '23' }, { name: 'Robinson, Ben', num: '10' }, { name: 'Pendergrass III, Teddy', num: '10' }, { name: 'SEIDMAN,JACOB', num: '2' }];
+  const rows = [{ name: 'Robinson, Jayden', num: '23' }, { name: 'Robinson, Ben', num: '10' }, { name: 'Pendergrass III, Teddy', num: '10' }, { name: 'SEIDMAN,GOOGIE', num: '2' }];
   assert.equal(T.findPlayer(rows, { name: 'Ben Robinson', num: '10' }).row.name, 'Robinson, Ben');
   assert.equal(T.findPlayer(rows, { name: 'Jayden Robinson', num: '' }).row.name, 'Robinson, Jayden');
   assert.equal(T.findPlayer(rows, { name: 'Teddy Pendergrass III', num: '10' }).row.num, '10');
   assert.equal(T.findPlayer(rows, { name: 'Googie Seidman', num: '2' }).row.num, '2');
+  assert.equal(T.findPlayer([{ name: 'Robinson, Marcus', num: '10' }], { name: 'Ben Robinson', num: '10' }).why, 'unsure', 'his number on a Marcus is not him');
   assert.equal(T.findPlayer(rows, { name: 'Sam Brown', num: '11' }).why, 'not_listed');
 });
 await test('Nuxt pages: schedule, box score (tenant team, OT), season stats (overall, not conference)', () => {
@@ -247,7 +248,7 @@ await test('two of our players at one college: one box score fills both', async 
   seedTracker(d);
   const carr = L({ fg: '9-15', tp: '2-5', ft: '2-2', pts: 22, reb: 9 });
   const r = await go(pages({ [SCR]: scrSchedule(), [BOX1]: kingsBox([['10', 'Robinson, Ben', robinson], ['3', 'Carr, Brendan', carr]]),
-    [SCR_STATS]: classicStatsPage([{ num: '10', name: 'Robinson, Ben', ...STATS() }, { num: '3', name: 'Carr, Brendan', ...STATS({ pts: 120 }) }]) }));
+    [SCR_STATS]: classicStatsPage([{ num: '10', name: 'Robinson, Ben', ...STATS() }, { num: '3', name: 'Carr, Brendan', ...STATS({ fgm: 48, fga: 90, tpm: 9, tpa: 25, pts: 120 }) }]) }));
   assert.equal(r.added, 2);
   assert.deepEqual(stored()['carr-brendan'].games[1].box, carr);
   assert.deepEqual(stored()['ben-robinson'].games[1].box, robinson);
@@ -441,9 +442,14 @@ await test('review: Nuxt pages skip other sports\' games; a dry run report stays
   const html = devalue({ g: [
     { id: 1, date: '2026-12-12T13:00:00', sport: { shortname: 'wbball' }, location_indicator: 'H', opponent: { title: 'LIU' }, result: { status: 'W', team_score: '70', opponent_score: '60' } },
     { id: 2, date: '2026-12-12T15:00:00', sport: { shortname: 'mbball' }, location_indicator: 'A', opponent: { title: 'LIU' }, result: { status: 'L', team_score: '83', opponent_score: '84' } },
+    { id: 3, date: '2026-12-15T15:00:00', sport: { shortname: 'mbball' }, location_indicator: 'H', opponent: { title: 'Yale' }, result: null },
+    { id: 4, date: '2026-12-18T15:00:00', sport: { shortname: 'mbasketball' }, location_indicator: 'H', opponent: { title: 'Penn' }, result: null },
   ] });
   const rows = T.parseSchedule(html, 'https://pu.test/x', 2026).rows;
-  assert.equal(rows.length, 1); assert.equal(rows[0].a, 83);
+  assert.deepEqual(rows.map((r) => r.opp), ['LIU', 'Yale'], 'the sport most rows have');
+  assert.equal(rows[0].a, 83);
+  const one = devalue({ g: [{ id: 9, date: '2026-12-12T15:00:00', sport: { shortname: 'mbasketball' }, location_indicator: 'A', opponent: { title: 'LIU' }, result: null }] });
+  assert.equal(T.parseSchedule(one, 'https://pu.test/x', 2026).rows.length, 1, 'an unusual sport name alone is kept');
   seedTracker();
   await go({ ...pages({ [SCR]: scrSchedule(), [BOX1]: kingsBox(), [SCR_STATS]: classicStatsPage([{ num: '10', name: 'Robinson, Ben', ...STATS() }]) }), dry: true });
   assert.ok(status().dry_json.length < 5000);
@@ -458,6 +464,57 @@ await test('review: opponent initials ("TCNJ") match the full name; an unlike lo
   await go({ fetchPage });
   assert.deepEqual(calls.filter((u) => u.includes('scr.test')), [SCR]);
   assert.equal(stored()['ben-robinson'].games[1].result, undefined);
+});
+await test('review 2: an OT result saved before the box score was up still gets its OT', async () => {
+  seedTracker();
+  const sched = devalue({ g: [{ id: 6884, date: '2026-12-13T15:00:00', time: '3:00 PM', sport: { shortname: 'mbball' }, location_indicator: 'H', opponent: { title: "King's College" },
+    result: { status: 'L', team_score: '83', opponent_score: '84', boxscore: { url: '/sports/mens-basketball/stats/2026-27/kings/boxscore/6884' } } }] });
+  const stx = (o) => ({ minutesPlayed: '29', totalFieldGoalsMade: '6', totalFieldGoalsAttempted: '9', threePointFieldGoalsMade: '1', threePointFieldGoalsAttempted: '3', freeThrowsMade: '3', freeThrowsAttempted: '5', totalRebounds: '3', assists: '6', steals: '0', blockedShots: '0', totalPointsScored: '16', ...o });
+  const box = devalue({ t: [
+    { name: "King's", isTenantTeam: false, scoreSummary: { score: '84', periodSummaries: [{}, {}, {}] }, players: [{ name: 'Other, Guy', uniform: '1', gamePlayed: '1', stats: stx() }] },
+    { name: 'Scranton', isTenantTeam: true, scoreSummary: { score: '83', periodSummaries: [{}, {}, {}] }, players: [{ name: 'Robinson, Ben', uniform: '10', gamePlayed: '1', stats: stx() }] },
+  ] });
+  await go(pages({ [SCR]: sched, [BOX1]: { status: 503, text: '' } }));
+  let g = stored()['ben-robinson'].games[1];
+  assert.deepEqual([g.result, g.url, g.box, g.time], ['L 83-84', BOX1, undefined, '3:00 PM']);
+  await go({ ...pages({ [SCR]: sched, [BOX1]: box, [SCR_STATS]: classicStatsPage([{ num: '10', name: 'Robinson, Ben', ...STATS() }]) }), at: new Date(AT.getTime() + 31 * 60000) });
+  g = stored()['ben-robinson'].games[1];
+  assert.deepEqual([g.result, g.box && g.box.pts, g.time], ['L 83-84 OT', 16, undefined]);
+});
+await test('review 2: "1,050" minutes is 1050; season lines that go down or don\'t add up are not saved', async () => {
+  const html = classicStatsPage([{ num: '10', name: 'Robinson, Ben', ...STATS(), min: '1,050' }]);
+  assert.equal(T.seasonLine(html, { name: 'Ben Robinson', num: '10' }).min, 1050);
+  seedTracker();
+  const down = classicStatsPage([{ num: '10', name: 'Robinson, Ben', ...STATS({ gp: 9, pts: 60, fgm: 22 }) }]);
+  await go(pages({ [SCR]: scrSchedule(), [BOX1]: kingsBox(), [SCR_STATS]: down }));
+  assert.equal(stored()['ben-robinson'].pts, 69);
+  assert.match(status().notes_json, /went down/);
+});
+await test('review 2: a stats page owed with the schedule blocked still counts its tries, and gives up', async () => {
+  seedTracker();
+  fake.seed(T.SYNC_PATH, { site: 'aces', probe_at: AT.toISOString(), stats_due_json: JSON.stringify({ 'ben-robinson': 7 }) });
+  const d = tracker(); d['ben-robinson'].games[1] = { date: '2026-12-13', opp: "King's", site: 'H', result: 'W 92-66', box: robinson, url: BOX1 };
+  seedTracker(d);
+  const { fetchPage, calls } = pages({ [SCR_STATS]: { status: 403, text: '' } });
+  await go({ fetchPage, force: true });
+  assert.deepEqual(calls, [SCR_STATS], 'straight to the stats page');
+  assert.deepEqual(JSON.parse(status().stats_due_json), { 'ben-robinson': 8 });
+  await go({ fetchPage, force: true, at: new Date(AT.getTime() + 31 * 60000) });
+  assert.deepEqual(JSON.parse(status().stats_due_json), {}, 'gave up after 8');
+});
+await test('review 2: one game that day on his side under another name is his; a moved game moves', async () => {
+  const d = tracker(); d['ben-robinson'].games[1].opp = 'WashU';
+  seedTracker(d);
+  const html = classicSchedulePage([{ date: '2026-12-13', opp: 'Washington University in St. Louis', site: 'H', res: 'W, 92-66', wl: 'W', box: '/sports/mens-basketball/stats/2026-27/kings/boxscore/6884' }, { date: '2026-12-20', opp: 'Drew', site: 'A' }]);
+  await go(pages({ [SCR]: html, [BOX1]: kingsBox(), [SCR_STATS]: classicStatsPage([{ num: '10', name: 'Robinson, Ben', ...STATS() }]) }));
+  const g = stored()['ben-robinson'].games[1];
+  assert.deepEqual([g.opp, g.result], ['Washington University in St. Louis', 'W 92-66']);
+  fake.reset();
+  seedTracker();
+  const moved = classicSchedulePage([{ date: '2026-12-13', opp: 'Hood', site: 'H', res: 'W, 70-60', wl: 'W', box: '/sports/mens-basketball/stats/2026-27/hood/boxscore/1' }, { date: '2026-12-15', opp: "King's College", site: 'H' }, { date: '2026-12-20', opp: 'Drew', site: 'A' }]);
+  await go(pages({ [SCR]: moved }));
+  const gm = stored()['ben-robinson'].games;
+  assert.deepEqual(gm.map((x) => `${x.date} ${x.opp}`), ['2026-11-07 Widener', "2026-12-15 King's", '2026-12-20 Drew']);
 });
 await test('planRun: only Sidearm colleges, only games that are over, retries spaced out', () => {
   const d = tracker();

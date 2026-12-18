@@ -60,8 +60,8 @@ export function textOf(h) {
   return decode(String(h == null ? '' : h).replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '))
     .replace(/\s+/g, ' ').trim();
 }
-// The first whole number in a cell ("34:12" → 34, "12.5" → 12, "" → 0).
-const toInt = (v) => { const m = /-?\d+/.exec(String(v == null ? '' : v)); return m ? parseInt(m[0], 10) : 0; };
+// The first whole number in a cell ("34:12" → 34, "12.5" → 12, "1,050" → 1050, "" → 0).
+const toInt = (v) => { const m = /-?\d+/.exec(String(v == null ? '' : v).replace(/(\d),(?=\d{3}\b)/g, '$1')); return m ? parseInt(m[0], 10) : 0; };
 // A score: digits only, else null (a missing score must never become 0).
 const toScore = (v) => { const m = /^\s*(\d{1,3})\s*$/.exec(String(v == null ? '' : v)); return m ? +m[1] : null; };
 const absUrl = (u, base) => { try { return new URL(decode(u), base).href; } catch { return ''; } };
@@ -106,16 +106,18 @@ export function nameKey(s) {
 }
 const numKey = (n) => { const s = String(n == null ? '' : n).trim(); return /^\d+$/.test(s) ? s : ''; };
 /**
- * How sure a row is him: 0 unless the last name matches; then +2 for his jersey number, +2 for
- * his first name (+1 for just its initial). A row needs 2 or more to count: a last name alone is
- * never enough (a teammate can share it).
+ * How sure a row is him: 0 unless the last name matches and the first initial doesn't clash; then
+ * +2 for his jersey number, +2 for his first name (+1 for just its initial). A row needs 2 or more
+ * to count: a last name alone is never enough (a teammate can share it).
  */
 function matchScore(r, me, num) {
   const k = nameKey(r.name);
   if (!me.last || k.last !== me.last) return 0;
+  // A first name that clearly isn't his rules the row out, whatever the number says.
+  if (me.first && k.first && k.first[0] !== me.first[0]) return 0;
   let s = 0;
   if (num && numKey(r.num) === num) s += 2;
-  if (me.first && k.first) s += k.first === me.first ? 2 : k.first[0] === me.first[0] ? 1 : 0;
+  if (me.first && k.first) s += k.first === me.first ? 2 : 1;
   return s;
 }
 /**
@@ -239,11 +241,16 @@ export function nuxtSchedule(html, base) {
     for (const [k, v] of Object.entries(g)) if (prev[k] == null && v != null) prev[k] = v;
     byId.set(g.id, prev);
   }
+  // Only this page's own sport: a page header can carry other sports' scores. Rows with a known
+  // sport that isn't the one most rows have are dropped.
+  const sportOf = (g) => String((g.sport && (g.sport.shortname || g.sport.globalSportShortname)) || (/\/sports\/([a-z-]+)\//.exec(String(g.opponent_history_path || '')) || [])[1] || '').toLowerCase();
+  const counts = new Map();
+  for (const g of byId.values()) { const sp = sportOf(g); if (sp) counts.set(sp, (counts.get(sp) || 0) + 1); }
+  const main = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
   const rows = [];
   for (const g of byId.values()) {
-    // Only men's basketball (a page header can carry other sports' scores).
-    const sport = String((g.sport && (g.sport.shortname || g.sport.globalSportShortname)) || (/\/sports\/([a-z-]+)\//.exec(String(g.opponent_history_path || '')) || [])[1] || '').toLowerCase();
-    if (sport && sport !== 'mbball' && sport !== 'mbb' && sport !== 'mens-basketball') continue;
+    const sp = sportOf(g);
+    if (sp && main && sp !== main[0]) continue;
     const date = String(g.date || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
     const r = g.result && typeof g.result === 'object' ? g.result : {};
@@ -492,6 +499,11 @@ export function seasonLine(html, player) {
   const o = {};
   for (const k of STAT_KEYS) o[k] = best[0][k];
   return o;
+}
+/** Season totals that add up (points = 2 x field goals + threes + free throws, makes within tries). */
+export function totalsLookRight(t) {
+  if (!t || !STAT_KEYS.every((k) => Number.isInteger(t[k]) && t[k] >= 0)) return false;
+  return t.pts === 2 * t.fgm + t.tpm + t.ftm && t.fgm <= t.fga && t.tpm <= t.tpa && t.ftm <= t.fta && t.tpm <= t.fgm && t.gs <= t.gp;
 }
 export { STAT_KEYS };
 
