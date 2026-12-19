@@ -8,7 +8,9 @@
 //  · seasonGames[season]    → [month, day, year, opponent, note, lm, them, result]
 //    1990-91 to 2004-05 have no program schedule; those games come from the
 //    Philadelphia Inquirer archive in inquirerGames.js, merged in at the bottom.
+//    2020-21 to 2024-25 come from the program's Hudl history (hudlGames.js).
 import { inquirerGames } from "./inquirerGames.js";
+import { hudlGames } from "./hudlGames.js";
 
 export const seasonTable = [
   ["2017-18", "24-6", "15-3", "4-1", "1-1", "Gregg Downer"],
@@ -142,4 +144,4 @@ const programGames = {
 };
 
 // The program's own schedules win wherever both sources have a season.
-export const seasonGames = { ...inquirerGames, ...programGames };
+export const seasonGames = { ...inquirerGames, ...hudlGames, ...programGames };

@@ -7,6 +7,7 @@ import { nextMilestone } from "../shared/careerRecord";
 import { FadeIn, CountUp, Spade, Icon, news, nextGame, lastResult, computeRecord, gameTime, teamLogos, sponsors, instagram, downerRecord, programRecord } from "../shared";
 import InstagramPosts from "../shared/InstagramPosts";
 import AcesInCollege from "../shared/AcesInCollege";
+import { seriesVs } from "../shared/headToHead";
 
 const latestNews = [...news].sort((a, b) => (b.sortKey || 0) - (a.sortKey || 0));
 
@@ -73,6 +74,7 @@ export default function HomePage({ goTo }) {
 
   const ng = nextGame();
   const rec = computeRecord();
+  const series = ng ? seriesVs(ng.opp) : null;   // all time record against the next opponent
   // Career and all-time wins count this season's games as they are played (shared/careerRecord.js).
   const downer = downerRecord(), program = programRecord();
   const downerGoal = nextMilestone(downer.w), programGoal = nextMilestone(program.w);
@@ -172,6 +174,13 @@ export default function HomePage({ goTo }) {
                   <div style={{ fontFamily:"'Source Sans 3',sans-serif", fontSize:12, color:"rgba(255,255,255,0.45)", marginTop:2 }}>{ng.venue || (ng.home ? "Home" : "Away")}</div>
                 </div>
               </div>
+              {series && (
+                <div style={{ flexBasis:"100%", fontFamily:"'Source Sans 3',sans-serif", fontSize:13.5, color:"rgba(255,255,255,0.7)", lineHeight:1.55 }}>
+                  <span style={{ fontFamily:"'Oswald',sans-serif", fontSize:10, letterSpacing:2, textTransform:"uppercase", color:"var(--gold)", marginRight:8 }}>{series.head}</span>
+                  <b style={{ color:"#fff", fontWeight:600 }}>{series.record}</b>{series.run ? ` · ${series.run}` : ""}
+                  <div style={{ fontSize:12.5, color:"rgba(255,255,255,0.5)" }}>{series.last}</div>
+                </div>
+              )}
             </div>
             <button onClick={()=>goTo("schedule")} style={{ fontFamily:"'Oswald',sans-serif", fontSize:12, letterSpacing:2, textTransform:"uppercase", color:"var(--gold)", background:"transparent", border:"1px solid rgba(201,164,74,0.4)", borderRadius:8, padding:"11px 22px", cursor:"pointer", transition:"all 0.2s", whiteSpace:"nowrap" }}
               onMouseEnter={e=>{e.currentTarget.style.background="rgba(201,164,74,0.1)"; e.currentTarget.style.transform="translateY(-2px)";}}

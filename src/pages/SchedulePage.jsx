@@ -1,5 +1,6 @@
 // pages/SchedulePage.jsx
 import { FadeIn, Spade, schedule, scheduleSeason, homeVenue, teamLogos, nextGame, computeRecord, gameTime } from "../shared";
+import { seriesVs } from "../shared/headToHead";
 
 const OppBadge = ({ opp, size = 36 }) => {
   const logo = teamLogos[opp];
@@ -16,6 +17,7 @@ export default function SchedulePage() {
   const now = Date.now();
   const ng = nextGame(now);
   const rec = computeRecord();
+  const series = ng ? seriesVs(ng.opp) : null;   // all time record against the next opponent
   const inSeason = rec.played > 0;
 
   const stats = [
@@ -50,6 +52,13 @@ export default function SchedulePage() {
                   <div style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 14, color: "rgba(255,255,255,0.65)", marginTop: 6 }}>
                     {ng.date} · {ng.time} · {ng.venue || (ng.home ? homeVenue : "Away")}
                   </div>
+                  {series && (
+                    <div style={{ fontFamily: "'Source Sans 3',sans-serif", fontSize: 13.5, color: "rgba(255,255,255,0.75)", marginTop: 12, lineHeight: 1.55 }}>
+                      <span style={{ fontFamily: "'Oswald',sans-serif", fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: "var(--gold)", marginRight: 8 }}>{series.head}</span>
+                      <b style={{ color: "#fff", fontWeight: 600 }}>{series.record}</b>{series.run ? ` · ${series.run}` : ""}
+                      <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.55)" }}>{series.last}</div>
+                    </div>
+                  )}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
                   <OppBadge opp="Lower Merion" size={58} />

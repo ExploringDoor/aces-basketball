@@ -1,16 +1,13 @@
 // ─── HEAD TO HEAD ───────────────────────────────────────────────────────────
 // The Aces' record against every Central League team, worked out from the game
-// results on this site: the program's published schedules (2005-06 to 2019-20)
-// and this site's 2025-26 results. Seasons in between are not in the data yet,
-// so the page says which seasons it covers.
+// results on this site: the Inquirer archive (1990-91 to 2004-05), the program's
+// published schedules (2005-06 to 2019-20), the Hudl history (2020-21 to 2024-25)
+// and this site's own results since. The page says which seasons it covers.
 import { seasonGames } from "./seasons";
-import { seasonData, centralLeagueTeams } from "./index.jsx";
+import { seasonData, centralLeagueTeams, allGames, scheduleSeason } from "./index.jsx";
 
-// Old schedules spell schools several ways ("Radnor Senior HS", "Springfield (Delco)").
-export const normTeam = (s) => String(s || "")
-  .replace(/\s*\((delco)\)|\s+delco$/i, "")
-  .replace(/\s+(senior\s+)?(hs|high( scho?o?l)?)$/i, "")
-  .trim();
+import { normTeam, seriesFrom, seriesLines } from "./series.js";
+export { normTeam };
 
 const PLAYOFF = /central league|district|state|playoff|final|semi|quarter/i;
 const TAG_NOTE = { "CAL PLAYOFF": "Central League playoffs", "D1 PLAYOFF": "District 1 playoffs" };
@@ -55,3 +52,15 @@ export const headToHead = centralLeagueTeams
   .map(t => ({ ...summarize(t.name), team: t }))
   .filter(t => t.games.length)
   .sort((a, b) => b.games.length - a.games.length);
+
+// The series against any opponent for the next game card: every result above plus this season's
+// games as they are played (live scores change them, so this is worked out when it is asked for).
+const SINCE = Number(h2hSeasons[0].slice(0, 4));
+export function seriesVs(oppName) {
+  const now = allGames.filter((g) => g.result && !g.multi && !g.exhibition && g.iso).map((g) => {
+    const [y, m, d] = String(g.iso).slice(0, 10).split("-").map(Number);
+    return { season: scheduleSeason, y, m, d, opp: normTeam(g.opp), lm: g.result.us, them: g.result.them };
+  });
+  const s = seriesFrom(all.filter((g) => g.season !== scheduleSeason).concat(now), oppName);
+  return s ? seriesLines(s, normTeam(oppName), SINCE) : null;
+}
