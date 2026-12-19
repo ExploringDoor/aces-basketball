@@ -26,10 +26,10 @@
   .note.on { background:#eaf6ee; border-color:#b9dcc6; color:#14532d; }
   .note.off { background:#fbeeee; border-color:#eac6c6; color:#7a1f1f; }
   label { display:block; font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:var(--soft); font-weight:700; margin:16px 0 6px; }
-  input[type=text], textarea { width:100%; font:inherit; font-size:17px; line-height:1.55; color:var(--ink); background:#fff; border:1px solid #cfc4bf; border-radius:10px; padding:12px 14px; }
-  input[type=text] { font-weight:700; font-size:19px; }
-  textarea { min-height:46vh; resize:vertical; }
-  input:focus, textarea:focus { outline:2px solid var(--maroon); outline-offset:1px; border-color:var(--maroon); }
+  textarea { width:100%; font:inherit; font-size:17px; line-height:1.55; color:var(--ink); background:#fff; border:1px solid #cfc4bf; border-radius:10px; padding:12px 14px; }
+  #headline { font-weight:700; font-size:19px; line-height:1.3; resize:none; overflow:hidden; }
+  #body { min-height:46vh; resize:vertical; }
+  textarea:focus { outline:2px solid var(--maroon); outline-offset:1px; border-color:var(--maroon); }
   .hint { font-size:13px; color:var(--soft); margin:6px 2px 0; }
   .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
   button { font:inherit; font-size:17px; font-weight:700; border-radius:10px; padding:15px 20px; min-height:52px; cursor:pointer; border:1px solid transparent; }
@@ -56,7 +56,7 @@
     <div id="state" class="note"></div>
 
     <label for="headline">Headline</label>
-    <input type="text" id="headline" maxlength="140" autocomplete="off">
+    <textarea id="headline" rows="2" maxlength="140" autocomplete="off"></textarea>
 
     <label for="body">Story</label>
     <textarea id="body" spellcheck="true"></textarea>
@@ -96,7 +96,9 @@
   }
   function problem(text) { $("loading").hidden = true; $("editor").hidden = true; $("gone").hidden = true; $("problem").hidden = false; $("problem").textContent = text; }
   function say(text, bad, which) { var m = $(which || "msg"); m.textContent = text || ""; m.className = "msg" + (bad ? " bad" : ""); }
-  function words() { return { headline: $("headline").value.trim(), body: $("body").value.replace(/\r\n/g, "\n").trim() }; }
+  // the headline box grows to show every word, on a phone too
+  function fit() { var h = $("headline"); h.style.height = "auto"; h.style.height = (h.scrollHeight + 2) + "px"; }
+  function words() { return { headline: $("headline").value.replace(/\s*\n\s*/g, " ").trim(), body: $("body").value.replace(/\r\n/g, "\n").trim() }; }
   function dirty() { var w = words(); return w.headline !== saved.headline || w.body !== saved.body; }
 
   function show(r) {
@@ -106,7 +108,7 @@
     var won = r.us > r.them;
     $("score").textContent = "Lower Merion " + r.us + ", " + r.opp + " " + r.them + (won ? " (W)" : " (L)");
     $("when").textContent = longDate(r.date);
-    $("headline").value = r.headline;
+    $("headline").value = r.headline; fit();
     $("body").value = (r.body || []).join("\n\n");
     saved = words();
     var posted = r.state === "posted";
@@ -141,6 +143,8 @@
   $("unpost").onclick = function () { if (confirm("Take this recap off the News page?")) call("unpost"); };
   $("drop").onclick = function () { if (confirm("Throw this draft away? You can bring it back from this page.")) call("drop"); };
   $("restore").onclick = function () { call("restore"); };
+  $("headline").addEventListener("input", fit);
+  window.addEventListener("resize", fit);
   window.addEventListener("beforeunload", function (e) { if (!$("editor").hidden && dirty()) { e.preventDefault(); e.returnValue = ""; } });
 
   if (!id || !k) { problem("This link doesn't open a recap. Use the link in the newest Recap draft email."); return; }
