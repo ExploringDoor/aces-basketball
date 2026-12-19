@@ -4,9 +4,10 @@
 // Run: npm test   (or: node tests/district.test.mjs)
 import assert from 'node:assert/strict';
 import * as fake from './_fake.js';
-import { D1, DISTRICT_PATH, parseCsv, schoolName, tableFromCsv, tableProblem, ourRow, withHistory, publicView, seasonYearOf, csvUrl } from '../api/_district.js';
+import { D1, DISTRICT_PATH, parseCsv, schoolName, tableFromCsv, tableProblem, ourRow, withHistory, seasonHistory, publicView, seasonYearOf, csvUrl } from '../api/_district.js';
 import { run as syncRun } from '../api/district-sync.js';
-import districtApi from '../api/district.js';
+import { run as districtRun } from '../api/district.js';
+const districtApi = (req, res, at = AT) => districtRun(req, res, at);
 import { ordinal, dayLabel, seedStatus, spotsFrom, movement, inLeague } from '../src/shared/playoffLogic.js';
 
 fake.install();
@@ -69,7 +70,11 @@ await test('a table has to make sense before it is saved', () => {
   const zero = tableFromCsv(csv()).map((t) => ({ ...t, w: 0, l: 0 }));
   assert.equal(tableProblem(zero), 'no_games_yet');
   const good = tableFromCsv(csv());
-  assert.equal(tableProblem(tableFromCsv(csv({ count: 35 })), good), 'fewer_teams');
+  assert.equal(tableProblem(tableFromCsv(csv({ count: 35 })), good), 'team_count_35', 'the field is 40: one more or fewer at most');
+  assert.equal(tableProblem(tableFromCsv(csv({ count: 39 })), good), 'fewer_teams');
+  assert.equal(tableProblem(tableFromCsv(csv({ count: 39 }))), '');
+  assert.equal(tableProblem(tableFromCsv(csv({ count: 41 })), good), '');
+  assert.equal(tableProblem([...good.slice(0, 39), null]), 'bad_row');
   assert.equal(tableProblem(good.map((t, i) => (i === 3 ? { ...t, rating: NaN } : t))), 'bad_number');
   assert.equal(tableProblem([...good.slice(0, 39), { ...good[5], seed: 40 }]), 'duplicate_school');
 });
@@ -101,7 +106,7 @@ await test('the next night adds a day; a second run the same day replaces that d
 await test('a blocked, broken or short download keeps the last good table', async () => {
   await sync(csv());
   const before = stored().json;
-  for (const [text, status, why] of [['<html>Just a moment</html>', 200, 'team_count_0'], ['', 403, 'http_403'], [csv({ count: 20 }), 200, 'team_count_20'], [csv({ count: 36 }), 200, 'fewer_teams']]) {
+  for (const [text, status, why] of [['<html>Just a moment</html>', 200, 'team_count_0'], ['', 403, 'http_403'], [csv({ count: 20 }), 200, 'team_count_20'], [csv({ count: 36 }), 200, 'team_count_36'], [csv({ count: 39 }), 200, 'fewer_teams']]) {
     const r = await sync(text, new Date('2026-12-20T09:10:00Z'), status);
     assert.deepEqual(r.body, { ok: false, error: why });
     assert.equal(stored().json, before);
@@ -149,6 +154,13 @@ await test('a saved table that is broken or from another season is not shown', (
   assert.equal(publicView({ json: JSON.stringify({ year: 2026, teams }) }), null);
   assert.equal(publicView({ json: JSON.stringify({ year: 2027, teams: teams.slice(0, 5) }) }), null);
   assert.equal(publicView({ json: JSON.stringify({ year: 2027, teams }), history_json: 'x' }).history.length, 0);
+  assert.equal(publicView({ json: JSON.stringify({ year: 2027, teams: [...teams.slice(0, 39), null] }) }), null, 'a null row is not a crash');
+  assert.equal(publicView({ json: 'null' }), null);
+  assert.equal(publicView({ json: JSON.stringify({ year: 2027, teams, asof: 'yesterday-ish' }) }).asof, '', 'a date that is not a date is dropped');
+  assert.ok(publicView({ json: JSON.stringify({ year: 2027, teams }) }, '2027-02-20'));
+  assert.equal(publicView({ json: JSON.stringify({ year: 2027, teams }) }, '2027-12-05'), null, 'next season never shows this season\'s table');
+  const mixed = [{ d: '2026-02-28', seed: 9, rating: 10, w: 15, l: 7 }, { d: '2026-12-19', seed: 2, rating: 14.69, w: 5, l: 0 }, { d: '2026-12-20', seed: 'x' }, null];
+  assert.deepEqual(publicView({ json: JSON.stringify({ year: 2027, teams }), history_json: JSON.stringify(mixed) }).history, [{ d: '2026-12-19', seed: 2, rating: 14.69, w: 5, l: 0 }]);
 });
 await test('what a seed means: bye, home game, in, out (24 of 40, 8 byes)', () => {
   const rules = { field: D1.field, qualify: D1.qualify, byes: D1.byes, state: D1.state };
@@ -183,6 +195,14 @@ await test('movement, dates, ordinals, Central League names', () => {
   assert.equal(inLeague('Upper Darby', league), true);
   assert.equal(inLeague('Springfield Twp.(M)', league), false);
   assert.equal(inLeague('CB West', league), false);
+});
+await test('a new season never inherits last season\'s history', () => {
+  const last = [{ d: '2027-02-27', seed: 9, rating: 10.5, w: 15, l: 7 }, { d: '2027-02-28', seed: 9, rating: 10.5, w: 15, l: 7 }];
+  const h = withHistory(last, '2027-12-04', { seed: 3, rating: 12, w: 1, l: 0 });
+  assert.deepEqual(h, [{ d: '2027-12-04', seed: 3, rating: 12, w: 1, l: 0 }]);
+  assert.equal(movement(h, 3), null);
+  assert.equal(seasonHistory(last, 2027).length, 2);
+  assert.equal(seasonHistory(last, 2028).length, 0);
 });
 await test('history keeps one line a day and stays short', () => {
   let h = [];

@@ -59,7 +59,12 @@ export default function PlayoffPicturePage() {
   const move = us ? movement(data.history, us.seed) : null;
   const seedsSet = data ? easternToday() > data.seedMeeting : false;
   const early = us ? us.w + us.l + us.t < 10 : false;
-  const updated = data && data.asof ? dayLabel(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(data.asof)), true) : "";
+  const updated = (() => {
+    try { return data && data.asof ? dayLabel(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(data.asof)), true) : ""; }
+    catch { return ""; }
+  })();
+  // District 1 names a season for the spring: 2027 is the 2026-27 season.
+  const season = data && data.year ? `${data.year - 1}-${String(data.year).slice(-2)}` : scheduleSeason;
   const toneColor = status ? (status.tone === "out" ? RED : status.tone === "in" ? "rgba(255,255,255,0.9)" : GREEN) : "#fff";
 
   return (
@@ -70,7 +75,7 @@ export default function PlayoffPicturePage() {
       <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 380, zIndex: -1, backgroundImage: "linear-gradient(180deg, rgba(74,0,30,0.42) 0%, rgba(10,0,5,0.72) 52%, rgba(10,0,5,1) 96%), url('/Lower_Merion_ACES_Bball_vs_Penncrest_02-10-2025-327.jpg')", backgroundSize: "cover", backgroundPosition: "center 28%", pointerEvents: "none" }} />
       <div style={{ maxWidth: 860, margin: "0 auto" }}>
         <FadeIn>
-          <div className="section-label"><Spade size={14} color="#840036" /> {scheduleSeason} District 1 {data ? data.label : "Class 6A"}</div>
+          <div className="section-label"><Spade size={14} color="#840036" /> {season} District 1 {data ? data.label : "Class 6A"}</div>
           <h2 className="section-title">Playoff<br /><span style={{ color: "var(--gold)" }}>Picture</span></h2>
           <div className="divider" />
           <p style={{ fontFamily: SANS, fontSize: 15, color: "rgba(255,255,255,0.6)", marginTop: 18, lineHeight: 1.7, maxWidth: 620 }}>

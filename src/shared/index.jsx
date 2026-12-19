@@ -4,7 +4,7 @@
 // ============================================================
 
 import { useState, useEffect, useRef } from "react";
-import { boardResult } from "./liveFinals.js";
+import { boardResult, extraFinals } from "./liveFinals.js";
 import { liveRecord } from "./careerRecord.js";
 
 // ─── Hooks ───────────────────────────────────────────────────
@@ -449,7 +449,7 @@ export const schedule = [
     { date: "Dec 17", opp: "Upper Darby",     home: false, time: "5:15 PM", iso: "2026-12-17T17:15:00-05:00", venue: "Upper Darby HS", conf: true, result: null },
     { date: "Dec 22", opp: "Garnet Valley",   home: false, time: "7:00 PM", iso: "2026-12-22T19:00:00-05:00", venue: "Garnet Valley HS", conf: true, result: null },
     { date: "Dec 28", opp: "University (WA)", home: false, neutral: true, time: "11:00 AM", iso: "2026-12-28T09:00:00-07:00", venue: "Scottsdale Christian Academy", tag: "Cactus Jam · 9:00 AM Arizona time", result: null },
-    { date: "Dec 29–30", opp: "Cactus Jam",   home: false, time: "2 Games", iso: "2026-12-29T10:30:00-07:00", venue: "Phoenix, AZ", multi: true, tag: "Tournament · Opponents set by our results", result: null },
+    { date: "Dec 29–30", opp: "Cactus Jam",   home: false, time: "2 Games", iso: "2026-12-29T10:30:00-07:00", venue: "Phoenix, AZ", multi: true, days: ["2026-12-29", "2026-12-30"], tag: "Tournament · Opponents set by our results", result: null },
   ]},
   { month: "January 2027", games: [
     { date: "Jan 3",  opp: "Coatesville",     home: false, neutral: true, time: "2:00 PM", iso: "2027-01-03T14:00:00-05:00", venue: "West Chester University", tag: "Neutral Site · West Chester University", result: null },
@@ -492,10 +492,18 @@ export function lastResult(now = Date.now()) {
     .sort((a, b) => gameTime(b) - gameTime(a))[0] || null;
 }
 
-// Win/loss record built from filled-in results (scrimmages & tournaments excluded).
+// Board finals with no schedule row that still count (set by applyLive, see liveFinals.js).
+export const liveExtras = [];
+
+// Win/loss record built from filled-in results (scrimmages excluded; a tournament's games count
+// once they are finished on the board).
 export function computeRecord() {
+  // Games finished on the board that have no row of their own (tournament days, the postseason)
+  // count too: neutral, non league. See extraFinals in liveFinals.js.
+  const extras = liveExtras.map((x) => ({ result: { us: x.us, them: x.them }, iso: `${x.date}T12:00:00-05:00`, neutral: true, opp: x.opp }));
   const played = allGames
     .filter((g) => g.result && !g.exhibition && !g.multi)
+    .concat(extras)
     .sort((a, b) => gameTime(a) - gameTime(b));
   let w = 0, l = 0, cw = 0, cl = 0, hw = 0, hl = 0, aw = 0, al = 0;
   for (const g of played) {
@@ -536,6 +544,8 @@ export function applyLive(data) {
   const setResult = (g) => { const v = games[g.iso]; g.result = v ? { us: v.us, them: v.them } : (boardResult(finals, g) ?? codeResults.get(g.iso) ?? null); };
   schedule.forEach((m) => m.games.forEach(setResult));
   allGames.forEach(setResult);
+  liveExtras.length = 0;
+  liveExtras.push(...extraFinals(finals, allGames));
   const st = (data && data.standings) || {};
   standings.forEach((t, i) => {
     const v = st[t.team] || codeStandings[i];

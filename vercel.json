@@ -109,7 +109,7 @@
     },
     {
       "path": "/api/district-sync",
-      "schedule": "10 9 * 12,1,2 *"
+      "schedule": "10 9 * 1,2,12 *"
     },
     {
       "path": "/api/tracker-sync",
