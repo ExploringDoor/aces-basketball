@@ -14,7 +14,7 @@ const OSW = "'Oswald',sans-serif";
 const SANS = "'Source Sans 3',sans-serif";
 const GREEN = "#4ade80", RED = "#f87171";
 const LEAGUE = centralLeagueTeams.map((t) => t.name);
-const COLS = "40px 1fr 62px 74px";
+const COLS = "26px 1fr 44px 58px";   // narrow side columns so every school name fits on a phone
 
 const easternToday = () => {
   try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date()); }
@@ -67,7 +67,7 @@ export default function PlayoffPicturePage() {
       <style>{`.pp-link:focus-visible, .pp-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }`}</style>
       <div className="ghost-word" style={{ top: 110, transform: "none" }}>FEBRUARY</div>
       {/* mini-hero photo band */}
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 380, zIndex: -1, backgroundImage: "linear-gradient(180deg, rgba(74,0,30,0.42) 0%, rgba(10,0,5,0.72) 52%, rgba(10,0,5,1) 96%), url('/ig/crowd.jpg')", backgroundSize: "cover", backgroundPosition: "center 30%", pointerEvents: "none" }} />
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 380, zIndex: -1, backgroundImage: "linear-gradient(180deg, rgba(74,0,30,0.42) 0%, rgba(10,0,5,0.72) 52%, rgba(10,0,5,1) 96%), url('/Lower_Merion_ACES_Bball_vs_Penncrest_02-10-2025-327.jpg')", backgroundSize: "cover", backgroundPosition: "center 28%", pointerEvents: "none" }} />
       <div style={{ maxWidth: 860, margin: "0 auto" }}>
         <FadeIn>
           <div className="section-label"><Spade size={14} color="#840036" /> {scheduleSeason} District 1 {data ? data.label : "Class 6A"}</div>
@@ -99,8 +99,8 @@ export default function PlayoffPicturePage() {
             <FadeIn delay={0.1}>
               <div style={{ marginTop: 30, borderRadius: 14, padding: "24px 22px 22px", background: "linear-gradient(135deg, rgba(132,0,54,0.30), rgba(0,0,0,0.55))", border: "1px solid rgba(201,164,74,0.4)" }}>
                 <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
-                  <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: "clamp(64px, 17vw, 96px)", lineHeight: 0.9, color: "var(--gold)" }}>{ordinal(us.seed)}</div>
-                  <div style={{ paddingBottom: 6 }}>
+                  <div style={{ fontFamily: OSW, fontWeight: 700, fontSize: "clamp(64px, 17vw, 96px)", lineHeight: 1, color: "var(--gold)" }}>{ordinal(us.seed)}</div>
+                  <div style={{ paddingBottom: 12 }}>
                     <div style={{ fontFamily: OSW, fontSize: 17, letterSpacing: 1, textTransform: "uppercase", color: "#fff" }}>of {data.teams.length} in {data.label}</div>
                     <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.6)", marginTop: 3 }}>
                       Lower Merion · {record(us)} · rating {us.rating.toFixed(3)}
@@ -155,8 +155,8 @@ export default function PlayoffPicturePage() {
             <FadeIn delay={0.18}>
               <div style={{ marginTop: 26, borderRadius: 12, overflow: "hidden", border: "1px solid rgba(255,255,255,0.06)" }}>
                 <div style={{ display: "grid", gridTemplateColumns: COLS, gap: 6, padding: "12px 16px", background: "rgba(132,0,54,0.4)", fontFamily: OSW, fontSize: 10, letterSpacing: 2, color: "var(--gold)", textTransform: "uppercase", alignItems: "center" }}>
-                  <div>Seed</div><div>School</div>
-                  <div style={{ textAlign: "center" }}>Record</div>
+                  <div>#</div><div>School</div>
+                  <div style={{ textAlign: "center" }}>W-L</div>
                   <div style={{ textAlign: "right" }}>Rating</div>
                 </div>
                 {data.teams.map((t, i) => {
@@ -174,7 +174,7 @@ export default function PlayoffPicturePage() {
                       }}>
                         <div style={{ fontFamily: OSW, fontSize: 14, color: isLM ? "var(--gold)" : "rgba(255,255,255,0.45)", fontWeight: isLM ? 700 : 400 }}>{t.seed}</div>
                         <div style={{ minWidth: 0, display: "flex", alignItems: "center", gap: 8 }}>
-                          <span style={{ fontFamily: SANS, fontSize: 14.5, fontWeight: isLM ? 700 : 500, color: isLM ? "var(--gold)" : "rgba(255,255,255,0.88)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.school}</span>
+                          <span style={{ fontFamily: SANS, fontSize: 14.5, fontWeight: isLM ? 700 : 500, color: isLM ? "var(--gold)" : "rgba(255,255,255,0.88)", lineHeight: 1.25 }}>{t.school}</span>
                           {league && !isLM && <span title="Central League" style={{ flexShrink: 0, fontFamily: OSW, fontSize: 9, letterSpacing: 1, padding: "2px 5px", borderRadius: 4, color: "rgba(255,255,255,0.75)", border: "1px solid rgba(255,255,255,0.22)" }}>CL</span>}
                         </div>
                         <div style={{ textAlign: "center", fontFamily: OSW, fontSize: 14, color: "rgba(255,255,255,0.8)" }}>{record(t)}</div>
