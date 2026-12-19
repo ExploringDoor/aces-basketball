@@ -24,9 +24,11 @@ const json = (res, code, body) => { res.statusCode = code; res.setHeader('Conten
 const view = (r) => ({
   id: r.id, date: r.date || '', opp: r.opp || '', us: r.us, them: r.them, state: r.state,
   headline: r.headline || '', body: Array.isArray(r.body) ? r.body : [],
-  drafted_at: r.drafted_at || '', posted_at: r.posted_at || '', edited: !!r.edited,
+  drafted_at: r.drafted_at || '', posted_at: r.posted_at || '', edited: !!r.edited, rev: Number(r.rev) || 0,
 });
 const READABLE = new Set(['draft', 'posted', 'dropped']);
+// A recap being written again (or whose rewrite failed) still has the earlier words: show those as a draft.
+const asSeen = (r) => (r && READABLE.has(r.state) ? r : r && (r.state === 'drafting' || r.state === 'failed') && recapOk(r) ? { ...r, state: 'draft' } : null);
 
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return json(res, 405, { error: 'method' });
@@ -34,10 +36,12 @@ export default async function handler(req, res) {
   const src = req.method === 'GET' ? (req.query || {}) : (req.body && typeof req.body === 'object' ? req.body : {});
   const id = String(src.id || ''), k = String(src.k || '');
   if (!ID_RE.test(id) || !k) return json(res, 401, { error: 'bad_link' });
-  const who = missKey(req) || 'local';
-  const before = await peek('recapmiss-ip', who, RECAP_MISS_LIMIT, RECAP_MISS_WINDOW).catch(() => null);
-  if (before && before.over) return json(res, 429, { error: 'too_many_tries' });
+  // The right code always gets in (it can't be guessed, so a lockout would only let someone on the
+  // same Wi-Fi lock the coach out). Wrong codes are counted and slowed down.
   if (!tokenOk(id, k)) {
+    const who = missKey(req) || 'local';
+    const before = await peek('recapmiss-ip', who, RECAP_MISS_LIMIT, RECAP_MISS_WINDOW).catch(() => null);
+    if (before && before.over) return json(res, 429, { error: 'too_many_tries' });
     await hit('recapmiss-ip', who, RECAP_MISS_LIMIT, RECAP_MISS_WINDOW).catch(() => null);
     await sleep(400);
     return json(res, 401, { error: 'bad_link' });
@@ -46,8 +50,9 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     let meta;
     try { meta = await fsGetMeta(RECAPS_PATH); } catch { return json(res, 502, { error: 'unavailable' }); }
-    const r = meta ? recapsOf(meta.doc)[id] : null;
-    if (!r || !READABLE.has(r.state)) return json(res, 404, { error: r && (r.state === 'drafting' || r.state === 'failed') ? 'not_written_yet' : 'no_recap' });
+    const raw = meta ? recapsOf(meta.doc)[id] : null;
+    const r = asSeen(raw);
+    if (!r) return json(res, 404, { error: raw && (raw.state === 'drafting' || raw.state === 'failed') ? 'not_written_yet' : 'no_recap' });
     return json(res, 200, { recap: view(r) });
   }
 
@@ -55,8 +60,9 @@ export default async function handler(req, res) {
   if (action === 'read') {
     let meta;
     try { meta = await fsGetMeta(RECAPS_PATH); } catch { return json(res, 502, { error: 'unavailable' }); }
-    const r = meta ? recapsOf(meta.doc)[id] : null;
-    if (!r || !READABLE.has(r.state)) return json(res, 404, { error: r && (r.state === 'drafting' || r.state === 'failed') ? 'not_written_yet' : 'no_recap' });
+    const raw = meta ? recapsOf(meta.doc)[id] : null;
+    const r = asSeen(raw);
+    if (!r) return json(res, 404, { error: raw && (raw.state === 'drafting' || raw.state === 'failed') ? 'not_written_yet' : 'no_recap' });
     return json(res, 200, { recap: view(r) });
   }
   if (!['save', 'post', 'unpost', 'drop', 'restore'].includes(action)) return json(res, 400, { error: 'bad_action' });
@@ -67,8 +73,13 @@ export default async function handler(req, res) {
   const d = { fsGetMeta, fsPatchVerified, fsCreate };
   let next;
   try {
-    next = await setRecap(d, id, (cur) => {
-      if (!cur || !READABLE.has(cur.state)) { refused = 'no_recap'; return null; }
+    next = await setRecap(d, id, (curIn) => {
+      let cur = curIn;
+      const seen = asSeen(cur);
+      if (!seen) { refused = 'no_recap'; return null; }
+      // the page sends the revision it showed; anything newer since then (a rewrite, another phone) wins
+      if (src.rev != null && Number(src.rev) !== (Number(cur.rev) || 0)) { refused = 'changed'; return null; }
+      cur = seen;
       if (action === 'save') {
         const changed = words.headline !== cur.headline || JSON.stringify(words.body) !== JSON.stringify(cur.body);
         return { ...cur, ...words, edited: cur.edited || changed, edited_at: changed ? now : cur.edited_at || '' };

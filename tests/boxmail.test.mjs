@@ -10,7 +10,7 @@ process.env.AB_SITE_EMAIL = 'server@example.test';
 process.env.AB_SITE_PASSWORD = 'not-a-real-password';
 for (const k of ['BOX_EMAIL_TO', 'SCOUT_EMAIL_TO', 'GAMEDAY_EMAIL_TO', 'COLLEGE_EMAIL_TO']) delete process.env[k];
 const { boxFromBoard, buildBoxEmail, oppNamesFrom, boxMin } = await import('../api/_boxmail.js');
-const { run, ready, boxRecipients, SETTLE_MS } = await import('../api/box-email.js');
+const { run, ready, boxRecipients, SETTLE_MS, PENDING_MS } = await import('../api/box-email.js');
 
 let ts = 1000;
 const shot = (side, who, kind, made, period = 1) => ({ kind: 'shot', side, ...(side === 'us' ? { pid: who } : { onum: who }), shot: kind, made, period, ts: ts++ });
@@ -183,7 +183,10 @@ test('cron: a claim whose run died is tried again after a few minutes; a lost cl
   let res = fakeRes(); await run(cronReq, res, new Date(fin + 120e3), w.deps);
   assert.equal(w.st.mails.length, 0, 'still fresh: another run may be sending');
   res = fakeRes(); await run(cronReq, res, new Date(fin + 70e3 + 181e3), w.deps);
+  assert.equal(w.st.mails.length, 0, 'a run can last 300 s (the recap step runs in it): 3 minutes is not dead yet');
+  res = fakeRes(); await run(cronReq, res, new Date(fin + 70e3 + PENDING_MS + 1e3), w.deps);
   assert.equal(w.st.mails.length, 1); assert.equal(w.st.marker.sent.g1.state, 'sent');
+  assert.ok(PENDING_MS > 300e3, 'longer than the function limit');
   const l = world({ finals: () => [{ ...GAME, finalAt: fin }], claimOk: false });
   res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), l.deps);
   assert.equal(l.st.mails.length, 0);

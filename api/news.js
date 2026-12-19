@@ -13,6 +13,7 @@ export default async function handler(req, res) {
   catch (e) { res.setHeader('Cache-Control', 'no-store'); return res.status(503).json({ error: 'unavailable' }); }
   let posts = [];
   try { posts = postedNews(recapsOf(doc)); } catch (e) { posts = []; }
-  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=86400');
+  // short: a recap Adam takes down must leave the site within a minute
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=30');
   return res.status(200).json({ posts });
 }

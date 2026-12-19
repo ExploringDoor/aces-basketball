@@ -60,21 +60,35 @@ export function playerLine(r) {
   if (n(t.blk)) bits.push(cnt(t.blk, 'block'));
   return `${r.num !== '' && r.num != null ? '#' + r.num + ' ' : ''}${r.name}: ${bits.join(', ')}${r.starter ? ' (started)' : ''}`;
 }
-/** Wins and losses from the board's finals ({ date: { us, them } }), up to and including `date`. */
+/** The first day of the season a date falls in (seasons run August to July). */
+export function seasonStart(date) {
+  const y = Number(String(date).slice(0, 4)), m = Number(String(date).slice(5, 7));
+  return `${m >= 8 ? y : y - 1}-08-01`;
+}
+/** Wins and losses from the board's finals ({ date: { us, them } }) in the season of `date`, up to and including it. */
 export function recordThrough(finals, date, sched = []) {
   const league = new Set((sched || []).filter((g) => g && g.conf && g.iso).map((g) => String(g.iso).slice(0, 10)));
+  const from = seasonStart(date);
   let w = 0, l = 0, lw = 0, ll = 0;
   for (const [d, f] of Object.entries(finals || {})) {
-    if (d > date || !f || !Number.isFinite(f.us) || !Number.isFinite(f.them) || f.us === f.them) continue;
+    if (d > date || d < from || !f || !Number.isFinite(f.us) || !Number.isFinite(f.them) || f.us === f.them) continue;
     const win = f.us > f.them;
     if (win) w++; else l++;
     if (league.has(d)) { if (win) lw++; else ll++; }
   }
   return { w, l, lw, ll };
 }
-/** The next game on the schedule after `date` ({ opp, iso, date, time, home, neutral, venue }), or null. */
-export function nextGameAfter(sched, date) {
-  return (sched || []).filter((g) => g && g.iso && String(g.iso).slice(0, 10) > date && g.opp).sort((a, b) => (a.iso < b.iso ? -1 : 1))[0] || null;
+/**
+ * What comes next after `date`: { day, game } for a scheduled game, { day, tournament } for a
+ * tournament day (opponent not known yet), or null. tournaments = [{ name, days, venue }].
+ */
+export function nextGameAfter(sched, date, tournaments = []) {
+  const g = (sched || []).filter((x) => x && x.iso && String(x.iso).slice(0, 10) > date && x.opp).sort((a, b) => (a.iso < b.iso ? -1 : 1))[0] || null;
+  const t = (tournaments || []).flatMap((x) => (x && Array.isArray(x.days) ? x.days.filter((d) => d > date).map((d) => ({ day: d, tournament: x })) : []))
+    .sort((a, b) => (a.day < b.day ? -1 : 1))[0] || null;
+  const gDay = g ? String(g.iso).slice(0, 10) : '';
+  if (t && (!g || t.day < gDay)) return t;
+  return g ? { day: gDay, game: g } : null;
 }
 
 /**
@@ -83,7 +97,7 @@ export function nextGameAfter(sched, date) {
  * game = the board's game doc; box = boxFromBoard(); oppNames = { jersey: name } when we have them;
  * sched = the site's schedule rows (aces-games.json); finals = the board's finals this season.
  */
-export function recapFacts({ game, box, oppNames = {}, sched = [], finals = {} }) {
+export function recapFacts({ game, box, oppNames = {}, sched = [], tournaments = [], finals = {} }) {
   const us = n(game.us), them = n(game.them), opp = String(game.opponent || 'the opponent').trim();
   const date = String(game.date || '').slice(0, 10);
   const row = (sched || []).find((g) => g && String(g.iso || '').slice(0, 10) === date) || null;
@@ -109,20 +123,26 @@ export function recapFacts({ game, box, oppNames = {}, sched = [], finals = {} }
   }
   const rec = recordThrough(finals, date, sched);
   if (rec.w + rec.l > 0) lines.push(`Aces record after this game: ${rec.w}-${rec.l}${rec.lw + rec.ll ? ` (${rec.lw}-${rec.ll} in the Central League)` : ''}.`);
-  const rows = ((box && box.rows) || []).filter((r) => r && r.key !== 'team' && r.name);
+  // players the roster no longer knows are left out rather than written up as "Removed player"
+  const rows = ((box && box.rows) || []).filter((r) => r && r.key !== 'team' && r.name && r.name !== 'Removed player');
   if (rows.length) {
     lines.push('', 'Aces box score, highest scorer first:');
     for (const r of rows) lines.push('  ' + playerLine(r));
   }
   const tot = box && box.usTot;
-  if (tot && n(tot.fga)) lines.push(`Aces team totals: ${shot(tot.fgm, tot.fga)} FG, ${shot(tot.fg3m, tot.fg3a)} 3PT, ${shot(tot.ftm, tot.fta)} FT, ${n(tot.reb)} rebounds, ${n(tot.ast)} assists, ${n(tot.stl)} steals.`);
-  const oppRows = ((box && box.oppRows) || []).filter((r) => r && r.onum !== '' && n(r.t && r.t.pts) > 0).slice(0, 4);
+  if (tot && n(tot.fga)) {
+    const extra = [['reb', 'rebounds'], ['ast', 'assists'], ['stl', 'steals']].filter(([k]) => n(tot[k]) > 0).map(([k, w]) => `${n(tot[k])} ${w}`);
+    lines.push(`Aces team totals: ${shot(tot.fgm, tot.fga)} FG, ${shot(tot.fg3m, tot.fg3a)} 3PT, ${shot(tot.ftm, tot.fta)} FT${extra.length ? ', ' + extra.join(', ') : ''}.`);
+  }
+  const oppRows = ((box && box.oppRows) || []).filter((r) => r && /^[0-9]{1,2}$/.test(String(r.onum)) && n(r.t && r.t.pts) > 0).slice(0, 4);
   if (oppRows.length) {
     lines.push('', `${opp} leading scorers:`);
     for (const r of oppRows) lines.push(`  ${oppNames[r.onum] ? oppNames[r.onum] : '#' + r.onum}: ${n(r.t.pts)} points`);
   }
-  const next = nextGameAfter(sched, date);
-  if (next) lines.push('', `Next game: ${longDate(String(next.iso).slice(0, 10))}, ${next.neutral ? 'vs' : next.home ? 'home vs' : 'at'} ${next.opp}${next.time ? ', ' + next.time : ''}${next.neutral && next.venue ? ' (' + next.venue + ')' : ''}.`);
+  // No tip times: a game far from home is listed in Eastern time, and a wrong time is worse than none.
+  const next = nextGameAfter(sched, date, tournaments);
+  if (next && next.game) lines.push('', `Next game: ${longDate(next.day)}, ${next.game.neutral ? 'vs' : next.game.home ? 'home vs' : 'at'} ${next.game.opp}${next.game.neutral && next.game.venue ? ' (' + next.game.venue + ')' : ''}.`);
+  if (next && next.tournament) lines.push('', `Next game: ${longDate(next.day)}, in the ${next.tournament.name} tournament${next.tournament.venue ? ' (' + next.tournament.venue + ')' : ''}; the opponent is not set yet.`);
   return lines.join('\n');
 }
 

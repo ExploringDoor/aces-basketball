@@ -31,6 +31,18 @@ export async function attachLogos(html, site, attach = logoAttachments) {
   };
 }
 
+/** The whole published schedule: { games, tournaments } (each empty when it can't be read). */
+export async function loadAcesSchedule() {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(`${siteUrl()}/aces-games.json`, { headers: { accept: 'application/json' }, signal: ctl.signal });
+    if (!r.ok) return { games: [], tournaments: [] };
+    const j = await r.json();
+    return { games: Array.isArray(j && j.games) ? j.games : [], tournaments: Array.isArray(j && j.tournaments) ? j.tournaments : [] };
+  } catch (e) { return { games: [], tournaments: [] }; } finally { clearTimeout(t); }
+}
+
 // The Aces' own schedule as the site publishes it (built from the Schedule page at deploy). Its
 // time and gym win over the league feed for the Aces' game. Missing or slow: the feed alone.
 export async function loadAcesGames() {

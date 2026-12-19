@@ -139,7 +139,11 @@ export function buildGamesIcs(games, now = new Date()) {
 // ids as Scouting ("ridley-20261210"); the schedule is public on the site already.
 export const GAMES_JSON = 'aces-games.json';
 export function scheduleJson(games) {
-  return { games: gamesFrom(games, 0).map(({ key, slug, opp, iso, date, time, home, neutral, conf, venue, meeting, meetings }) => ({ key, slug, opp, iso, date, time, home, neutral, conf, venue, meeting, meetings })) };
+  // Tournaments (`multi` rows) are not games of their own here, but the recap drafts need to know the
+  // team plays on those days (api/_recap.js nextGameAfter).
+  const tournaments = (games || []).filter((g) => g && g.multi && Array.isArray(g.days) && g.days.length)
+    .map((g) => ({ name: String(g.opp || ''), days: g.days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)), venue: String(g.venue || '') }));
+  return { tournaments, games: gamesFrom(games, 0).map(({ key, slug, opp, iso, date, time, home, neutral, conf, venue, meeting, meetings }) => ({ key, slug, opp, iso, date, time, home, neutral, conf, venue, meeting, meetings })) };
 }
 
 /** Build step: read the schedule from the site source and write dist/<ICS_FILE> and dist/<GAMES_JSON>. */

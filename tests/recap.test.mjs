@@ -46,6 +46,7 @@ const SCHED = [
   { opp: 'Upper Darby', iso: '2026-12-17T17:15:00-05:00', home: false, neutral: false, conf: true, venue: 'Upper Darby HS', time: '5:15 PM' },
   { opp: 'Garnet Valley', iso: '2026-12-22T19:00:00-05:00', home: false, neutral: false, conf: true, venue: 'Garnet Valley HS', time: '7:00 PM' },
 ];
+const TOURN = [{ name: 'Cactus Jam', days: ['2026-12-29', '2026-12-30'], venue: 'Phoenix, AZ' }];
 const FINALS = { '2026-12-04': { opp: 'Chester', us: 63, them: 52 }, '2026-12-17': { opp: 'Upper Darby', us: 12, them: 8 }, '2026-12-30': { opp: 'Later', us: 1, them: 9 } };
 const KEY = `${GAME.finalAt}:12-8`;
 const BOXMARK = `scouting_meta/${SITE_TAG}_boxmail`;
@@ -60,7 +61,7 @@ function deps(over = {}) {
     abAll: async (_t, path) => (path === 'players' ? PLAYERS : path.endsWith('/lineup') ? LINEUP : []),
     abDoc: async () => null,
     attitudeFinals: async () => FINALS,
-    loadAcesGames: async () => SCHED,
+    loadAcesSchedule: async () => ({ games: SCHED, tournaments: TOURN }),
     writeRecap: async ({ facts, examples }) => { calls.write++; calls.facts = facts; calls.examples = examples; return DRAFT; },
     ...over,
   };
@@ -84,7 +85,7 @@ await test('the facts the writer gets: result, where, periods, record, lines, ne
   assert.match(f, /#24 Kyle Parrish: 22 points \(8-13 FG, 3-5 3PT, 3-4 FT\), 5 rebounds, 6 assists, 2 steals \(started\)/);
   assert.ok(!/Team:/.test(f), 'the team rebounds row is not a player');
   assert.match(f, /Upper Darby leading scorers:\n  Case Davis: 14 points/);
-  assert.match(f, /Next game: Tuesday, December 22, 2026, at Garnet Valley, 7:00 PM\./);
+  assert.match(f, /Next game: Tuesday, December 22, 2026, at Garnet Valley\./, 'no tip time: a far away game is listed in Eastern time');
 });
 await test('period scores that do not add up to the final are left out, never guessed', () => {
   const box = { rows: [], quarters: { 1: { us: 18, them: 10 }, 2: { us: 20, them: 12 }, 3: { us: 22, them: 14 }, 4: { us: 10, them: 14 } } };
@@ -259,7 +260,7 @@ await test('read, change, post, take down, throw away, bring back', async () => 
   assert.equal(news.body.posts.length, 1);
   assert.deepEqual(news.body.posts[0], { id: 'recap-2026-12-17-upper-darby', date: 'December 17, 2026', sortKey: 20261217, category: 'Game Recap', title: 'Aces handle Upper Darby',
     excerpt: 'Kyle Parrish scored six points and Lower Merion beat Upper Darby 12-8 on Thursday night in a Central League game.', body: DRAFT.body, score: { us: 12, them: 8, opp: 'Upper Darby' } });
-  assert.match(news.headers['cache-control'], /s-maxage=120/);
+  assert.match(news.headers['cache-control'], /s-maxage=60, stale-while-revalidate=30/);
   assert.equal((await post({ id: GID, k: K(), action: 'drop' })).body.error, 'take_it_down_first');
   assert.equal((await post({ id: GID, k: K(), action: 'unpost' })).body.recap.state, 'draft');
   const empty = mockRes();
@@ -277,12 +278,14 @@ await test('a wrong code opens nothing, and too many lock that network out', asy
   assert.equal((await post({ id: 'someOtherGame', k: K(), action: 'read' })).statusCode, 401, 'a code is for one game');
   assert.equal((await post({ id: GID, action: 'read' })).statusCode, 401);
   for (let i = 0; i < RECAP_MISS_LIMIT; i++) await post({ id: GID, k: 'y'.repeat(40), action: 'post', headline: 'Hacked headline', body: 'z'.repeat(100) });
-  const locked = await post({ id: GID, k: K(), action: 'read' });
-  assert.equal(locked.statusCode, 429);
+  const lockedOut = await post({ id: GID, k: 'q'.repeat(40), action: 'read' });
+  assert.equal(lockedOut.statusCode, 429, 'more wrong codes from that network are refused');
+  const coach = await post({ id: GID, k: K(), action: 'read' });
+  assert.equal(coach.statusCode, 200, 'the right code always gets in, whoever else is on the Wi-Fi');
   assert.equal(recaps()[GID].state, 'draft'); assert.equal(recaps()[GID].headline, DRAFT.headline);
   const res = mockRes();
-  await recapApi({ method: 'POST', headers: { 'x-real-ip': '198.51.100.7' }, body: { id: GID, k: K(), action: 'read' }, query: {} }, res);
-  assert.equal(res.statusCode, 200, 'another network is fine');
+  await recapApi({ method: 'POST', headers: { 'x-real-ip': '198.51.100.7' }, body: { id: GID, k: 'q'.repeat(40), action: 'read' }, query: {} }, res);
+  assert.equal(res.statusCode, 401, 'another network is not locked out, just wrong');
   const del = mockRes();
   await recapApi({ method: 'DELETE', headers: {}, body: {}, query: {} }, del);
   assert.equal(del.statusCode, 405);
@@ -300,6 +303,63 @@ await test('the email and the feed never carry a draft\'s code or other games', 
   assert.ok(e.text.includes('Edit and post: https://x.test/recap.html?id=a&k=b'));
   const items = R.postedNews({ a: { ...DRAFT, state: 'draft', date: '2026-12-17', opp: 'X', us: 1, them: 0 }, b: { ...DRAFT, state: 'dropped', date: '2026-12-10', opp: 'Y' }, c: { state: 'posted' } });
   assert.deepEqual(items, []);
+});
+
+console.log('\nrecap drafts: second review fixes');
+await test('next game: a tournament day comes first when it is sooner; the record counts this season only', () => {
+  const box = { rows: [] };
+  const dec28 = R.recapFacts({ game: { ...GAME, date: '2026-12-28' }, box, sched: SCHED.concat([{ opp: 'Coatesville', iso: '2027-01-03T14:00:00-05:00', neutral: true, venue: 'West Chester University' }]), tournaments: TOURN });
+  assert.match(dec28, /Next game: Tuesday, December 29, 2026, in the Cactus Jam tournament \(Phoenix, AZ\); the opponent is not set yet\./);
+  const dec29 = R.recapFacts({ game: { ...GAME, date: '2026-12-29' }, box, sched: SCHED, tournaments: TOURN });
+  assert.match(dec29, /Next game: Wednesday, December 30, 2026, in the Cactus Jam tournament/);
+  const dec30 = R.recapFacts({ game: { ...GAME, date: '2026-12-30' }, box, sched: [{ opp: 'Coatesville', iso: '2027-01-03T14:00:00-05:00', neutral: true, venue: 'West Chester University' }], tournaments: TOURN });
+  assert.match(dec30, /Next game: Sunday, January 3, 2027, vs Coatesville \(West Chester University\)\./);
+  const old = { '2026-02-20': { us: 50, them: 40 }, '2026-12-04': { us: 63, them: 52 }, '2026-12-17': { us: 12, them: 8 } };
+  assert.deepEqual(R.recordThrough(old, '2026-12-17', SCHED), { w: 2, l: 0, lw: 1, ll: 0 }, 'last February is another season');
+  assert.equal(R.seasonStart('2027-01-03'), '2026-08-01');
+});
+await test('unknown players and jerseys are left out; a box with no names is retried, not written up', async () => {
+  const box = { rows: [{ key: 'x', name: 'Removed player', num: '', t: { pts: 4 } }, { key: 'p', name: 'Kyle Parrish', num: '24', t: { pts: 9, fgm: 3, fga: 5, fg3m: 1, fg3a: 2, ftm: 2, fta: 2 } }],
+    usTot: { fgm: 3, fga: 5, fg3m: 1, fg3a: 2, ftm: 2, fta: 2, reb: 0, ast: 0, stl: 0 }, oppRows: [{ onum: 'unk', t: { pts: 6 } }, { onum: '3', t: { pts: 5 } }] };
+  const f = R.recapFacts({ game: GAME, box });
+  assert.ok(!/Removed player/.test(f)); assert.ok(!/#unk/.test(f)); assert.match(f, /  #3: 5 points/);
+  assert.match(f, /Aces team totals: 3-5 FG, 1-2 3PT, 2-2 FT\./, 'stats nobody kept are not "0 rebounds"');
+  seedBox();
+  const a = deps({ abAll: async (_t, path) => (path === 'players' ? [] : path.endsWith('/lineup') ? LINEUP : []) });
+  const r = await step(a.d);
+  assert.deepEqual([r.error, r.tries], ['no_player_names', 1]);
+  assert.equal(a.calls.write, 0, 'the paid writer is not called');
+});
+await test('the first email can\'t go out twice: the next run waits two minutes before resending', async () => {
+  seedBox();
+  const a = deps();
+  await step(a.d);
+  const doc = fake.doc(R.RECAPS_PATH);
+  const r = R.recapsOf(doc)[GID];
+  // a run that read the doc between "draft saved" and "emailed" sees mail_at and waits
+  fake.seed(R.RECAPS_PATH, { site: SITE_TAG, json: JSON.stringify({ [GID]: { ...r, emailed_at: undefined } }) });
+  assert.deepEqual(await step(a.d, new Date(AT.getTime() + 40000)), { skipped: 'nothing_to_draft' });
+  assert.equal(fake.mails().length, 1);
+});
+await test('while a new draft is written the old words stay readable; a page that is out of date can\'t save over newer words', async () => {
+  seedBox();
+  await step(deps().d);
+  const first = await post({ id: GID, k: K(), action: 'read' });
+  const rev = first.body.recap.rev;
+  assert.ok(rev > 0);
+  // the score changes after a Reopen: a redraft starts, and its writer fails
+  fake.state.docs.delete(BOXMARK); seedBox('sent', `${GAME.finalAt}:14-8`);
+  const bad = deps({ writeRecap: async () => { throw new Error('writer_declined'); } });
+  await step(bad.d, AT, [{ ...GAME, us: 14 }]);
+  assert.equal(recaps()[GID].state, 'failed');
+  const during = await post({ id: GID, k: K(), action: 'read' });
+  assert.deepEqual([during.statusCode, during.body.recap.state, during.body.recap.headline], [200, 'draft', DRAFT.headline]);
+  const stale = await post({ id: GID, k: K(), action: 'post', rev, headline: 'Old words', body: DRAFT.body.join('\n\n') });
+  assert.deepEqual([stale.statusCode, stale.body.error], [409, 'changed']);
+  const fresh = await post({ id: GID, k: K(), action: 'post', rev: during.body.recap.rev, headline: 'Aces beat Upper Darby', body: DRAFT.body.join('\n\n') });
+  assert.equal(fresh.body.recap.state, 'posted');
+  const later = deps();
+  assert.deepEqual(await step(later.d, new Date(AT.getTime() + 3600e3), [{ ...GAME, us: 14 }]), { skipped: 'nothing_to_draft' }, 'posted: never rewritten');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

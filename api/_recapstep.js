@@ -15,7 +15,7 @@ import { fsGet, fsGetMeta, fsPatchVerified, fsCreate } from './_firestore.js';
 import { SITE_TAG } from './_site.js';
 import { abDoc, abAll, attitudeFinals } from './_attitude.js';
 import { boxFromBoard, oppNamesFrom } from './_boxmail.js';
-import { loadAcesGames, siteUrl } from './_emailart.js';
+import { loadAcesSchedule, siteUrl } from './_emailart.js';
 import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
 import { RECAPS_PATH, ID_RE, recapsOf, recapFacts, recapToken, recapOk } from './_recap.js';
 
@@ -54,7 +54,7 @@ export function recapEmail({ recap, link, updated = false }) {
 }
 
 const recapLink = (id) => `${siteUrl()}/recap.html?id=${encodeURIComponent(id)}&k=${recapToken(id)}`;
-const realDeps = { fsGet, fsGetMeta, fsPatchVerified, fsCreate, abDoc, abAll, attitudeFinals, loadAcesGames, sendMail, emailConfigured };
+const realDeps = { fsGet, fsGetMeta, fsPatchVerified, fsCreate, abDoc, abAll, attitudeFinals, loadAcesSchedule, sendMail, emailConfigured };
 
 /** Change one recap with a read, then a conditional write; up to 3 tries. fn(cur, all) -> the new recap, or null to leave it. */
 export async function setRecap(d, id, fn) {
@@ -62,8 +62,10 @@ export async function setRecap(d, id, fn) {
     let meta;
     try { meta = await d.fsGetMeta(RECAPS_PATH); } catch (e) { continue; }
     const all = meta ? recapsOf(meta.doc) : {};
-    const next = fn(all[id], all);
-    if (!next) return null;
+    const cur = all[id];
+    const out = fn(cur, all);
+    if (!out) return null;
+    const next = { ...out, rev: (Number(cur && cur.rev) || 0) + 1 };   // every change gets a new revision
     const fields = { site: SITE_TAG, json: JSON.stringify({ ...all, [id]: next }), updated_at: new Date().toISOString() };
     const w = meta
       ? await d.fsPatchVerified(RECAPS_PATH, fields, 1, { ifUpdateTime: meta.updateTime })
@@ -147,9 +149,12 @@ export async function recapStep({ team, games, at, deps = {} }) {
     const [lineup, events, boxes, sched, finals] = await Promise.all([
       d.abAll(team, `games/${game.id}/lineup`), d.abAll(team, `games/${game.id}/events`),
       d.fsGet(`scouting_meta/${SITE_TAG}_boxscores`).then((x) => (x && typeof x.json === 'string' ? JSON.parse(x.json) : null)).catch(() => null),
-      d.loadAcesGames().catch(() => []), d.attitudeFinals(team).catch(() => ({})),
+      d.loadAcesSchedule().catch(() => ({ games: [], tournaments: [] })), d.attitudeFinals(team).catch(() => ({})),
     ]);
-    const facts = recapFacts({ game, box: boxFromBoard({ game, lineup, events, players }), oppNames: oppNamesFrom(boxes, game.opponent), sched, finals: finals || {} });
+    const box = boxFromBoard({ game, lineup, events, players });
+    // Without player names the recap would have no one in it: try again later instead.
+    if (!(box.rows || []).some((r) => r && r.key !== 'team' && r.name && r.name !== 'Removed player')) throw new Error('no_player_names');
+    const facts = recapFacts({ game, box, oppNames: oppNamesFrom(boxes, game.opponent), sched: (sched && sched.games) || [], tournaments: (sched && sched.tournaments) || [], finals: finals || {} });
     const examples = Object.values(all).filter((r) => r && r.state === 'posted' && recapOk(r)).sort((a, b) => (String(a.date) < String(b.date) ? 1 : -1)).slice(0, 2);
     const writeRecap = deps.writeRecap || (await import('./_recapwrite.js')).writeRecap;
     draft = await writeRecap({ facts, examples });
@@ -165,7 +170,7 @@ export async function recapStep({ team, games, at, deps = {} }) {
 
   const updated = !!(prior && prior.headline);
   const saved = await setRecap(d, game.id, (cur) => (mine(cur)
-    ? { ...base, state: 'draft', headline: draft.headline, body: draft.body, model: draft.model || '', drafted_at: at.toISOString(), tries, edited: false }
+    ? { ...base, state: 'draft', headline: draft.headline, body: draft.body, model: draft.model || '', drafted_at: at.toISOString(), tries, edited: false, mail_at: now, mail_tries: 0 }
     : null));
   if (!saved) return { game: game.id, skipped: 'lost_after_writing' };
 
@@ -176,6 +181,6 @@ export async function recapStep({ team, games, at, deps = {} }) {
     for (const addr of to) if (await d.sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++;
   }
   await setRecap(d, game.id, (cur) => (cur && cur.state === 'draft' && cur.key === key
-    ? (delivered ? { ...cur, emailed_at: at.toISOString() } : { ...cur, mail_tries: 1, mail_at: now }) : null));
+    ? (delivered ? { ...cur, emailed_at: at.toISOString() } : { ...cur, mail_tries: 1 }) : null));
   return { game: game.id, drafted: true, updated, delivered };
 }

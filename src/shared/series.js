@@ -9,6 +9,7 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 export const normTeam = (s) => String(s || "")
   .replace(/\s*\((delco)\)|\s+delco$/i, "")
   .replace(/\s+(senior\s+)?(hs|high( scho?o?l)?)$/i, "")
+  .replace(/\s+area$/i, "")
   .trim();
 
 const stamp = (g) => g.y * 10000 + g.m * 100 + g.d;

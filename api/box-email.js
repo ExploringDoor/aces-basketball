@@ -35,7 +35,9 @@ import { easternParts } from './_college.js';
 
 export const SETTLE_MS = 60e3;            // wait a minute after the game's last write for late plays
 export const LOOK_MS = 24 * 3600e3;       // late plays can land for a day after Finalize (board rules)
-export const PENDING_MS = 3 * 60e3;       // a claim this old without a result: that run died, try again
+export const PENDING_MS = 6 * 60e3;       // a claim this old without a result: that run died, try again.
+                                          // Longer than the function's 300 s limit (the recap step runs in it),
+                                          // so a slow run that is still alive is never taken over and sent twice.
 export const MAX_TRIES = 5;
 const BACKOFF_MS = [60e3, 120e3, 300e3, 900e3, 1800e3];
 const MARKER = `scouting_meta/${SITE_TAG}_boxmail`;

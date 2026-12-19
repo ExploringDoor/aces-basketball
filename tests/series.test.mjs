@@ -47,6 +47,8 @@ test('names are matched the way old schedules spelled them; a game is counted on
   assert.equal(normTeam('Radnor Senior HS'), 'Radnor');
   assert.equal(normTeam('Haverford High School'), 'Haverford');
   assert.equal(normTeam('Haverford School'), 'Haverford School');
+  assert.equal(normTeam('Coatesville Area'), 'Coatesville');
+  assert.equal(normTeam('Coatesville Area Senior High School'), 'Coatesville');
   const twice = GAMES.concat([g(2026, 1, 13, 'Radnor', 69, 47, '2025-26')]);
   assert.equal(seriesFrom(twice, 'radnor').games, 2);
   assert.equal(seriesFrom(GAMES.concat([g(2026, 3, 1, 'Radnor', 50, 50, 'x'), g(2026, 3, 2, 'Radnor', null, null, 'x')]), 'Radnor').games, 2, 'no result, no game');

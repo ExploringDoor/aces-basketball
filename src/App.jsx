@@ -16,7 +16,8 @@ import HomePage          from "./pages/HomePage";
 function chunkFailed(err) {
   try {
     const k = "aces-chunk-reload", last = Number(sessionStorage.getItem(k) || 0);
-    if (Date.now() - last > 30000) { sessionStorage.setItem(k, String(Date.now())); window.location.reload(); return new Promise(() => {}); }
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;   // no signal in the gym: show Try again, don't reload
+    if (!offline && Date.now() - last > 30000) { sessionStorage.setItem(k, String(Date.now())); window.location.reload(); return new Promise(() => {}); }
   } catch (e) { /* no session storage: fall through to the message */ }
   throw err;
 }
