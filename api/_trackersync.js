@@ -12,8 +12,8 @@
 //     (updateTime), so it can never write over a hand edit made while it ran.
 //   * Only facts from the colleges' own athletics pages. If a page can't be read it tries again
 //     later (30 min, then 1, 2, 4, 6 hours; once a day after two weeks). It never guesses a stat.
-//   * Polite: one page at a time per college, a pause between pages, at most 4 colleges at once,
-//     and nothing at all when nothing is due (the run stops after reading one small status doc).
+//   * Polite: runs once a night, one page at a time per college, a pause between pages, at most
+//     4 colleges at once. A game whose box score isn't up yet is looked at again the next night.
 //   * Things a person should look at (a game missing from a schedule, a new game on a schedule,
 //     a player missing from a box score) go into the status doc's "needs" list, not into the data.
 // Colleges on Presto pages (Carnegie Mellon, Penn State Brandywine, Harcum College on Region 19)
@@ -29,10 +29,12 @@ import {
 
 export const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
-export const LEASE_MS = 150 * 1000;
+export const LEASE_MS = 330 * 1000;   // longer than the function's 300 s limit
 const POOL = 4;
 const PAUSE_MS = 1000;
 const MAX_BOXES_PER_COLLEGE = 6;
+// One run a night has to cover every college: 4 minutes of work inside the 300 s function limit.
+const BUDGET_MS = 240 * 1000;
 const STATS_TRIES = 8;   // a season page that lags gets this many more looks (30 min apart) before we take it as is
 
 export async function fetchPage(url) {
@@ -386,13 +388,13 @@ export async function syncTracker(opts = {}) {
     let statsDue = parseJson(st.stats_due_json, {});
     if (Array.isArray(statsDue)) statsDue = {};
     const ctx = {
-      fetchPage: opts.fetchPage || fetchPage, deadline: started + (opts.budgetMs || 90000), pauseMs: opts.pauseMs,
+      fetchPage: opts.fetchPage || fetchPage, deadline: started + (opts.budgetMs || BUDGET_MS), pauseMs: opts.pauseMs,
       today: easternParts(at).date, nowMs, tries, statsDue, log: [], changes: [],
       needs: parseJson(st.needs_json, {}), notes: parseJson(st.notes_json, {}), hosts: parseJson(st.hosts_json, {}),
     };
     const plan = planRun(data, tries, statsDue, nowMs);
     let changed = false, left = 0, i = 0;
-    const startBy = started + Math.max(1000, (opts.budgetMs || 90000) - 25000);
+    const startBy = started + Math.max(1000, (opts.budgetMs || BUDGET_MS) - 25000);
     const worker = async () => {
       while (i < plan.groups.length) {
         const gr = plan.groups[i++];

@@ -35,7 +35,7 @@
       "includeFiles": "public/data/cl-alumni.json"
     },
     "api/tracker-sync.js": {
-      "maxDuration": 120,
+      "maxDuration": 300,
       "includeFiles": "public/data/cl-alumni.json"
     },
     "api/pledge.js": {
@@ -106,7 +106,7 @@
     },
     {
       "path": "/api/tracker-sync",
-      "schedule": "*/20 * * 1,2,3,4,11,12 *"
+      "schedule": "0 9 * 1,2,3,4,11,12 *"
     }
   ],
   "headers": [

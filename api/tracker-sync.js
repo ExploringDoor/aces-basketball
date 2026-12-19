@@ -1,9 +1,11 @@
-// Vercel Serverless Function: /api/tracker-sync   (cron every 20 minutes, November to April)
+// Vercel Serverless Function: /api/tracker-sync   (cron once a night, 4 AM Eastern, November to April)
 // Keeps the Central League Alumni Tracker (aceshoops.com/tracker, the home page "Aces in College"
 // strip, the Monday "Aces in College" email) up to date by itself: after each game it reads the
 // college's schedule, box score and season stats pages and fills in the result and his box line.
 // Replaced the morning job on Adam's Mac 12/18/26 (Adam: "why is it asking me every morning", "3.").
-// The work is in api/_trackersync.js; most runs read one small status doc and stop (nothing due).
+// The work is in api/_trackersync.js. Adam, 12/18/26: "I dont want the website server to check every
+// 20 minutes... Just do it once a night". 09:00 UTC = 4 AM Eastern (5 AM in daylight time): late
+// games are posted by then, and it's before the Monday 7 AM email.
 //
 // Auth: Vercel cron only (Authorization: Bearer CRON_SECRET). A one-off cron entry may add
 // ?force=1 (run even if nothing is due yet) and/or ?dry=1 (work it all out, save nothing but a
