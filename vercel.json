@@ -31,6 +31,9 @@
     "api/college-weekly.js": {
       "includeFiles": "public/data/cl-alumni.json"
     },
+    "api/district-sync.js": {
+      "maxDuration": 60
+    },
     "api/tracker.js": {
       "includeFiles": "public/data/cl-alumni.json"
     },
@@ -103,6 +106,10 @@
     {
       "path": "/api/box-email",
       "schedule": "* * * 1,2,3,11,12 *"
+    },
+    {
+      "path": "/api/district-sync",
+      "schedule": "10 9 * 12,1,2 *"
     },
     {
       "path": "/api/tracker-sync",
@@ -179,7 +186,7 @@
       "permanent": false
     },
     {
-      "source": "/:page(news|clinics|store|standings|history|thousand|schedule|story|championships|banners|rivalry|headtohead|seasons|scrapbook|nextlevel|tracker|numbers|league|alumni|coaching|roster|records|photos|videos|kobe|social|hof|support|youth|academics|sponsors|flyers|scores|scouting|practice|newsletter|phoenix)/",
+      "source": "/:page(news|clinics|store|standings|playoffs|history|thousand|schedule|story|championships|banners|rivalry|headtohead|seasons|scrapbook|nextlevel|tracker|numbers|league|alumni|coaching|roster|records|photos|videos|kobe|social|hof|support|youth|academics|sponsors|flyers|scores|scouting|practice|newsletter|phoenix)/",
       "destination": "/:page",
       "permanent": true
     },
@@ -216,7 +223,7 @@
   ],
   "rewrites": [
     {
-      "source": "/:page(news|clinics|store|standings|history|thousand|schedule|story|championships|banners|rivalry|headtohead|seasons|scrapbook|nextlevel|tracker|numbers|league|alumni|coaching|roster|records|photos|videos|kobe|social|hof|support|youth|academics|sponsors|flyers|scores|scouting|practice|newsletter|phoenix)",
+      "source": "/:page(news|clinics|store|standings|playoffs|history|thousand|schedule|story|championships|banners|rivalry|headtohead|seasons|scrapbook|nextlevel|tracker|numbers|league|alumni|coaching|roster|records|photos|videos|kobe|social|hof|support|youth|academics|sponsors|flyers|scores|scouting|practice|newsletter|phoenix)",
       "destination": "/:page.html"
     },
     {

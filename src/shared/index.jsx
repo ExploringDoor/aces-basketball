@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { boardResult } from "./liveFinals.js";
+import { liveRecord } from "./careerRecord.js";
 
 // ─── Hooks ───────────────────────────────────────────────────
 export const useInView = (threshold = 0.15) => {
@@ -513,6 +514,12 @@ export function computeRecord() {
   if (sk !== null) streak = (sk ? "W" : "L") + sc;
   return { w, l, cw, cl, hw, hl, aw, al, streak, played: played.length };
 }
+
+// Coach Downer's career record and the program's all-time record, counting this season's games
+// as they are played (see careerRecord.js). Call these during render, like computeRecord().
+export const HEAD_COACH = "Gregg Downer";
+export function downerRecord() { return liveRecord({ coach: HEAD_COACH, skipSeason: scheduleSeason }, computeRecord()); }
+export function programRecord() { return liveRecord({ skipSeason: scheduleSeason }, computeRecord()); }
 
 // ─── Live scores (posted by coaches from a phone at /scores) ─────────
 // /api/scores holds the scores and league table. They are applied ON TOP of

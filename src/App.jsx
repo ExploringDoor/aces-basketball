@@ -9,6 +9,7 @@ import HomePage          from "./pages/HomePage";
 import NewsPage          from "./pages/NewsPage";
 import FallClinicsPage   from "./pages/FallClinicsPage";
 import StandingsPage     from "./pages/StandingsPage";
+import PlayoffPicturePage from "./pages/PlayoffPicturePage";
 import StorePage         from "./pages/StorePage";
 import FlyerPage         from "./pages/FlyerPage";
 import HistoryPage       from "./pages/HistoryPage";
@@ -45,7 +46,7 @@ import NewsletterPage     from "./pages/NewsletterPage";
 import PhoenixPage        from "./pages/PhoenixPage";
 
 const PAGES = {
-  home: null, news: NewsPage, clinics: FallClinicsPage, store: StorePage, flyers: FlyerPage, standings: StandingsPage, history: HistoryPage, thousand: ThousandClubPage,
+  home: null, news: NewsPage, clinics: FallClinicsPage, store: StorePage, flyers: FlyerPage, standings: StandingsPage, playoffs: PlayoffPicturePage, history: HistoryPage, thousand: ThousandClubPage,
   schedule: SchedulePage, story: StoryPage, championships: ChampionshipsPage, banners: BannersPage, rivalry: RivalryPage, headtohead: HeadToHeadPage, seasons: SeasonsPage, scrapbook: ScrapbookPage, nextlevel: NextLevelPage, tracker: AlumniTrackerPage, numbers: WhoWoreItPage,
   league: CentralLeaguePage, alumni: AlumniPage, coaching: CoachingPage,
   roster: RosterPage, records: RecordBookPage, photos: PhotosPage,
@@ -69,6 +70,7 @@ const NAV = [
     { id:"roster",    label:"Roster" },
     { id:"schedule",  label:"Schedule" },
     { id:"standings", label:"Standings" },
+    { id:"playoffs",  label:"Playoff Picture" },
     { id:"records",   label:"Record Book" },
     { id:"story",     label:"Story of the Season" },
   ]},

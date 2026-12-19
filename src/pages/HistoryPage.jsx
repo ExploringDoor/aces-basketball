@@ -1,11 +1,12 @@
 // pages/HistoryPage.jsx
-import { FadeIn, Spade, championships } from "../shared";
-import { programTotals as T } from "../shared/programHistory";
+import { FadeIn, Spade, championships, downerRecord, programRecord, HEAD_COACH } from "../shared";
+import { programTotals as SHEET } from "../shared/programHistory";
 
 const pct = (w, l) => (w / (w + l)).toFixed(3).replace(/^0/, "");
 
-const coaches = [
-  { name: "Gregg Downer",    years: "1990–Present", record: "734-282", pct: ".722", titles: "3× State Champs ('96, '06, '13)", highlight: true },
+// Coach Downer's record and pct are filled in live (this season's games count as they are played).
+const COACHES = [
+  { name: "Gregg Downer",    years: "1990–Present", record: "", pct: "", titles: "3× State Champs ('96, '06, '13)", highlight: true },
   { name: "William Anderson", years: "1927–1945",  record: "346-49",  pct: ".876", titles: "4× State Champs ('33, '41, '42, '43)" },
   { name: "Bill Stephens",   years: "1970–1979",   record: "145-64",  pct: ".694", titles: "4× League Champs, 2× District 1" },
   { name: "Larry Davis",     years: "1960–1970",   record: "111-92",  pct: ".547", titles: "Central League Champ ('68)" },
@@ -20,6 +21,11 @@ const coaches = [
 ];
 
 export default function HistoryPage() {
+  // Recomputed every render: the app re-renders when live scores load.
+  const downer = downerRecord();
+  const all = programRecord();
+  const T = { wins: all.w, losses: all.l, seasons: SHEET.seasons };
+  const coaches = COACHES.map((c) => (c.name === HEAD_COACH ? { ...c, record: `${downer.w}-${downer.l}`, pct: pct(downer.w, downer.l) } : c));
   return (
     <section id="history" style={{ background: "linear-gradient(180deg, #0a0a0a, #0d000a)", padding: "120px 5% 100px" , position: "relative", overflow: "hidden", isolation: "isolate" }}>
       <div className="ghost-word" style={{ top: 110, transform: "none", left: "auto", right: "-2%" }}>LEGACY</div>
@@ -75,7 +81,7 @@ export default function HistoryPage() {
           {[
             { era: "The Anderson Dynasty", years: "1927 – 1945", stat: "346-49 · .876", text: "Coach William \"Andy\" Anderson built the foundation with four state titles, including three straight in 1941, '42 and '43 — a Pennsylvania first." },
             { era: "The Kobe Years", years: "1993 – 1996", stat: "31-3 · State Champs", text: "A freshman phenom arrives on the Main Line. The 1996 Aces win their last 27 games and take the state crown and launch a global legend.", highlight: true },
-            { era: "The Modern Aces", years: "1990 – Present", stat: "734 Wins · 3 State Titles", text: "Gregg Downer's era: three state championships, four District 1 crowns, and a program that never stops competing at the top." },
+            { era: "The Modern Aces", years: "1990 – Present", stat: `${downer.w} Wins · 3 State Titles`, text: "Gregg Downer's era: three state championships, four District 1 crowns, and a program that never stops competing at the top." },
           ].map((e, i) => (
             <FadeIn key={i} delay={i * 0.08}>
               <div style={{

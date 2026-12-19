@@ -502,6 +502,11 @@ export default function StandingsPage() {
           <div style={{ fontFamily: SANS, fontSize: 12, color: "rgba(255,255,255,0.35)", marginTop: 14 }}>
             League = Central League play · GB = games back · Updated after every game.
           </div>
+          {!preseason && (
+            <a href="/playoffs" className="st-opt" style={{ display: "block", marginTop: 18, padding: "13px 16px", borderRadius: 10, textAlign: "center", textDecoration: "none", fontFamily: OSW, fontSize: 14, letterSpacing: 1, textTransform: "uppercase", color: "var(--gold)", border: "1px solid rgba(201,164,74,0.4)", background: "rgba(0,0,0,0.35)" }}>
+              District 1 playoff picture
+            </a>
+          )}
           </>)}
         </FadeIn>
       </div>

@@ -24,6 +24,7 @@ export const routes = {
   clinics:       { title: "Aces Clinics", description: "Lower Merion Aces youth basketball clinics: dates, details and sign ups." },
   store:         { title: "Team Store", description: "Lower Merion Aces Basketball team store." },
   standings:     { title: "Central League Standings", description: "Current Central League boys basketball standings, updated through the season." },
+  playoffs:      { title: "Playoff Picture", description: "Where the Lower Merion Aces stand in the PIAA District 1 Class 6A power ratings, and where the playoff lines are." },
   history:       { title: "Program History", description: "More than a century of Lower Merion basketball: all-time records, the coaches, and the eras that built the Aces." },
   thousand:      { title: "1,000 Point Club", description: "Every Lower Merion Ace to score 1,000 career points, led by Kobe Bryant's 2,883." },
   schedule:      { title: "Schedule", description: "The Lower Merion Aces varsity schedule with times, places and results." },

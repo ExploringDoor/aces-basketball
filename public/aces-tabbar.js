@@ -22,7 +22,7 @@
   // and src/App.jsx). Adam, 11/28: "when you click on more ... it doesn't open up all the things".
   var MORE = [
     ["", [["Home", "/"], ["News", "/news"], ["Kobe", "/kobe"]]],
-    ["Season", [["Roster", "/roster"], ["Schedule", "/schedule"], ["Standings", "/standings"], ["Record Book", "/records"], ["Story of the Season", "/story"]]],
+    ["Season", [["Roster", "/roster"], ["Schedule", "/schedule"], ["Standings", "/standings"], ["Playoff Picture", "/playoffs"], ["Record Book", "/records"], ["Story of the Season", "/story"]]],
     ["History", [["Program History", "/history"], ["Championships", "/championships"], ["The Rafters", "/banners"], ["Every Season", "/seasons"], ["Scrapbook", "/scrapbook"],
       ["Aces vs. Chester", "/rivalry"], ["Head to Head", "/headtohead"], ["Central League", "/league"]]],
     ["People", [["1,000 Club", "/thousand"], ["Alumni", "/alumni"], ["Next Level", "/nextlevel"], ["Alumni Tracker", "/tracker"], ["Who Wore It", "/numbers"], ["Coaching Staff", "/coaching"], ["Hall of Fame", "/hof"]]],

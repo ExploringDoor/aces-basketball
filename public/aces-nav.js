@@ -22,6 +22,7 @@
       { id: "roster", label: "Roster" },
       { id: "schedule", label: "Schedule" },
       { id: "standings", label: "Standings" },
+      { id: "playoffs", label: "Playoff Picture" },
       { id: "records", label: "Record Book" },
       { id: "story", label: "Story of the Season" }
     ] },
