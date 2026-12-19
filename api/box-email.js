@@ -107,6 +107,20 @@ async function buildFor(team, game, d, updated) {
   return buildBoxEmail({ team: teamDoc || {}, game, box, att, oppNames: oppNamesFrom(boxes, game.opponent), updated, site: siteUrl() });
 }
 
+// The recap draft for the News page (api/_recapstep.js), after the box score work is done. It is
+// loaded on demand and wrapped: whatever happens in it, the box score email is already out.
+async function recapAfter(team, games, at, deps) {
+  try {
+    const step = deps.recapStep || (await import('./_recapstep.js')).recapStep;
+    const r = await step({ team, games, at, deps: deps.recapDeps || {} });
+    if (r && !r.skipped) console.log('recap', JSON.stringify(r));
+    return r && !r.skipped ? r : null;
+  } catch (e) {
+    console.error('recap step', String((e && e.message) || e).slice(0, 200));
+    return null;
+  }
+}
+
 export default function handler(req, res) { return run(req, res, new Date()); }
 
 export async function run(req, res, at, deps = {}) {
@@ -186,5 +200,6 @@ export async function run(req, res, at, deps = {}) {
     out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, delivered });
   }
   console.log('box-email', JSON.stringify({ at: at.toISOString(), candidates: games.length, sent, out }));
-  return res.status(200).json({ ok: true, sent, out });
+  const recap = await recapAfter(team, games, at, deps);
+  return res.status(200).json({ ok: true, sent, out, ...(recap ? { recap } : {}) });
 }

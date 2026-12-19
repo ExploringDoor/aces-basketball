@@ -1,11 +1,11 @@
 // pages/NewsPage.jsx
 import { useState } from "react";
-import { FadeIn, Spade, Icon, news, instagram } from "../shared";
+import { FadeIn, Spade, Icon, instagram } from "../shared";
+import { useNews } from "../shared/newsFeed";
 import InstagramPosts from "../shared/InstagramPosts";
 import { titleStories } from "../shared/titleStories";
 import StoryModal from "../shared/StoryModal";
 
-const ordered = [...news].sort((a, b) => (b.sortKey || 0) - (a.sortKey || 0));
 
 // Aces Newsletter sign-up. Posts to /api/newsletter; the hidden "website" field is
 // a honeypot that people never see and bots fill in.
@@ -64,6 +64,7 @@ function NewsletterSignup() {
 
 export default function NewsPage() {
   const [selected, setSelected] = useState(null);
+  const ordered = useNews();   // the built in stories plus the recaps Adam has posted
 
   const featured = ordered.find(p => p.featured) || ordered[0];
   const rest = ordered.filter(p => p.id !== featured?.id);

@@ -7,9 +7,9 @@ import { nextMilestone } from "../shared/careerRecord";
 import { FadeIn, CountUp, Spade, Icon, news, nextGame, lastResult, computeRecord, gameTime, teamLogos, sponsors, instagram, downerRecord, programRecord } from "../shared";
 import InstagramPosts from "../shared/InstagramPosts";
 import AcesInCollege from "../shared/AcesInCollege";
+import { useNews } from "../shared/newsFeed";
 import { seriesVs } from "../shared/headToHead";
 
-const latestNews = [...news].sort((a, b) => (b.sortKey || 0) - (a.sortKey || 0));
 
 const GameBadge = ({ team, size = 46 }) => {
   const logo = teamLogos[team];
@@ -58,6 +58,7 @@ const bannerTexts = [
 
 export default function HomePage({ goTo }) {
   const [histStory, setHistStory] = useState(null);
+  const latestNews = useNews();   // the built in stories plus the recaps Adam has posted
   const hist = historyFor();
   const [activeBanner, setActiveBanner] = useState(0);
   const [heroIn, setHeroIn] = useState(false);

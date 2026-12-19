@@ -52,7 +52,7 @@
       "maxDuration": 60
     },
     "api/box-email.js": {
-      "maxDuration": 60
+      "maxDuration": 300
     },
     "api/booster-payout.js": {
       "maxDuration": 60

@@ -43,7 +43,7 @@ export function seasonYearOf(isoDate) {
 // ── CSV ─────────────────────────────────────────────────────────────────
 /** RFC 4180 rows: quoted fields, doubled quotes, commas and line breaks inside quotes. */
 export function parseCsv(text) {
-  const s = String(text || '').replace(/^﻿/, '');
+  const s = String(text || '').replace(/^\uFEFF/, '');
   const rows = [];
   let row = [], cell = '', quoted = false, any = false;
   for (let i = 0; i < s.length; i++) {

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Recap draft | Lower Merion Aces Basketball</title>
+<link rel="icon" href="/favicon.ico">
+<!--
+  The recap draft page. The "Recap draft" email links here with the game id and a code
+  (?id=...&k=...). Read the draft, change the words, post it to the News page, take it down or
+  throw it away. Talks to /api/recap. Nothing is public until Post is tapped.
+-->
+<style>
+  :root { --maroon:#840036; --gold:#a8842c; --ink:#1c1014; --soft:#6b5a60; --line:#e4dcd8; --bg:#f6f3f0; --ok:#1d7a46; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; -webkit-text-size-adjust:100%; }
+  .wrap { max-width:680px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top, 0px)) 16px calc(40px + env(safe-area-inset-bottom, 0px)); }
+  .top { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .top img { width:34px; height:34px; object-fit:contain; }
+  .top b { font-size:13px; letter-spacing:2px; text-transform:uppercase; color:var(--maroon); }
+  .score { font-size:20px; font-weight:700; line-height:1.25; margin:0 0 4px; }
+  .when { font-size:14px; color:var(--soft); margin:0 0 16px; }
+  .note { font-size:15px; line-height:1.5; border-radius:10px; padding:12px 14px; margin:0 0 16px; background:#fff; border:1px solid var(--line); }
+  .note.on { background:#eaf6ee; border-color:#b9dcc6; color:#14532d; }
+  .note.off { background:#fbeeee; border-color:#eac6c6; color:#7a1f1f; }
+  label { display:block; font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:var(--soft); font-weight:700; margin:16px 0 6px; }
+  input[type=text], textarea { width:100%; font:inherit; font-size:17px; line-height:1.55; color:var(--ink); background:#fff; border:1px solid #cfc4bf; border-radius:10px; padding:12px 14px; }
+  input[type=text] { font-weight:700; font-size:19px; }
+  textarea { min-height:46vh; resize:vertical; }
+  input:focus, textarea:focus { outline:2px solid var(--maroon); outline-offset:1px; border-color:var(--maroon); }
+  .hint { font-size:13px; color:var(--soft); margin:6px 2px 0; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
+  button { font:inherit; font-size:17px; font-weight:700; border-radius:10px; padding:15px 20px; min-height:52px; cursor:pointer; border:1px solid transparent; }
+  button:disabled { opacity:.55; cursor:default; }
+  .primary { background:var(--maroon); color:#fff; flex:1 1 200px; }
+  .plain { background:#fff; color:var(--ink); border-color:#cfc4bf; flex:1 1 150px; }
+  .quiet { background:none; border:none; color:var(--soft); font-weight:600; font-size:15px; text-decoration:underline; padding:12px 6px; min-height:44px; }
+  .msg { font-size:15px; margin-top:14px; min-height:22px; color:var(--ok); font-weight:600; }
+  .msg.bad { color:#a11c1c; }
+  a { color:var(--maroon); font-weight:700; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="/Bulldog.png" alt=""><b>Aces recap draft</b></div>
+
+  <div id="loading" class="note">Opening the recap…</div>
+  <div id="problem" class="note off" hidden></div>
+
+  <div id="editor" hidden>
+    <p class="score" id="score"></p>
+    <p class="when" id="when"></p>
+    <div id="state" class="note"></div>
+
+    <label for="headline">Headline</label>
+    <input type="text" id="headline" maxlength="140" autocomplete="off">
+
+    <label for="body">Story</label>
+    <textarea id="body" spellcheck="true"></textarea>
+    <p class="hint">Leave a blank line between paragraphs.</p>
+
+    <div class="row" id="draftRow">
+      <button class="primary" id="post">Post to the site</button>
+      <button class="plain" id="save">Save for later</button>
+    </div>
+    <div class="row" id="postedRow" hidden>
+      <button class="primary" id="repost">Save changes</button>
+      <button class="plain" id="unpost">Take it down</button>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+    <button class="quiet" id="drop">Throw this draft away</button>
+  </div>
+
+  <div id="gone" hidden>
+    <div class="note">You threw this draft away. It is not on the site.</div>
+    <div class="row"><button class="plain" id="restore">Bring it back</button></div>
+    <div class="msg" id="msg2" role="status"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), id = q.get("id") || "", k = q.get("k") || "";
+  var $ = function (x) { return document.getElementById(x); };
+  var MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var DOW = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var saved = { headline: "", body: "" }, busy = false;
+
+  function longDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+    if (!m) return "";
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+    return DOW[d.getUTCDay()] + ", " + MON[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear();
+  }
+  function problem(text) { $("loading").hidden = true; $("editor").hidden = true; $("gone").hidden = true; $("problem").hidden = false; $("problem").textContent = text; }
+  function say(text, bad, which) { var m = $(which || "msg"); m.textContent = text || ""; m.className = "msg" + (bad ? " bad" : ""); }
+  function words() { return { headline: $("headline").value.trim(), body: $("body").value.replace(/\r\n/g, "\n").trim() }; }
+  function dirty() { var w = words(); return w.headline !== saved.headline || w.body !== saved.body; }
+
+  function show(r) {
+    $("loading").hidden = true; $("problem").hidden = true;
+    if (r.state === "dropped") { $("editor").hidden = true; $("gone").hidden = false; return; }
+    $("gone").hidden = true; $("editor").hidden = false;
+    var won = r.us > r.them;
+    $("score").textContent = "Lower Merion " + r.us + ", " + r.opp + " " + r.them + (won ? " (W)" : " (L)");
+    $("when").textContent = longDate(r.date);
+    $("headline").value = r.headline;
+    $("body").value = (r.body || []).join("\n\n");
+    saved = words();
+    var posted = r.state === "posted";
+    $("draftRow").hidden = posted; $("postedRow").hidden = !posted; $("drop").hidden = posted;
+    var st = $("state");
+    st.className = "note" + (posted ? " on" : "");
+    if (posted) { st.innerHTML = 'This recap is on the site. <a href="/news">See the News page</a>'; }
+    else { st.textContent = "This is a draft. It is not on the site until you tap Post to the site."; }
+  }
+
+  function call(action) {
+    if (busy) return;
+    var w = words();
+    if ((action === "save" || action === "post") && (w.headline.length < 4 || w.body.length < 80)) { say("Add a headline and a few sentences first.", true); return; }
+    busy = true; say("Working…");
+    document.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    fetch("/api/recap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, k: k, action: action, headline: w.headline, body: w.body }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) { say(x.j && x.j.error === "too_short" ? "Add a headline and a few sentences first." : x.j && x.j.error === "too_many_tries" ? "Too many tries. Wait 15 minutes." : "That didn't save. Try again.", true); return; }
+        show(x.j.recap);
+        var done = { save: "Saved.", post: "Posted. It will show on the News page within a couple of minutes.", unpost: "Taken down. It is a draft again.", drop: "", restore: "It's back as a draft." }[action];
+        say(done, false, x.j.recap.state === "dropped" ? "msg2" : "msg");
+      })
+      .catch(function () { say("That didn't save. Check your connection and try again.", true); })
+      .then(function () { busy = false; document.querySelectorAll("button").forEach(function (b) { b.disabled = false; }); });
+  }
+
+  $("post").onclick = function () { call("post"); };
+  $("repost").onclick = function () { call("post"); };
+  $("save").onclick = function () { call("save"); };
+  $("unpost").onclick = function () { if (confirm("Take this recap off the News page?")) call("unpost"); };
+  $("drop").onclick = function () { if (confirm("Throw this draft away? You can bring it back from this page.")) call("drop"); };
+  $("restore").onclick = function () { call("restore"); };
+  window.addEventListener("beforeunload", function (e) { if (!$("editor").hidden && dirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+  if (!id || !k) { problem("This link doesn't open a recap. Use the link in the newest Recap draft email."); return; }
+  fetch("/api/recap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, k: k, action: "read" }) })
+    .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+    .then(function (x) {
+      if (x.status === 200 && x.j.recap) { show(x.j.recap); return; }
+      if (x.status === 404 && x.j.error === "not_written_yet") { problem("This recap is still being written. Try again in a few minutes."); return; }
+      if (x.status === 429) { problem("Too many tries from this network. Wait 15 minutes and open the link again."); return; }
+      problem("This link doesn't open a recap. Use the link in the newest Recap draft email.");
+    })
+    .catch(function () { problem("The recap didn't load. Check your connection and open the link again."); });
+})();
+</script>
+</body>
+</html>

@@ -121,7 +121,7 @@ export function prerender(distDir = join(ROOT, "dist")) {
     `\n</urlset>\n`);
   const priv = Object.keys(routes).filter((id) => isPrivate(id)); // hidden pages stay crawlable so Google can read their noindex
   writeFileSync(join(distDir, "robots.txt"),
-    ["User-agent: *", "Allow: /api/scores", "Allow: /api/district", "Disallow: /api/", "Disallow: /admin.html", "Disallow: /playbook", "Disallow: /checkin.html",
+    ["User-agent: *", "Allow: /api/scores", "Allow: /api/district", "Disallow: /api/", "Disallow: /admin.html", "Disallow: /recap.html", "Disallow: /playbook", "Disallow: /checkin.html",
       ...priv.map((id) => `Disallow: ${pathFor(id)}`), "", `Sitemap: ${SITE_ORIGIN}/sitemap.xml`, ""].join("\n"));
   return { pages: n, sitemap: pub.length };
 }
