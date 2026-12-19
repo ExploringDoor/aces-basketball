@@ -11,7 +11,7 @@
 //
 // The build fails if src/routes.js, the PAGES list in src/App.jsx and the
 // rewrite in vercel.json ever disagree, so a new page can't be half wired.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { routes, pathFor, fullTitle, isPrivate, isHidden, SITE_ORIGIN, SITE_NAME } from "../src/routes.js";
@@ -82,15 +82,32 @@ function checkLists() {
   if (problems.length) throw new Error("prerender: page lists disagree\n  " + problems.join("\n  "));
 }
 
+// Each page's code is its own file (see pg() in src/App.jsx). A page's HTML file asks the browser
+// for that file straight away, so opening /schedule directly doesn't wait for the main file first.
+function pageChunks(distDir) {
+  const app = readFileSync(join(ROOT, "src/App.jsx"), "utf8");
+  const block = app.slice(app.indexOf("const PAGES = {") + 15, app.indexOf("};", app.indexOf("const PAGES = {"))).replace(/\/\/.*$/gm, "");
+  const names = Object.fromEntries([...block.matchAll(/(?:^|[\s{,])([a-z][a-z0-9]*)\s*:\s*([A-Za-z]+Page)\b/g)].map((m) => [m[1], m[2]]));
+  const assets = existsSync(join(distDir, "assets")) ? readdirSync(join(distDir, "assets")) : [];
+  const out = {};
+  for (const [id, name] of Object.entries(names)) {
+    const hits = assets.filter((f) => f.startsWith(name + "-") && f.endsWith(".js"));
+    if (hits.length === 1) out[id] = hits[0];
+  }
+  return out;
+}
+const withPreload = (html, file) => (file ? html.replace("</head>", `  <link rel="modulepreload" crossorigin href="/assets/${file}">\n  </head>`) : html);
+
 export function prerender(distDir = join(ROOT, "dist")) {
   checkLists();
   const base = readFileSync(join(distDir, "index.html"), "utf8");
+  const chunks = pageChunks(distDir);
   let n = 0;
   for (const id of Object.keys(routes)) {
     if (id === "home") continue;
     const out = join(distDir, `${id}.html`);
     if (existsSync(join(ROOT, "public", `${id}.html`))) throw new Error(`prerender: public/${id}.html already exists and would be overwritten`);
-    writeFileSync(out, pageHtml(base, id, { noindex: isPrivate(id) || isHidden(id), noAnalytics: isPrivate(id) }));
+    writeFileSync(out, withPreload(pageHtml(base, id, { noindex: isPrivate(id) || isHidden(id), noAnalytics: isPrivate(id) }), chunks[id]));
     n++;
   }
   writeFileSync(join(distDir, "index.html"), pageHtml(base, "home"));

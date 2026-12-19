@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, lazy, Suspense, Component } from "react";
 import { Spade, schedule, teamLogos, loadLive, nextGame, sponsors } from "./shared";
 import { routes, pathFor, idFromPath, fullTitle, isPrivate, SITE_ORIGIN, SITE_NAME, DEFAULT_DESCRIPTION } from "./routes";
 import { NAVIGATE_EVENT } from "./shared/navigate";
@@ -6,44 +6,59 @@ import ShootathonPopup from "./shared/ShootathonPopup";
 
 
 import HomePage          from "./pages/HomePage";
-import NewsPage          from "./pages/NewsPage";
-import FallClinicsPage   from "./pages/FallClinicsPage";
-import StandingsPage     from "./pages/StandingsPage";
-import PlayoffPicturePage from "./pages/PlayoffPicturePage";
-import StorePage         from "./pages/StorePage";
-import FlyerPage         from "./pages/FlyerPage";
-import HistoryPage       from "./pages/HistoryPage";
-import ThousandClubPage  from "./pages/ThousandClubPage";
-import SchedulePage      from "./pages/SchedulePage";
-import StoryPage         from "./pages/StoryPage";
-import ChampionshipsPage from "./pages/ChampionshipsPage";
-import BannersPage from "./pages/BannersPage";
-import RivalryPage from "./pages/RivalryPage";
-import HeadToHeadPage from "./pages/HeadToHeadPage";
-import SeasonsPage from "./pages/SeasonsPage";
-import NextLevelPage from "./pages/NextLevelPage";
-import AlumniTrackerPage from "./pages/AlumniTrackerPage";
-import WhoWoreItPage from "./pages/WhoWoreItPage";
-import CentralLeaguePage from "./pages/CentralLeaguePage";
-import AlumniPage        from "./pages/AlumniPage";
-import CoachingPage      from "./pages/CoachingPage";
-import RosterPage        from "./pages/RosterPage";
-import RecordBookPage    from "./pages/RecordBookPage";
-import ScrapbookPage     from "./pages/ScrapbookPage";
-import PhotosPage        from "./pages/PhotosPage";
-import VideosPage        from "./pages/VideosPage";
-import KobePage          from "./pages/KobePage";
-import SocialPage        from "./pages/SocialPage";
-import HallOfFamePage    from "./pages/HallOfFamePage";
-import SupportPage       from "./pages/SupportPage";
-import YouthProgramsPage  from "./pages/YouthProgramsPage";
-import AcademicsPage      from "./pages/AcademicsPage";
-import SponsorshipsPage   from "./pages/SponsorshipsPage";
-import ScoresPage         from "./pages/ScoresPage";
-import ScoutingPage       from "./pages/ScoutingPage";
-import PracticePage       from "./pages/PracticePage";
-import NewsletterPage     from "./pages/NewsletterPage";
-import PhoenixPage        from "./pages/PhoenixPage";
+
+// Every page but Home is its own file, downloaded the first time it is opened (Adam, 12/18/26,
+// pick "8": the site used to send every page's code, about 1.1 MB, on the first visit). goTo
+// starts the download while the maroon sweep covers the screen, and the pages people open most
+// are fetched quietly once the home page has settled.
+// If a file is gone (a new version of the site went live while this tab was open), the page
+// reloads once to pick up the new version.
+function chunkFailed(err) {
+  try {
+    const k = "aces-chunk-reload", last = Number(sessionStorage.getItem(k) || 0);
+    if (Date.now() - last > 30000) { sessionStorage.setItem(k, String(Date.now())); window.location.reload(); return new Promise(() => {}); }
+  } catch (e) { /* no session storage: fall through to the message */ }
+  throw err;
+}
+const pg = (loader) => { const C = lazy(() => loader().catch(chunkFailed)); C.preload = () => loader().catch(() => {}); return C; };
+const NewsPage = pg(() => import("./pages/NewsPage"));
+const FallClinicsPage = pg(() => import("./pages/FallClinicsPage"));
+const StandingsPage = pg(() => import("./pages/StandingsPage"));
+const PlayoffPicturePage = pg(() => import("./pages/PlayoffPicturePage"));
+const StorePage = pg(() => import("./pages/StorePage"));
+const FlyerPage = pg(() => import("./pages/FlyerPage"));
+const HistoryPage = pg(() => import("./pages/HistoryPage"));
+const ThousandClubPage = pg(() => import("./pages/ThousandClubPage"));
+const SchedulePage = pg(() => import("./pages/SchedulePage"));
+const StoryPage = pg(() => import("./pages/StoryPage"));
+const ChampionshipsPage = pg(() => import("./pages/ChampionshipsPage"));
+const BannersPage = pg(() => import("./pages/BannersPage"));
+const RivalryPage = pg(() => import("./pages/RivalryPage"));
+const HeadToHeadPage = pg(() => import("./pages/HeadToHeadPage"));
+const SeasonsPage = pg(() => import("./pages/SeasonsPage"));
+const NextLevelPage = pg(() => import("./pages/NextLevelPage"));
+const AlumniTrackerPage = pg(() => import("./pages/AlumniTrackerPage"));
+const WhoWoreItPage = pg(() => import("./pages/WhoWoreItPage"));
+const CentralLeaguePage = pg(() => import("./pages/CentralLeaguePage"));
+const AlumniPage = pg(() => import("./pages/AlumniPage"));
+const CoachingPage = pg(() => import("./pages/CoachingPage"));
+const RosterPage = pg(() => import("./pages/RosterPage"));
+const RecordBookPage = pg(() => import("./pages/RecordBookPage"));
+const ScrapbookPage = pg(() => import("./pages/ScrapbookPage"));
+const PhotosPage = pg(() => import("./pages/PhotosPage"));
+const VideosPage = pg(() => import("./pages/VideosPage"));
+const KobePage = pg(() => import("./pages/KobePage"));
+const SocialPage = pg(() => import("./pages/SocialPage"));
+const HallOfFamePage = pg(() => import("./pages/HallOfFamePage"));
+const SupportPage = pg(() => import("./pages/SupportPage"));
+const YouthProgramsPage = pg(() => import("./pages/YouthProgramsPage"));
+const AcademicsPage = pg(() => import("./pages/AcademicsPage"));
+const SponsorshipsPage = pg(() => import("./pages/SponsorshipsPage"));
+const ScoresPage = pg(() => import("./pages/ScoresPage"));
+const ScoutingPage = pg(() => import("./pages/ScoutingPage"));
+const PracticePage = pg(() => import("./pages/PracticePage"));
+const NewsletterPage = pg(() => import("./pages/NewsletterPage"));
+const PhoenixPage = pg(() => import("./pages/PhoenixPage"));
 
 const PAGES = {
   home: null, news: NewsPage, clinics: FallClinicsPage, store: StorePage, flyers: FlyerPage, standings: StandingsPage, playoffs: PlayoffPicturePage, history: HistoryPage, thousand: ThousandClubPage,
@@ -59,6 +74,22 @@ const PAGES = {
   newsletter: NewsletterPage, // admin tool, not in the menu: write and send the Aces Newsletter to the families
   phoenix: PhoenixPage, // team trip page, not in the menu: players and parents open it with one shared family code
 };
+
+const preloadPage = (id) => { const C = PAGES[id]; if (C && typeof C.preload === "function") C.preload(); };
+const PageLoading = () => <div aria-busy="true" style={{ minHeight: "100vh" }} />;
+class PageBoundary extends Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section style={{ minHeight: "70vh", padding: "140px 6% 80px", textAlign: "center", fontFamily: "'Source Sans 3',sans-serif", color: "rgba(255,255,255,0.75)" }}>
+        <p style={{ fontSize: 16, marginBottom: 18 }}>This page didn't load.</p>
+        <button onClick={() => window.location.reload()} style={{ fontFamily: "'Oswald',sans-serif", fontSize: 13, letterSpacing: 2, textTransform: "uppercase", color: "var(--gold)", background: "transparent", border: "1px solid rgba(201,164,74,0.5)", borderRadius: 8, padding: "12px 24px", cursor: "pointer" }}>Try again</button>
+      </section>
+    );
+  }
+}
 
 // Menu ids that open a standalone page instead of an in-app page.
 const EXTERNAL = { shootathon: "/donate.html", playbook: "/playbook.html", attitude: "/attitude/" };
@@ -335,6 +366,13 @@ export default function App() {
     if (known && typeof window.acesTrack === "function") window.acesTrack(pathFor(page), document.title, isPrivate(page));
   }, [page]);
 
+  // Once things are quiet, fetch the pages people open most so they are instant.
+  useEffect(() => {
+    const warm = () => ["schedule", "roster", "standings", "news"].forEach(preloadPage);
+    const idle = window.requestIdleCallback ? window.requestIdleCallback(warm, { timeout: 6000 }) : setTimeout(warm, 3500);
+    return () => { if (window.cancelIdleCallback && window.requestIdleCallback) window.cancelIdleCallback(idle); else clearTimeout(idle); };
+  }, []);
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 130);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -348,6 +386,7 @@ export default function App() {
     if (Object.prototype.hasOwnProperty.call(EXTERNAL, id)) { window.location.href = EXTERNAL[id]; return; }
     if (!isPage(id)) id = "home";
     if (id === page) { window.scrollTo(0, 0); return; }
+    preloadPage(id);   // its file downloads while the sweep plays
     // Maroon sweep covers the screen, page swaps underneath, sweep exits.
     setSweep(s => s + 1);
     clearTimeout(navTimer.current);
@@ -642,7 +681,7 @@ export default function App() {
 
       {/* Page content */}
       <div style={{ paddingTop:"calc(82px + env(safe-area-inset-top, 0px))", minHeight:"100vh", background:"#0a0005" }}>
-        {page === "home" ? <HomePage goTo={goTo} /> : PageComponent ? <PageComponent /> : <NotFound goTo={goTo} />}
+        {page === "home" ? <HomePage goTo={goTo} /> : PageComponent ? <PageBoundary key={page}><Suspense fallback={<PageLoading />}><PageComponent /></Suspense></PageBoundary> : <NotFound goTo={goTo} />}
         <footer style={{ background:"#050003", borderTop:"1px solid rgba(132,0,54,0.28)", marginTop:40 }}>
           <div style={{ maxWidth:1100, margin:"0 auto", padding:"18px 5% 16px", display:"flex", flexWrap:"wrap", alignItems:"center", justifyContent:"space-between", gap:"10px 24px" }}>
             <div style={{ display:"flex", alignItems:"center", gap:10 }}>
