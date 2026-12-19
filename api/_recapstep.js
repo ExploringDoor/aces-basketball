@@ -83,6 +83,7 @@ export async function setRecap(d, id, fn) {
 export async function recapStep({ team, games, at, deps = {} }) {
   const d = { ...realDeps, ...deps };
   const now = at.getTime();
+  const t0 = Date.now();   // the writer can take minutes: mail_at is when the draft is saved, on the run's clock
   const configured = deps.recapConfigured ? deps.recapConfigured() : !!process.env.ANTHROPIC_API_KEY;
   if (!configured) return { skipped: 'writer_not_configured' };
   const real = (games || []).filter((g) => g && g.status === 'final' && (g.type || 'game') === 'game' && ID_RE.test(String(g.id || '')) && Number(g.us) !== Number(g.them));
@@ -132,7 +133,7 @@ export async function recapStep({ team, games, at, deps = {} }) {
     // a draft that was there before a Reopen stays readable while the new one is written
     headline: (prior && prior.headline) || '', body: (prior && Array.isArray(prior.body) && prior.body) || [],
   };
-  const claim = { ...base, state: 'drafting', at: now, tries };
+  const claim = { ...base, state: 'drafting', at: now, tries, rev: (Number(prior && prior.rev) || 0) + 1 };
   const fields = { site: SITE_TAG, json: JSON.stringify({ ...all, [game.id]: claim }), updated_at: at.toISOString() };
   const c = meta
     ? await d.fsPatchVerified(RECAPS_PATH, fields, 1, { ifUpdateTime: meta.updateTime })
@@ -170,7 +171,7 @@ export async function recapStep({ team, games, at, deps = {} }) {
 
   const updated = !!(prior && prior.headline);
   const saved = await setRecap(d, game.id, (cur) => (mine(cur)
-    ? { ...base, state: 'draft', headline: draft.headline, body: draft.body, model: draft.model || '', drafted_at: at.toISOString(), tries, edited: false, mail_at: now, mail_tries: 0 }
+    ? { ...base, state: 'draft', headline: draft.headline, body: draft.body, model: draft.model || '', drafted_at: at.toISOString(), tries, edited: false, mail_at: now + (Date.now() - t0), mail_tries: 0 }
     : null));
   if (!saved) return { game: game.id, skipped: 'lost_after_writing' };
 

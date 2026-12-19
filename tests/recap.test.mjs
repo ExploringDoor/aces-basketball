@@ -309,7 +309,8 @@ console.log('\nrecap drafts: second review fixes');
 await test('next game: a tournament day comes first when it is sooner; the record counts this season only', () => {
   const box = { rows: [] };
   const dec28 = R.recapFacts({ game: { ...GAME, date: '2026-12-28' }, box, sched: SCHED.concat([{ opp: 'Coatesville', iso: '2027-01-03T14:00:00-05:00', neutral: true, venue: 'West Chester University' }]), tournaments: TOURN });
-  assert.match(dec28, /Next game: Tuesday, December 29, 2026, in the Cactus Jam tournament \(Phoenix, AZ\); the opponent is not set yet\./);
+  assert.match(dec28, /Next game: Tuesday, December 29, 2026, in the Cactus Jam tournament \(Phoenix, AZ\)\.\n?/);
+  assert.ok(!/opponent/i.test(dec28.split('Next game')[1]), 'no claim about the opponent');
   const dec29 = R.recapFacts({ game: { ...GAME, date: '2026-12-29' }, box, sched: SCHED, tournaments: TOURN });
   assert.match(dec29, /Next game: Wednesday, December 30, 2026, in the Cactus Jam tournament/);
   const dec30 = R.recapFacts({ game: { ...GAME, date: '2026-12-30' }, box, sched: [{ opp: 'Coatesville', iso: '2027-01-03T14:00:00-05:00', neutral: true, venue: 'West Chester University' }], tournaments: TOURN });
@@ -360,6 +361,43 @@ await test('while a new draft is written the old words stay readable; a page tha
   assert.equal(fresh.body.recap.state, 'posted');
   const later = deps();
   assert.deepEqual(await step(later.d, new Date(AT.getTime() + 3600e3), [{ ...GAME, us: 14 }]), { skipped: 'nothing_to_draft' }, 'posted: never rewritten');
+});
+
+await test('third round: a rewrite keeps counting revisions; nothing can be saved while it is being written', async () => {
+  seedBox();
+  await step(deps().d);
+  const v1 = (await post({ id: GID, k: K(), action: 'read' })).body.recap.rev;
+  fake.state.docs.delete(BOXMARK); seedBox('sent', `${GAME.finalAt}:14-8`);
+  // a rewrite that is still being written
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  let saw = null;
+  const slow = deps({ writeRecap: async () => { saw = await post({ id: GID, k: K(), action: 'save', rev: (await post({ id: GID, k: K(), action: 'read' })).body.recap.rev, headline: 'Old words kept', body: DRAFT.body.join('\n\n') }); await gate; return { ...DRAFT, headline: 'Aces beat Upper Darby 14-8' }; } });
+  const p = step(slow.d, AT, [{ ...GAME, us: 14 }]);
+  await new Promise((r) => setTimeout(r, 30));
+  release();
+  const r = await p;
+  assert.deepEqual([saw.statusCode, saw.body.error], [409, 'being_rewritten']);
+  assert.equal(r.drafted, true);
+  const now = recaps()[GID];
+  assert.equal(now.headline, 'Aces beat Upper Darby 14-8');
+  assert.ok(now.rev > v1 + 1, 'revisions keep going up across a rewrite');
+  const stale = await post({ id: GID, k: K(), action: 'post', rev: v1, headline: 'Old words', body: DRAFT.body.join('\n\n') });
+  assert.deepEqual([stale.statusCode, stale.body.error], [409, 'changed']);
+});
+await test('third round: the resend clock starts when the draft is saved, even after a slow writer', async () => {
+  seedBox();
+  const realNow = Date.now;
+  let clock = AT.getTime();
+  Date.now = () => clock;
+  try {
+    const slow = deps({ writeRecap: async () => { clock += 150e3; return DRAFT; } });   // the writer took 2.5 minutes
+    await step(slow.d);
+    assert.equal(recaps()[GID].mail_at, AT.getTime() + 150e3);
+  } finally { Date.now = realNow; }
+  const doc = recaps()[GID];
+  fake.seed(R.RECAPS_PATH, { site: SITE_TAG, json: JSON.stringify({ [GID]: { ...doc, emailed_at: undefined } }) });
+  assert.deepEqual(await step(deps().d, new Date(AT.getTime() + 180e3)), { skipped: 'nothing_to_draft' }, '30 s after saving: not a resend yet');
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

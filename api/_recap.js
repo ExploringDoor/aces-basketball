@@ -142,7 +142,7 @@ export function recapFacts({ game, box, oppNames = {}, sched = [], tournaments =
   // No tip times: a game far from home is listed in Eastern time, and a wrong time is worse than none.
   const next = nextGameAfter(sched, date, tournaments);
   if (next && next.game) lines.push('', `Next game: ${longDate(next.day)}, ${next.game.neutral ? 'vs' : next.game.home ? 'home vs' : 'at'} ${next.game.opp}${next.game.neutral && next.game.venue ? ' (' + next.game.venue + ')' : ''}.`);
-  if (next && next.tournament) lines.push('', `Next game: ${longDate(next.day)}, in the ${next.tournament.name} tournament${next.tournament.venue ? ' (' + next.tournament.venue + ')' : ''}; the opponent is not set yet.`);
+  if (next && next.tournament) lines.push('', `Next game: ${longDate(next.day)}, in the ${next.tournament.name} tournament${next.tournament.venue ? ' (' + next.tournament.venue + ')' : ''}.`);
   return lines.join('\n');
 }
 

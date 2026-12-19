@@ -28,7 +28,7 @@ const view = (r) => ({
 });
 const READABLE = new Set(['draft', 'posted', 'dropped']);
 // A recap being written again (or whose rewrite failed) still has the earlier words: show those as a draft.
-const asSeen = (r) => (r && READABLE.has(r.state) ? r : r && (r.state === 'drafting' || r.state === 'failed') && recapOk(r) ? { ...r, state: 'draft' } : null);
+const asSeen = (r) => (r && READABLE.has(r.state) ? r : r && (r.state === 'drafting' || r.state === 'failed') && recapOk(r) ? { ...r, state: 'draft', edited: r.state === 'failed' ? true : !!r.edited } : null);
 
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return json(res, 405, { error: 'method' });
@@ -75,6 +75,7 @@ export default async function handler(req, res) {
   try {
     next = await setRecap(d, id, (curIn) => {
       let cur = curIn;
+      if (cur && cur.state === 'drafting') { refused = 'being_rewritten'; return null; }
       const seen = asSeen(cur);
       if (!seen) { refused = 'no_recap'; return null; }
       // the page sends the revision it showed; anything newer since then (a rewrite, another phone) wins
