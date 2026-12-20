@@ -229,6 +229,7 @@ function Itinerary({ trip, today }) {
       {b.games.length > 0 && (
         <Sub title={b.title || "The bracket"}>
           {b.note && <div style={{ ...small, marginBottom: 10 }}>{b.note}</div>}
+          {b.link && <a href={b.link} target="_blank" rel="noopener noreferrer" style={{ ...small, color: GOLD, fontWeight: 700, textDecoration: "none", display: "inline-block", marginBottom: 12 }}>{b.link_label || "Tournament website"} ›</a>}
           <div style={{ display: "grid", gap: 12 }}>
             {bDates.map((date) => (
               <div key={date || "x"} style={card}>

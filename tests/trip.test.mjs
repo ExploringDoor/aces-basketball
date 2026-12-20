@@ -134,6 +134,11 @@ await test('the four boxes: links are https only, emails plain, weather spot in 
   assert.deepEqual(pn.map((n) => n.link), ['https://www.tsa.gov/confirmid', '']);
   assert.equal(pn[0].link_label, 'Pay the $45 ConfirmID fee at tsa.gov');
   assert.equal(t.bracket.games.length, 1); assert.equal(t.bracket.games[0].label.length, 40);
+  // the bracket box can carry the tournament's website (12/20, Phil)
+  const bl = cleanTrip({ bracket: { title: 'C', link: 'https://globalsande.com/cactus-jam/', link_label: 'Cactus Jam website', games: [{ top: 'A' }] } }).bracket;
+  assert.deepEqual([bl.link, bl.link_label], ['https://globalsande.com/cactus-jam/', 'Cactus Jam website']);
+  assert.equal(cleanTrip({ bracket: { link: 'javascript:alert(1)' } }).bracket.link, '');
+  assert.equal(t.bracket.link, '');
   const empty = cleanTrip({});
   assert.deepEqual([empty.pack_notes, empty.bracket.games, empty.weather.lat], [[], [], null]);
 });

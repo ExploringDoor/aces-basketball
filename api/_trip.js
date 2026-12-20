@@ -58,6 +58,8 @@ export function cleanTrip(raw) {
     // the tournament's games in order; "top" is the home team (the bracket's own rule)
     bracket: {
       title: str(br.title, 80), note: str(br.note, 400),
+      // the tournament's own website (12/20, Phil: link the Cactus Jam site)
+      link: httpsUrl(br.link), link_label: str(br.link_label, 60),
       games: arr(br.games, 24).map((g) => { g = obj(g); return { n: str(g.n, 6), date: ymd(g.date), time: str(g.time, 20), top: str(g.top, 60), bottom: str(g.bottom, 60), label: str(g.label, 40), top_score: str(g.top_score, 4), bottom_score: str(g.bottom_score, 4) }; }).filter((g) => g.top || g.bottom),
     },
   };
