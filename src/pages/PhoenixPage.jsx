@@ -157,6 +157,9 @@ function GameCard({ g, today }) {
   );
 }
 
+// a day where nothing has a time (Sunday's "team preparations") doesn't need the time column
+const timed = (d) => d.items.some((i) => i.time);
+
 function Itinerary({ trip, today }) {
   const hotel = trip.hotel || {};
   const dates = [...new Set([...trip.days.map((d) => d.date), ...trip.games.map((g) => g.date)].filter(Boolean))].sort();
@@ -177,8 +180,8 @@ function Itinerary({ trip, today }) {
               {d.items.length > 0 && (
                 <div style={{ marginTop: 6 }}>
                   {d.items.map((it, j) => (
-                    <div key={j} style={{ display: "grid", gridTemplateColumns: "72px 1fr", gap: 10, padding: "9px 0", borderTop: j || games.length ? "1px solid rgba(255,255,255,0.06)" : "none" }}>
-                      <span style={{ fontFamily: OSW, fontSize: 14, color: GOLD, paddingTop: 2 }}>{it.time}</span>
+                    <div key={j} style={{ display: "grid", gridTemplateColumns: timed(d) ? "72px 1fr" : "1fr", gap: 10, padding: "9px 0", borderTop: j || games.length ? "1px solid rgba(255,255,255,0.06)" : "none" }}>
+                      {timed(d) && <span style={{ fontFamily: OSW, fontSize: 14, color: GOLD, paddingTop: 2 }}>{it.time}</span>}
                       <span>
                         <span style={body}>{it.text}</span>
                         {it.where && <span style={{ ...small, display: "flex", gap: 10 }}>{it.where}<MapLink q={it.where} /></span>}
