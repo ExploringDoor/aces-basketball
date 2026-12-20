@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as fake from './_fake.js';
 import trip, { TRIP_MISS_LIMIT } from '../api/trip.js';
 import scouting from '../api/scouting.js';
-import { TRIP_PATH, tripCodeHash, cleanTrip, telOf, normTripCode, tripCodeMatches } from '../api/_trip.js';
+import { TRIP_PATH, tripCodeHash, cleanTrip, telOf, normTripCode, tripCodeMatches, httpsUrl, emailOf } from '../api/_trip.js';
 import { SITE_TAG } from '../api/_site.js';
 
 fake.install();
@@ -111,6 +111,27 @@ await test('telOf and normTripCode', async () => {
   assert.equal(normTripCode(' Cactus-48 21 '), 'cactus4821');
   assert.equal(tripCodeMatches({ code_salt: SALT, code_hash: 'short' }, CODE), false);
   assert.equal(tripCodeMatches(null, CODE), false);
+});
+await test('the four boxes: links are https only, emails plain, weather spot in range', async () => {
+  for (const bad of ['javascript:alert(1)', 'http://weather.com/x', 'https://', 'https://x.com/a b', 'https://evil.com/"><script>', 'data:text/html,hi']) assert.equal(httpsUrl(bad), '', bad);
+  assert.equal(httpsUrl('https://www.ballertv.com/organizations/global-sports-and-events'), 'https://www.ballertv.com/organizations/global-sports-and-events');
+  assert.equal(emailOf('downerg@lmsd.org'), 'downerg@lmsd.org');
+  for (const bad of ['javascript:x@y.com', 'a@b', 'a b@c.org', 'x@y.org?cc=z@w.org']) assert.equal(emailOf(bad), '', bad);
+  const t = cleanTrip({
+    games: [{ opp: 'U', watch: 'javascript:alert(1)', watch_label: 'Watch' }, { opp: 'V', watch: 'https://www.ballertv.com/o' }],
+    contacts: [{ name: 'Coach', email: 'coach@school.org', phone: '610-555-0101' }, { name: 'Bad', email: 'nope' }],
+    weather: { lat: '33.43', lon: -111.94, link: 'http://x.com', note: 'Cool at night' },
+    pack_notes: [{ title: 'ID', text: 'REAL ID' }, { title: 'Empty' }],
+    bracket: { title: 'Cactus', games: [{ n: '1', date: '2026-12-28', time: '9:00 AM', top: 'University (WA)', bottom: 'Lower Merion (PA)', label: 'x'.repeat(90) }, { n: '2' }] },
+  });
+  assert.deepEqual(t.games.map((g) => g.watch), ['', 'https://www.ballertv.com/o']);
+  assert.deepEqual(t.contacts.map((c) => c.email), ['coach@school.org', '']);
+  assert.deepEqual([t.weather.lat, t.weather.lon, t.weather.link, t.weather.note], [33.43, -111.94, '', 'Cool at night']);
+  assert.deepEqual(cleanTrip({ weather: { lat: 200, lon: 'east' } }).weather, { place: '', lat: null, lon: null, note: '', link: '' });
+  assert.deepEqual(t.pack_notes, [{ title: 'ID', text: 'REAL ID' }]);
+  assert.equal(t.bracket.games.length, 1); assert.equal(t.bracket.games[0].label.length, 40);
+  const empty = cleanTrip({});
+  assert.deepEqual([empty.pack_notes, empty.bracket.games, empty.weather.lat], [[], [], null]);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

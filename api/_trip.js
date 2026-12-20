@@ -27,11 +27,18 @@ const ymd = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''
 /** Digits for a tel: link, '' when it isn't a phone number. */
 export const telOf = (p) => { const d = String(p || '').replace(/[^\d+]/g, ''); return /^\+?\d{7,15}$/.test(d) ? d : ''; };
 const keep = (o) => Object.values(o).some((x) => (Array.isArray(x) ? x.length : !!x));
+/** Only plain https links (a watch link, a forecast page); anything else, javascript: included, is dropped. */
+export const httpsUrl = (v) => { const s = str(v, 300); return /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>\\]*)?$/i.test(s) ? s : ''; };
+/** A plain email address for a mailto: link, '' otherwise. */
+export const emailOf = (v) => { const s = str(v, 80); return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s) ? s : ''; };
+const num = (v, lo, hi) => { if (v === '' || v === null || v === undefined) return null; const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 
 /** Everything the page can show. Unknown fields are dropped, every string is capped, empty rows go. */
 export function cleanTrip(raw) {
   const t = obj(raw);
   const hotel = obj(t.hotel);
+  const wx = obj(t.weather);
+  const br = obj(t.bracket);
   return {
     title: str(t.title, 60) || 'Phoenix Trip',
     dates: str(t.dates, 80),
@@ -39,12 +46,20 @@ export function cleanTrip(raw) {
     updates: arr(t.updates, 20).map((u) => ({ at: str(obj(u).at, 40), text: str(obj(u).text, 500) })).filter((u) => u.text),
     flights: arr(t.flights, 6).map((f) => { f = obj(f); return { label: str(f.label, 40), date: ymd(f.date), airline: str(f.airline, 40), number: str(f.number, 20), depart: str(f.depart, 100), arrive: str(f.arrive, 100), meet: str(f.meet, 300) }; }).filter(keep),
     hotel: { name: str(hotel.name, 100), address: str(hotel.address, 200), phone: str(hotel.phone, 30), note: str(hotel.note, 500) },
-    games: arr(t.games, 10).map((g) => { g = obj(g); return { date: ymd(g.date), time: str(g.time, 20), opp: str(g.opp, 60), where: str(g.where, 120), address: str(g.address, 200), uniform: str(g.uniform, 40), note: str(g.note, 300), result: str(g.result, 40) }; }).filter((g) => g.opp || g.date),
+    games: arr(t.games, 10).map((g) => { g = obj(g); return { date: ymd(g.date), time: str(g.time, 20), title: str(g.title, 30), opp: str(g.opp, 60), where: str(g.where, 120), address: str(g.address, 200), uniform: str(g.uniform, 40), note: str(g.note, 400), result: str(g.result, 40), watch: httpsUrl(g.watch), watch_label: str(g.watch_label, 40) }; }).filter((g) => g.opp || g.date),
     days: arr(t.days, 12).map((d) => { d = obj(d); return { date: ymd(d.date), title: str(d.title, 80), items: arr(d.items, 25).map((i) => { i = obj(i); return { time: str(i.time, 20), text: str(i.text, 240), where: str(i.where, 160), note: str(i.note, 300) }; }).filter((i) => i.text) }; }).filter((d) => d.date || d.items.length),
+    pack_notes: arr(t.pack_notes, 6).map((i) => { i = obj(i); return { title: str(i.title, 60), text: str(i.text, 1000) }; }).filter((i) => i.text),
     packing: arr(t.packing, 10).map((p) => { p = obj(p); return { group: str(p.group, 40), items: arr(p.items, 50).map((x) => str(x, 120)).filter(Boolean) }; }).filter((p) => p.items.length),
     rules: arr(t.rules, 25).map((x) => str(x, 400)).filter(Boolean),
-    contacts: arr(t.contacts, 12).map((c) => { c = obj(c); return { name: str(c.name, 60), role: str(c.role, 60), phone: str(c.phone, 30) }; }).filter((c) => c.name),
+    contacts: arr(t.contacts, 12).map((c) => { c = obj(c); return { name: str(c.name, 60), role: str(c.role, 60), phone: str(c.phone, 30), email: emailOf(c.email) }; }).filter((c) => c.name),
     info: arr(t.info, 15).map((i) => { i = obj(i); return { title: str(i.title, 80), text: str(i.text, 1500) }; }).filter((i) => i.title && i.text),
+    // the Weather box: a live forecast for lat/lon (the page asks Open-Meteo itself), a note, a forecast page
+    weather: { place: str(wx.place, 40), lat: num(wx.lat, -90, 90), lon: num(wx.lon, -180, 180), note: str(wx.note, 600), link: httpsUrl(wx.link) },
+    // the tournament's games in order; "top" is the home team (the bracket's own rule)
+    bracket: {
+      title: str(br.title, 80), note: str(br.note, 400),
+      games: arr(br.games, 24).map((g) => { g = obj(g); return { n: str(g.n, 6), date: ymd(g.date), time: str(g.time, 20), top: str(g.top, 60), bottom: str(g.bottom, 60), label: str(g.label, 40), top_score: str(g.top_score, 4), bottom_score: str(g.bottom_score, 4) }; }).filter((g) => g.top || g.bottom),
+    },
   };
 }
 
