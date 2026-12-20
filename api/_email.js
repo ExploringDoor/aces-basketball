@@ -271,6 +271,9 @@ export function buildPledgeEmail(pledge, targetName) {
 // donors got in past years). A results card: his made throws, the math, one button.
 export function buildPayLinkEmail(pledge, targetName, link, makes, opts = {}) {
   const reminder = !!(opts && opts.reminder);
+  // Reminders already sent to this pledge (12/20, Adam): the 2nd one says "Second reminder" and that
+  // the fundraiser is wrapping up this week.
+  const prior = reminder ? Math.max(0, parseInt(pledge.reminder_count, 10) || 0) : 0;
   const made = parseInt(makes, 10) || 0;
   const amount = dollars(pledge.amount_cents);
   // The donor chose to cover the card fee: show it as its own line so the total adds up (12/12)
@@ -294,7 +297,7 @@ export function buildPayLinkEmail(pledge, targetName, link, makes, opts = {}) {
   const inner = `
     <p style="margin:0 0 14px;font-size:15px">${hi}</p>
     ${reminder
-    ? `<p style="color:#444;line-height:1.6;margin:0 0 18px;font-size:15px">Just a friendly reminder: your pledge for <strong>${who}</strong> in the LM Aces Free Throw Fundraiser on Sunday, December 13 is still open. Here is how ${first} did at the line and what your pledge comes to. If you have already paid, thank you, and you can ignore this email.</p>`
+    ? `<p style="color:#444;line-height:1.6;margin:0 0 18px;font-size:15px">Just a friendly reminder: your pledge for <strong>${who}</strong> in the LM Aces Free Throw Fundraiser on Sunday, December 13 is still open.${prior >= 1 ? ' We\'re wrapping up the fundraiser this week.' : ''} Here is how ${first} did at the line and what your pledge comes to. If you have already paid, thank you, and you can ignore this email.</p>`
     : `<p style="color:#444;line-height:1.6;margin:0 0 18px;font-size:15px">Thank you for sponsoring <strong>${who}</strong> in the LM Aces Free Throw Fundraiser on Sunday, December 13. Here is how ${first} did at the line and what your pledge comes to.</p>`}
     <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:0;margin:0 0 20px">
       <tr>
@@ -320,7 +323,7 @@ export function buildPayLinkEmail(pledge, targetName, link, makes, opts = {}) {
     ${donTaxFooter(false)}`;
   const subject = `${player || 'Your player'} made ${made} free throws. Your total is ${amount}`;
   return reminder
-    ? { subject: `Reminder: ${subject}`, html: donShell('FREE THROW FUNDRAISER REMINDER', inner) }
+    ? { subject: `${prior === 1 ? 'Second reminder' : 'Reminder'}: ${subject}`, html: donShell('FREE THROW FUNDRAISER REMINDER', inner) }
     : { subject, html: donShell('FREE THROW FUNDRAISER RESULTS', inner) };
 }
 

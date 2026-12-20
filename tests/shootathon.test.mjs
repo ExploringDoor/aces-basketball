@@ -631,6 +631,20 @@ await test('reminder email: says Reminder, same total and pay link', () => {
   const first = buildPayLinkEmail({ kind: 'per_shot', per_shot_cents: 100, amount_cents: 6600 }, 'Gabriel Neill', 'https://dba.test/x', 66);
   assert.doesNotMatch(first.subject + first.html, /Reminder|REMINDER|friendly reminder/);
 });
+await test('second reminder (12/20): subject says Second reminder and the fundraiser is wrapping up this week', () => {
+  const pl = { kind: 'per_shot', per_shot_cents: 100, amount_cents: 6600, donor_name: 'Pat Smith', reminder_count: 1 };
+  const two = buildPayLinkEmail(pl, 'Gabriel Neill', 'https://dba.test/donate-pay.html?p=abc', 66, { reminder: true });
+  assert.equal(two.subject, 'Second reminder: Gabriel Neill made 66 free throws. Your total is $66.00');
+  assert.match(two.html, /still open\. We(&#39;|')re wrapping up the fundraiser this week\. Here is how Gabriel/);
+  assert.match(two.html, /Pay \$66\.00/); assert.match(two.html, /already paid/); assert.doesNotMatch(two.html + two.subject, /[–—]/);
+  // stored as a string by the REST layer: same result
+  assert.equal(buildPayLinkEmail(Object.assign({}, pl, { reminder_count: '1' }), 'Gabriel Neill', 'https://dba.test/x', 66, { reminder: true }).subject.slice(0, 16), 'Second reminder:');
+  // first reminder unchanged, and a first pay link email never says wrapping up even with a count
+  const one = buildPayLinkEmail(Object.assign({}, pl, { reminder_count: 0 }), 'Gabriel Neill', 'https://dba.test/x', 66, { reminder: true });
+  assert.ok(one.subject.startsWith('Reminder: ')); assert.doesNotMatch(one.html, /wrapping up/);
+  const pay = buildPayLinkEmail(pl, 'Gabriel Neill', 'https://dba.test/x', 66);
+  assert.doesNotMatch(pay.subject + pay.html, /Reminder|reminder|wrapping up/);
+});
 await test('a marked unpaid pledge gets one reminder, the mark is cleared, the amount is untouched', async () => {
   const id = await invoicedPledge(10);
   const amt = fake.doc('pledges/' + id).amount_cents;
