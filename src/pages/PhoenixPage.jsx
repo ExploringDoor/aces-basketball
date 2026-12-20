@@ -383,6 +383,13 @@ function Trip({ trip, updatedAt, onForget }) {
     <div>
       {trip.dates && <div style={{ fontFamily: OSW, fontSize: 18, letterSpacing: 1, color: GOLD, marginTop: 4 }}>{trip.dates}</div>}
       <div style={{ ...small, marginTop: 6 }}>Phoenix is 2 hours behind home. Times on this page are Arizona time unless they say otherwise.</div>
+      {/* the tournament's website up top too (12/20, Phil via Adam: "top of page") */}
+      {trip.bracket && trip.bracket.link && (
+        <a href={trip.bracket.link} target="_blank" rel="noopener noreferrer" style={{ ...card, marginTop: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textDecoration: "none", borderColor: "rgba(212,175,55,0.45)" }}>
+          <span style={{ ...body, color: GOLD, fontWeight: 700 }}>{trip.bracket.link_label || "Tournament website"}</span>
+          <span style={{ fontFamily: OSW, fontSize: 20, color: GOLD }}>›</span>
+        </a>
+      )}
 
       {trip.updates.length > 0 && (
         <div style={{ ...card, marginTop: 18, borderColor: "rgba(212,175,55,0.45)", background: "rgba(212,175,55,0.07)" }}>
