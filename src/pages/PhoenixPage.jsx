@@ -349,6 +349,7 @@ function Trip({ trip, updatedAt, onForget }) {
                   <div key={i} style={{ ...card, borderColor: "rgba(212,175,55,0.35)" }}>
                     {x.title && <div style={{ ...label, color: GOLD, marginBottom: 6 }}>{x.title}</div>}
                     <div style={{ ...body, whiteSpace: "pre-line" }}>{x.text}</div>
+                    {x.link && <a href={x.link} target="_blank" rel="noopener noreferrer" style={{ ...small, color: GOLD, fontWeight: 700, textDecoration: "none", display: "inline-block", marginTop: 10 }}>{x.link_label || "Open the link"} ›</a>}
                   </div>
                 ))}
               </div>

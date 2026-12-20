@@ -128,7 +128,11 @@ await test('the four boxes: links are https only, emails plain, weather spot in 
   assert.deepEqual(t.contacts.map((c) => c.email), ['coach@school.org', '']);
   assert.deepEqual([t.weather.lat, t.weather.lon, t.weather.link, t.weather.note], [33.43, -111.94, '', 'Cool at night']);
   assert.deepEqual(cleanTrip({ weather: { lat: 200, lon: 'east' } }).weather, { place: '', lat: null, lon: null, note: '', link: '' });
-  assert.deepEqual(t.pack_notes, [{ title: 'ID', text: 'REAL ID' }]);
+  assert.deepEqual(t.pack_notes, [{ title: 'ID', text: 'REAL ID', link: '', link_label: '' }]);
+  // a packing note can carry one https link (12/20, Kevin: make the ConfirmID link clickable)
+  const pn = cleanTrip({ pack_notes: [{ text: 'Pay first', link: 'https://www.tsa.gov/confirmid', link_label: 'Pay the $45 ConfirmID fee at tsa.gov' }, { text: 'x', link: 'javascript:alert(1)' }] }).pack_notes;
+  assert.deepEqual(pn.map((n) => n.link), ['https://www.tsa.gov/confirmid', '']);
+  assert.equal(pn[0].link_label, 'Pay the $45 ConfirmID fee at tsa.gov');
   assert.equal(t.bracket.games.length, 1); assert.equal(t.bracket.games[0].label.length, 40);
   const empty = cleanTrip({});
   assert.deepEqual([empty.pack_notes, empty.bracket.games, empty.weather.lat], [[], [], null]);

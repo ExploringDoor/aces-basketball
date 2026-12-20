@@ -48,7 +48,7 @@ export function cleanTrip(raw) {
     hotel: { name: str(hotel.name, 100), address: str(hotel.address, 200), phone: str(hotel.phone, 30), note: str(hotel.note, 500) },
     games: arr(t.games, 10).map((g) => { g = obj(g); return { date: ymd(g.date), time: str(g.time, 20), title: str(g.title, 30), opp: str(g.opp, 60), where: str(g.where, 120), address: str(g.address, 200), uniform: str(g.uniform, 40), note: str(g.note, 400), result: str(g.result, 40), watch: httpsUrl(g.watch), watch_label: str(g.watch_label, 40) }; }).filter((g) => g.opp || g.date),
     days: arr(t.days, 12).map((d) => { d = obj(d); return { date: ymd(d.date), title: str(d.title, 80), items: arr(d.items, 25).map((i) => { i = obj(i); return { time: str(i.time, 20), text: str(i.text, 240), where: str(i.where, 160), note: str(i.note, 300) }; }).filter((i) => i.text) }; }).filter((d) => d.date || d.items.length),
-    pack_notes: arr(t.pack_notes, 6).map((i) => { i = obj(i); return { title: str(i.title, 60), text: str(i.text, 1000) }; }).filter((i) => i.text),
+    pack_notes: arr(t.pack_notes, 6).map((i) => { i = obj(i); return { title: str(i.title, 60), text: str(i.text, 1000), link: httpsUrl(i.link), link_label: str(i.link_label, 60) }; }).filter((i) => i.text),
     packing: arr(t.packing, 10).map((p) => { p = obj(p); return { group: str(p.group, 40), items: arr(p.items, 50).map((x) => str(x, 120)).filter(Boolean) }; }).filter((p) => p.items.length),
     rules: arr(t.rules, 25).map((x) => str(x, 400)).filter(Boolean),
     contacts: arr(t.contacts, 12).map((c) => { c = obj(c); return { name: str(c.name, 60), role: str(c.role, 60), phone: str(c.phone, 30), email: emailOf(c.email) }; }).filter((c) => c.name),
