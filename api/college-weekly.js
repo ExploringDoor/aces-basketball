@@ -17,7 +17,7 @@
 //
 // Auth: Vercel cron sends `Authorization: Bearer <CRON_SECRET>`. An admin (x-admin-key) may call
 // GET ?preview=1 to see the email without sending, or ?send=1 to send it now.
-import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
+import { sendMail, emailConfigured, ADMIN_EMAIL, dropNever } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { collegeWeekFor, buildCollegeWeeklyEmail, easternParts } from './_college.js';
 import { loadTracker } from './_tracker.js';
@@ -28,7 +28,7 @@ export function collegeRecipients(env = process.env, adminEmail = ADMIN_EMAIL, {
   const split = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
   const main = split(env.COLLEGE_EMAIL_TO || adminEmail);
   const list = test ? main : main.concat(split(env.COLLEGE_EMAIL_ALSO));
-  return [...new Set(list)];
+  return dropNever([...new Set(list)], env);
 }
 
 function ctEq(a, b) {

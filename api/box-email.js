@@ -10,8 +10,12 @@
 // Reopen and Finalize again, or late plays that move the score, send the corrected box once more,
 // marked Updated. Real games and scrimmages; not practices. Only the Aces team.
 //
-// Who gets it: Adam only (BOX_EMAIL_TO, else the same address the scouting email uses). Addresses live
-// only in Vercel env (this repo is public).
+// Who gets it (Adam, 12/23/26: the postgame email "to all coaches"): Adam (BOX_EMAIL_TO, else the same
+// address the scouting email uses) and the coaches (BOX_EMAIL_ALSO, else the scouting email's coaches:
+// SCOUT_EMAIL_ALSO, GAMEDAY_EMAIL_ALSO, COLLEGE_EMAIL_ALSO). The coaches get the first box score of a
+// game, and a corrected one only when the SCORE changed; a Reopen and End game that leaves the score
+// alone goes to Adam only, so the staff isn't sent the same box twice. Test sends are Adam only.
+// Nobody in MAIL_NEVER is ever sent it. Addresses live only in Vercel env (this repo is public).
 //
 // Sent marker: scouting_meta/<site>_boxmail { sent: { <gameId>: { key, state, at, tries, next, sentKey } } }
 // in the site's own Firestore. A run claims a game (state pending) with a precondition before sending, so
@@ -24,12 +28,12 @@
 // ?send=1&game=<id> to send it to Adam only. Neither marks the game as sent.
 // A one-off cron entry can say ?test=<board game id>&on=<today YYYY-MM-DD, Eastern> to send that game's
 // email to Adam right away with [TEST] on the subject (honored only on that date; never marks it sent).
-import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
+import { sendMail, emailConfigured, ADMIN_EMAIL, dropNever } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { fsGet, fsGetMeta, fsPatchVerified, fsCreate } from './_firestore.js';
 import { SITE_TAG } from './_site.js';
 import { abConfigured, abDoc, abAll, abFinalizedSince, ACES_AB_TEAM } from './_attitude.js';
-import { boxFromBoard, attFromBoard, buildBoxEmail, oppNamesFrom } from './_boxmail.js';
+import { boxFromBoard, attFromBoard, tenPackFromBoard, buildBoxEmail, oppNamesFrom } from './_boxmail.js';
 import { siteUrl } from './_emailart.js';
 import { easternParts } from './_college.js';
 import { hudlStep, MAIL_PATH as HUDL_MAIL_PATH } from './_hudlcheck.js';
@@ -45,10 +49,18 @@ const MARKER = `scouting_meta/${SITE_TAG}_boxmail`;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$/i;
 
+const splitList = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
+/** Adam only: test sends, the Hudl check, and a re-send of a box whose score didn't change. */
 export function boxRecipients(env = process.env, adminEmail = ADMIN_EMAIL) {
-  const split = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
-  return [...new Set(split(env.BOX_EMAIL_TO || env.SCOUT_EMAIL_TO || env.GAMEDAY_EMAIL_TO || env.COLLEGE_EMAIL_TO || adminEmail))];
+  return dropNever([...new Set(splitList(env.BOX_EMAIL_TO || env.SCOUT_EMAIL_TO || env.GAMEDAY_EMAIL_TO || env.COLLEGE_EMAIL_TO || adminEmail))], env);
 }
+/** The postgame email: Adam first, then the coaches, no repeats. */
+export function postgameRecipients(env = process.env, adminEmail = ADMIN_EMAIL) {
+  const coaches = splitList(env.BOX_EMAIL_ALSO || env.SCOUT_EMAIL_ALSO || env.GAMEDAY_EMAIL_ALSO || env.COLLEGE_EMAIL_ALSO);
+  return dropNever([...new Set(boxRecipients(env, adminEmail).concat(coaches))], env);
+}
+/** The score part of a version ("<finalAt>:<us>-<them>"). */
+export const scoreOf = (key) => String(key || '').split(':')[1] || '';
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');
   if (a.length !== b.length) return false;
@@ -111,7 +123,10 @@ async function buildFor(team, game, d, updated) {
   ]);
   const box = boxFromBoard({ game, lineup, events, players });
   const att = attFromBoard({ game, events, players, team: teamDoc || {} });
-  return buildBoxEmail({ team: teamDoc || {}, game, box, att, oppNames: oppNamesFrom(boxes, game.opponent), updated, site: siteUrl() });
+  // the 10 Pack is an extra: if it can't be worked out the box score still goes
+  let pack = null;
+  try { pack = tenPackFromBoard({ game, lineup, events, team: teamDoc || {}, box }); } catch (e) { console.error('box-email 10 pack', String((e && e.message) || e).slice(0, 160)); }
+  return buildBoxEmail({ team: teamDoc || {}, game, box, att, pack, oppNames: oppNamesFrom(boxes, game.opponent), updated, site: siteUrl() });
 }
 
 // The recap draft for the News page (api/_recapstep.js), after the box score work is done. It is
@@ -180,8 +195,8 @@ export async function run(req, res, at, deps = {}) {
   // cron: anything finalized in the last day whose current version hasn't gone out
   const games = (await d.abFinalizedSince(team, now - LOOK_MS)).filter((g) => ready(g, now));
   if (!games.length) { const hudl = await hudlAfter(at, d, deps); return res.status(200).json({ ok: true, sent: 0, ...(hudl ? { hudl } : {}) }); }
-  const to = boxRecipients();
-  if (!d.emailConfigured() || !to.length) return res.status(200).json({ ok: true, sent: 0, skipped: 'email_not_configured' });
+  const toMe = boxRecipients(), toStaff = postgameRecipients();
+  if (!d.emailConfigured() || !toMe.length) return res.status(200).json({ ok: true, sent: 0, skipped: 'email_not_configured' });
   let sent = 0;
   const out = [];
   for (const game of games.slice().reverse()) {          // oldest first
@@ -198,6 +213,8 @@ export async function run(req, res, at, deps = {}) {
     const tries = (same ? Number(e0.tries) || 0 : 0) + 1;
     const sentKey = (e0 && e0.sentKey) || '';
     const updated = !!sentKey && sentKey !== key;
+    // the coaches: the first box score of the game, and a corrected one only when the score changed
+    const to = !updated || scoreOf(sentKey) !== scoreOf(key) ? toStaff : toMe;
     // claim first, conditionally: only the run whose write lands sends
     const entry = { key, state: 'pending', at: now, tries, next: 0, sentKey };
     const claim = meta
@@ -219,7 +236,8 @@ export async function run(req, res, at, deps = {}) {
       continue;
     }
     sent++;
-    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, delivered });
+    if (delivered < to.length) console.error('box-email short', JSON.stringify({ game: game.id, delivered, of: to.length }));
+    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, delivered, of: to.length });
   }
   console.log('box-email', JSON.stringify({ at: at.toISOString(), candidates: games.length, sent, out }));
   // the Hudl step first: it takes a moment, the recap can take minutes (and the function has a time limit)

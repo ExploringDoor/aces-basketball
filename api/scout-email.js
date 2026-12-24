@@ -17,7 +17,7 @@
 //
 // Auth: Vercel cron sends `Authorization: Bearer <CRON_SECRET>`. An admin (x-admin-key) may call
 // GET ?preview=1 (add &date=YYYY-MM-DD for another day) to see it, or ?send=1 to send to Adam only.
-import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
+import { sendMail, emailConfigured, ADMIN_EMAIL, dropNever } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { fsGet } from './_firestore.js';
 import { SITE_TAG } from './_site.js';
@@ -30,7 +30,7 @@ const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$/i;
 export function scoutRecipients(env = process.env, adminEmail = ADMIN_EMAIL, { test = false } = {}) {
   const split = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
   const main = split(env.SCOUT_EMAIL_TO || env.GAMEDAY_EMAIL_TO || env.COLLEGE_EMAIL_TO || adminEmail);
-  return [...new Set(test ? main : main.concat(split(env.SCOUT_EMAIL_ALSO || env.GAMEDAY_EMAIL_ALSO || env.COLLEGE_EMAIL_ALSO)))];
+  return dropNever([...new Set(test ? main : main.concat(split(env.SCOUT_EMAIL_ALSO || env.GAMEDAY_EMAIL_ALSO || env.COLLEGE_EMAIL_ALSO)))], env);
 }
 function ctEq(a, b) {
   a = String(a || ''); b = String(b || '');

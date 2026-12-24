@@ -9,8 +9,10 @@ process.env.ADMIN_EMAIL = 'adam@example.com';
 process.env.AB_SITE_EMAIL = 'server@example.test';
 process.env.AB_SITE_PASSWORD = 'not-a-real-password';
 for (const k of ['BOX_EMAIL_TO', 'SCOUT_EMAIL_TO', 'GAMEDAY_EMAIL_TO', 'COLLEGE_EMAIL_TO']) delete process.env[k];
-const { boxFromBoard, buildBoxEmail, oppNamesFrom, boxMin } = await import('../api/_boxmail.js');
-const { run, ready, boxRecipients, SETTLE_MS, PENDING_MS } = await import('../api/box-email.js');
+for (const k of ['BOX_EMAIL_ALSO', 'SCOUT_EMAIL_ALSO', 'GAMEDAY_EMAIL_ALSO', 'COLLEGE_EMAIL_ALSO', 'MAIL_NEVER']) delete process.env[k];
+const { boxFromBoard, buildBoxEmail, oppNamesFrom, boxMin, tenPackFromBoard } = await import('../api/_boxmail.js');
+const { run, ready, boxRecipients, postgameRecipients, scoreOf, SETTLE_MS, PENDING_MS } = await import('../api/box-email.js');
+const { dropNever, neverSet } = await import('../api/_email.js');
 
 let ts = 1000;
 const shot = (side, who, kind, made, period = 1) => ({ kind: 'shot', side, ...(side === 'us' ? { pid: who } : { onum: who }), shot: kind, made, period, ts: ts++ });
@@ -238,4 +240,145 @@ test('Attitude Board: weighted totals, the board order, the scoring note, and it
   assert.ok(e.text.includes('ATTITUDE BOARD') && e.text.includes('1. #12 Ben Baker: 3'));
   const none = attFromBoard({ game: { ...GAME, minutes: {} }, events: [], players: PLAYERS, team: {} });
   assert.equal(none.defs.length, 9, 'no stat list on the team: the board defaults');
+});
+
+// ---------------------------------------------------------------- 12/23/26: the postgame email to the coaches
+// us: p1 12 points (four 3s), p2 10 (five 2s), p3 0 for 4; 9 of 13, 69%. them: #5 two 2s and two free
+// throws (6), #11 a 3, one basket with no number; 4 of 6, 67%.
+const rep = (n, f) => Array.from({ length: n }, f);
+const PACK_LINEUP = [
+  ...rep(4, () => shot('us', 'p1', '3', true)), ...rep(5, () => shot('us', 'p2', '2', true)), ...rep(4, () => shot('us', 'p3', '2', false)),
+  shot('us', 'p1', 'ft', true), shot('us', 'p1', 'ft', false),
+  shot('them', '5', '2', true), shot('them', '5', '2', true), shot('them', '5', 'ft', true), shot('them', '5', 'ft', true), shot('them', '11', '3', true),
+  { kind: 'shot', side: 'them', shot: '2', made: true, period: 1, ts: ts++ }, shot('them', '11', '2', false), shot('them', '5', '2', false),
+  stat('us', 'p1', 'ast'), stat('us', 'p2', 'ast'), stat('them', '5', 'ast'), stat('them', '5', 'ast'),
+  stat('us', 'p3', 'to'), stat('them', '5', 'to'), stat('them', '11', 'to'), stat('them', '5', 'dreb'), stat('them', '5', 'dreb'),
+];
+const PACK_GAME = { id: 'g9', status: 'final', type: 'game', opponent: 'Radnor', date: '2026-12-20', loc: 'home', us: 23, them: 11, source: 'live', finalAt: 5000,
+  totals: { p3: { dreb: 2, defl: 3, chgTaken: 1 }, p2: { oreb: 1, chgTaken: 1 } } };
+const packOf = (game = PACK_GAME, team = { name: 'Lower Merion Aces' }, lineup = PACK_LINEUP) => {
+  const box = boxFromBoard({ game, lineup, events: [], players: PLAYERS });
+  return { box, pack: tenPackFromBoard({ game, lineup, events: [], team, box }) };
+};
+
+test('10 Pack: each war, the goals, and the count', () => {
+  const { pack } = packOf();
+  const by = Object.fromEntries(pack.items.map((i) => [i.label, [i.us ?? null, i.them ?? null, i.res]]));
+  assert.deepEqual(Object.keys(by), ['Assist War', 'Board War', 'Turnover War', '3 Balls', 'FT War', 'FG%', 'Daily Double', 'Energy', 'Charges', 'Double Figures']);
+  assert.deepEqual(by['Assist War'], ['2', '2', 'tie']);
+  assert.deepEqual(by['Board War'], ['3', '2', 'win'], 'our rebounds come from the hustle totals, like the box score');
+  assert.deepEqual(by['Turnover War'], ['1', '2', 'win'], 'fewer wins');
+  assert.deepEqual(by['3 Balls'], ['4', '1', 'win']);
+  assert.deepEqual(by['FT War'], ['1', '2', 'loss'], 'made free throws');
+  assert.deepEqual(by['FG%'], ['69%', '67%', 'win']);
+  assert.equal(by['Daily Double'][2], null, 'none picked for this game: not counted');
+  assert.deepEqual(by.Energy, ['8', '', 'loss'], '8 hustle plays against the goal of 70');
+  assert.deepEqual(by.Charges, ['2', '', 'win'], 'two charges is the goal');
+  assert.deepEqual(by['Double Figures'], ['2', '', 'loss'], 'two players in double figures, the goal is three');
+  assert.equal(pack.won, 5); assert.equal(pack.n, 9, 'the tie is counted as played, not as a win');
+  assert.equal(packOf({ ...PACK_GAME, us: 0, them: 0 }, undefined, []).pack, null, 'nothing shot: no card');
+});
+
+test('10 Pack: energy uses the game goal, then the team goal, and the team\'s play weights', () => {
+  const it = (g, t) => packOf(g, t).pack.items.find((i) => i.k === 'energy');
+  assert.equal(it({ ...PACK_GAME, goal: 8 }).res, 'win'); assert.equal(it({ ...PACK_GAME, goal: 8 }).goal, '8+');
+  assert.equal(it(PACK_GAME, { goal: 9 }).goal, '9+');
+  assert.equal(it(PACK_GAME, { statPts: { chgTaken: 3, defl: 2 } }).us, '15', '2 charges at 3 and 3 deflections at 2, plus 3 rebounds');
+});
+
+test('10 Pack: the Daily Double, Stop #5, the typed total, and baskets with no number', () => {
+  const dd = (d, lineup) => { const { pack } = packOf({ ...PACK_GAME, dd: d }, undefined, lineup); return { ...pack.items.find((i) => i.k === 'dd'), open: pack.open, n: pack.n }; };
+  let x = dd({ nums: ['5', '11'], max: 20 });
+  assert.equal(x.label, 'Daily Double'); assert.equal(x.them, '9', '#5 has 6 and #11 has 3'); assert.equal(x.limit, 'Under 20');
+  assert.equal(x.res, 'check', 'under the number, but one of their baskets has no number'); assert.equal(x.open, 1); assert.equal(x.n, 9, 'a check is not counted');
+  assert.equal(dd({ nums: ['5', '11'], max: 20, held: true }).res, 'win', "the coach's call");
+  assert.equal(dd({ nums: ['5', '11'], max: 9 }).res, 'loss', 'at the number is a loss, numbers or not');
+  x = dd({ nums: ['5'], max: 7 });
+  assert.equal(x.label, 'Stop #5'); assert.equal(x.them, '6');
+  assert.equal(dd({ nums: ['5', '11', '20'], max: 30 }).label, 'Tricky Triple');
+  x = dd({ nums: [], pts: 31, max: 25, size: 3 });
+  assert.equal(x.label, 'Tricky Triple'); assert.equal(x.them, '31'); assert.equal(x.res, 'loss'); assert.equal(x.open, 0, 'typed by a coach: nothing to check');
+  const numbered = PACK_LINEUP.filter((l) => !(l.kind === 'shot' && l.side === 'them' && !l.onum));
+  x = dd({ nums: ['5'], max: 7 }, numbered);
+  assert.equal(x.res, 'win', 'every basket has a number'); assert.equal(x.n, 10);
+  assert.equal(dd({ nums: [], max: 20 }).res, null, 'no numbers and no typed total is no Daily Double');
+});
+
+test('email: the 10 Pack section, escaped, and absent when there is no card', () => {
+  const g = { ...PACK_GAME, opponent: 'Rad<nor', dd: { nums: ['5'], max: 7 } };
+  const { box, pack } = packOf(g);
+  const e = buildBoxEmail({ team: { name: 'Lower Merion Aces' }, game: g, box, pack, oppNames: { 5: 'Sam <i>Stone' } });
+  assert.match(e.html, /10 Pack: 5 of 9/); assert.match(e.html, /Assist War/); assert.match(e.html, /Stop #5/);
+  assert.match(e.html, /#5 S\. &lt;i&gt;Stone, under 7/, "their player's name is escaped");
+  assert.ok(!e.html.includes('<i>Stone') && !e.html.includes('Rad<nor'), 'nothing from the data lands as HTML');
+  assert.match(e.html, /1 of their baskets has no number/);
+  assert.match(e.text, /10 PACK: 5 of 9\nTie: Assist War, 2 to 2\nWin: Board War, 3 to 2/);
+  assert.match(e.text, /Check: Stop #5 \(#5 S\. <i>Stone, under 7\), they had 6/, 'the plain text part is plain text');
+  assert.ok(e.html.indexOf('10 Pack: 5 of 9') < e.html.indexOf('Points and shooting'), 'above the box score');
+  const none = buildBoxEmail({ team: { name: 'Lower Merion Aces' }, game: g, box });
+  assert.ok(!none.html.includes('10 Pack') && !none.text.includes('10 PACK'));
+  for (const bad of ['undefined', 'NaN', '—']) assert.ok(!e.html.includes(bad) && !e.text.includes(bad), bad);
+});
+
+test('who gets the postgame email: Adam, then the coaches; the never list always wins', () => {
+  assert.deepEqual(postgameRecipients({}, 'adam@example.com'), ['adam@example.com'], 'no coach list set: Adam only');
+  assert.deepEqual(postgameRecipients({ COLLEGE_EMAIL_ALSO: 'c1@example.com, c2@example.com' }, 'adam@example.com'), ['adam@example.com', 'c1@example.com', 'c2@example.com']);
+  assert.deepEqual(postgameRecipients({ BOX_EMAIL_ALSO: 'only@example.com', COLLEGE_EMAIL_ALSO: 'c1@example.com' }, 'adam@example.com'), ['adam@example.com', 'only@example.com'], 'its own list wins');
+  assert.deepEqual(postgameRecipients({ BOX_EMAIL_ALSO: 'Adam@Example.com, c1@example.com' }, 'adam@example.com'), ['adam@example.com', 'c1@example.com'], 'no repeats');
+  const env = { COLLEGE_EMAIL_ALSO: 'c1@example.com, gone@aol.com, G.One.43@gmail.com, c2@example.com', MAIL_NEVER: 'gone@aol.com, gone43@gmail.com' };
+  assert.deepEqual(postgameRecipients(env, 'adam@example.com'), ['adam@example.com', 'c1@example.com', 'c2@example.com'], 'both of his addresses are dropped, dots or not');
+  assert.deepEqual(boxRecipients({ BOX_EMAIL_TO: 'gone@aol.com, a@example.com', MAIL_NEVER: 'GONE@aol.com' }, 'x@example.com'), ['a@example.com']);
+  assert.deepEqual(dropNever(['a@example.com', 'b+tag@gmail.com', 'b@googlemail.com'], { MAIL_NEVER: 'b@gmail.com' }), ['a@example.com']);
+  assert.deepEqual(dropNever(['a@example.com'], {}), ['a@example.com']);
+  assert.equal(neverSet({ MAIL_NEVER: ' , not-an-address ,' }).size, 0);
+  assert.equal(scoreOf('123:70-54'), '70-54'); assert.equal(scoreOf(''), '');
+});
+
+test('the other coach emails drop the never list too', async () => {
+  const { scoutRecipients } = await import('../api/scout-email.js');
+  const { gamedayRecipients } = await import('../api/gameday-email.js');
+  const { collegeRecipients } = await import('../api/college-weekly.js');
+  const env = { COLLEGE_EMAIL_ALSO: 'c1@example.com, gone@aol.com', MAIL_NEVER: 'gone@aol.com' };
+  assert.deepEqual(scoutRecipients(env, 'adam@example.com'), ['adam@example.com', 'c1@example.com']);
+  assert.deepEqual(gamedayRecipients(env, 'adam@example.com'), ['adam@example.com', 'c1@example.com']);
+  assert.deepEqual(collegeRecipients(env, 'adam@example.com'), ['adam@example.com', 'c1@example.com']);
+});
+
+test('cron: the coaches get the first box score, and a corrected one only when the score changed', async () => {
+  process.env.COLLEGE_EMAIL_ALSO = 'c1@example.com, gone@aol.com, c2@example.com';
+  process.env.MAIL_NEVER = 'gone@aol.com';
+  try {
+    let fin = 2_000_000_000, score = { us: 8, them: 5 };
+    const w = world({ finals: () => [{ ...GAME, ...score, finalAt: fin }] });
+    const to = () => w.st.mails.map((m) => m.to);
+    let res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
+    assert.deepEqual(to(), ['adam@example.com', 'c1@example.com', 'c2@example.com'], 'the staff, one copy each, never the address on the never list');
+    assert.equal(res.body.out[0].delivered, 3); assert.equal(res.body.out[0].of, 3);
+    assert.match(w.st.mails[1].html, /10 Pack: \d+ of \d+/, 'the 10 Pack is in it');
+    res = fakeRes(); await run(cronReq, res, new Date(fin + 150e3), w.deps);
+    assert.equal(w.st.mails.length, 3, 'nothing more the next minute');
+    fin += 600e3;                                                           // reopened and ended again, same score
+    res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
+    assert.deepEqual(to().slice(3), ['adam@example.com'], 'the same score again: Adam only');
+    assert.match(w.st.mails[3].subject, /^Updated box score/);
+    fin += 600e3; score = { us: 10, them: 5 };                              // a late basket moved the score
+    res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
+    assert.deepEqual(to().slice(4), ['adam@example.com', 'c1@example.com', 'c2@example.com'], 'a new score: everyone gets the corrected box');
+    // a test send is Adam only
+    const before = w.st.mails.length;
+    res = fakeRes(); await run({ headers: { authorization: 'Bearer test-cron-secret' }, query: { test: 'g1', on: new Date(fin).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) } }, res, new Date(fin), w.deps);
+    assert.deepEqual(to().slice(before), ['adam@example.com']); assert.match(w.st.mails[before].subject, /^\[TEST\]/);
+  } finally { delete process.env.COLLEGE_EMAIL_ALSO; delete process.env.MAIL_NEVER; }
+});
+
+test('cron: one coach address failing does not stop the others, and the game is still marked sent', async () => {
+  process.env.BOX_EMAIL_ALSO = 'c1@example.com, c2@example.com';
+  try {
+    const fin = 3_000_000_000;
+    const w = world({ finals: () => [{ ...GAME, finalAt: fin }] });
+    w.deps.sendMail = async (m) => { w.st.mails.push(m); return m.to !== 'c1@example.com'; };
+    const res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
+    assert.equal(w.st.mails.length, 3); assert.equal(res.body.out[0].delivered, 2); assert.equal(res.body.out[0].of, 3);
+    assert.equal(w.st.marker.sent.g1.state, 'sent');
+  } finally { delete process.env.BOX_EMAIL_ALSO; }
 });

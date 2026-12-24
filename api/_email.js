@@ -34,6 +34,26 @@ export const ADMIN_EMAIL = process.env.ADMIN_EMAIL || '';
 
 export function emailConfigured() { return !!(SG_KEY && MAIL_FROM); }
 
+// Addresses that must never get a staff or list email, whatever a list says (Adam, 12/23/26, about a
+// coach who is off the staff: "make sure ... gets no more emails from us"). MAIL_NEVER in Vercel, comma
+// separated; the addresses live only there (this repo is public). Every coach and staff list goes through
+// dropNever. It is NOT applied to a person's own receipts: someone on it who makes a gift or signs a
+// player up still gets the email about that.
+const normAddr = (a) => {
+  const v = String(a || '').trim().toLowerCase(), at = v.lastIndexOf('@');
+  if (at < 1) return v;
+  let local = v.slice(0, at); const dom = v.slice(at + 1);
+  if (dom === 'gmail.com' || dom === 'googlemail.com') local = local.replace(/\+.*$/, '').replace(/\./g, '');   // Gmail ignores dots and +tags
+  return local + '@' + (dom === 'googlemail.com' ? 'gmail.com' : dom);
+};
+export function neverSet(env = process.env) {
+  return new Set(String((env && env.MAIL_NEVER) || '').split(/[,;\s]+/).map(normAddr).filter((x) => x.includes('@')));
+}
+export function dropNever(list, env = process.env) {
+  const n = neverSet(env);
+  return n.size ? (list || []).filter((a) => !n.has(normAddr(a))) : (list || []);
+}
+
 // Returns true if SendGrid accepted the message, false otherwise. Never throws —
 // a failed confirmation email must not fail the payment confirmation.
 // attachments: optional SendGrid attachments, e.g. inline pictures

@@ -180,6 +180,75 @@ export function attFromBoard({ game, events, players, team }) {
   return { rows, anyMin, defs, note: w.length ? `In the totals, ${w.join(' and ')}.` : '' };
 }
 
+// ---------------------------------------------------------------- the 10 Pack
+// The board's own 10 Pack (attitude-board js/box.js: TEN_PACK, tenPackCore, ddPoints, ddName; js/app.js:
+// cleanDD, ptsOf). Ten wars from the same totals as the box score, each a win, a loss or a tie; Energy,
+// Charges and Double Figures are ours only, against a goal. Keep in step with the board:
+// tests/boxmail.test.mjs checks the rules, and the real games were compared with the board's own cards.
+const TEN_PACK = [
+  { k: 'ast', label: 'Assist War', v: (t) => t.ast }, { k: 'reb', label: 'Board War', v: (t) => t.reb }, { k: 'to', label: 'Turnover War', v: (t) => t.to, fewer: true },
+  { k: 'fg3m', label: '3 Balls', v: (t) => t.fg3m }, { k: 'ftm', label: 'FT War', v: (t) => t.ftm },
+  { k: 'fg', label: 'FG%', v: (t) => (t.fga ? Math.round((100 * t.fgm) / t.fga) : 0), pct: true },
+  { k: 'dd', label: 'Daily Double' }, { k: 'energy', label: 'Energy' }, { k: 'chg', label: 'Charges', goal: 2 }, { k: 'dbl', label: 'Double Figures', goal: 3 },
+];
+function cleanDD(d) {
+  if (!d || typeof d !== 'object') return null;
+  const numOr = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const nums = Array.isArray(d.nums) ? [...new Set(d.nums.map(String).filter((n) => /^\d{1,2}$/.test(n)))].slice(0, 3) : [];
+  const max = numOr(d.max), pts = numOr(d.pts);
+  const typed = pts != null && pts >= 0 && pts <= 300;
+  if ((!nums.length && !typed) || max == null || max < 1 || max > 200) return null;
+  const out = { nums, max: Math.round(max) };
+  if (typed) { out.pts = Math.round(pts); if (!nums.length) out.size = d.size === 3 ? 3 : 2; }
+  if (d.held === true) out.held = true;
+  return out;
+}
+const andList = (xs) => (xs.length < 3 ? xs.join(' and ') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+/** -> { items: [{ k, label, sub, us, them, goal, limit, res }], won, n, open, held } or null when nothing was scored. */
+export function tenPackFromBoard({ game, lineup, events, team, box }) {
+  const u = box.usTot, th = box.themTot;
+  if (!(u.fga + u.fta + th.fga + th.fta)) return null;
+  const docs = (lineup || []).map(cleanPlay).filter(Boolean);
+  const wts = ptsMapOf(team);
+  const playPts = (k) => (Object.prototype.hasOwnProperty.call(wts, k) && wts[k] > 1 ? wts[k] : 1);
+  const ptsOf = (t) => Object.keys(t || {}).reduce((n, k) => n + (Number(t[k]) || 0) * playPts(k), 0);
+  const tots = Object.values(hustleTotals(game, (events || []).map(cleanHustle).filter(Boolean)));
+  const ours = {
+    chg: tots.reduce((n, t) => n + ((t && Number(t.chgTaken)) || 0), 0),
+    dbl: box.rows.filter((r) => r.key !== 'team' && r.t.pts >= 10).length,
+    energy: tots.reduce((n, t) => n + ptsOf(t), 0),
+  };
+  const energyGoal = Number(game.goal) > 0 ? Number(game.goal) : team && Number(team.goal) > 0 ? Number(team.goal) : 70;
+  const dd = cleanDD(game.dd);
+  let open = 0;
+  const items = TEN_PACK.map((d) => {
+    if (d.k === 'dd') {
+      if (!dd) return { k: 'dd', label: d.label, res: null };          // not picked for this game: never counted
+      let pts = 0;
+      if (dd.pts != null) pts = dd.pts;                                 // typed in by a coach
+      else for (const l of docs) {
+        if (l.kind !== 'shot' || l.side !== 'them' || !l.made) continue;
+        const n = l.onum && l.onum !== 'unk' ? l.onum : '';
+        if (!n) { open++; continue; }
+        if (dd.nums.includes(n)) pts += SHOT_PTS[l.shot] || 0;
+      }
+      const size = dd.nums.length || dd.size || 2;
+      const name = size === 3 ? 'Tricky Triple' : dd.nums.length === 1 ? 'Stop #' + dd.nums[0] : 'Daily Double';
+      // over the number is a loss for sure; under it is a win only when every one of their baskets has a
+      // number, or the coach has said they were held under
+      const held = !!(open && dd.held && pts < dd.max);
+      return { k: 'dd', label: name, nums: dd.nums, size, max: dd.max, held, limit: 'Under ' + dd.max, us: '', them: String(pts), res: pts >= dd.max ? 'loss' : open && !held ? 'check' : 'win' };
+    }
+    const goal = d.k === 'energy' ? energyGoal : d.goal;
+    if (goal) { const us = ours[d.k]; return { k: d.k, label: d.label, us: String(us), them: '', goal: goal + '+', res: us >= goal ? 'win' : 'loss' }; }
+    const a = d.v(u), b = d.v(th), diff = d.fewer ? b - a : a - b;
+    return { k: d.k, label: d.label, us: a + (d.pct ? '%' : ''), them: b + (d.pct ? '%' : ''), res: diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie' };
+  });
+  const scored = items.filter((i) => i.res && i.res !== 'check');
+  const ddItem = items.find((i) => i.k === 'dd');
+  return { items, won: scored.filter((i) => i.res === 'win').length, n: scored.length, open: dd ? open : 0, held: !!(ddItem && ddItem.held) };
+}
+
 // ---------------------------------------------------------------- email
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const pct = (m, a) => (a ? `${Math.round((100 * m) / a)}%` : '');
@@ -192,7 +261,7 @@ const longDate = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return Numbe
  * oppNames = { jersey: name } for their side when we know it (from our Hudl film), updated = a second
  * email after the game was reopened and finalized again.
  */
-export function buildBoxEmail({ team, game, box, att = null, oppNames = {}, updated = false, site = 'https://www.aceshoops.com' }) {
+export function buildBoxEmail({ team, game, box, att = null, pack = null, oppNames = {}, updated = false, site = 'https://www.aceshoops.com' }) {
   const usName = String((team && team.name) || 'Lower Merion Aces').slice(0, 60);
   const us = Number(game.us) || 0, them = Number(game.them) || 0;
   const opp = String(game.opponent || 'Opponent').slice(0, 60);
@@ -250,6 +319,24 @@ export function buildBoxEmail({ team, game, box, att = null, oppNames = {}, upda
     attHtml = h2('Attitude Board') + block(rank + plays + key);
     attText = ['ATTITUDE BOARD', ...played.map((r, i) => `${i + 1}. ${r.num ? '#' + r.num + ' ' : ''}${r.name}: ${r.sum}${att.anyMin ? `, ${fmtMin(r.min)} min, ${fmtApm(r.apm)} a minute` : ''}${att.defs.filter((sd) => Number(r.t[sd.key])).map((sd) => ` · ${sd.abbr} ${r.t[sd.key]}`).join('')}`), `TEAM: ${tSum}`, ''];
   }
+  // The 10 Pack (Adam, 12/23/26: the postgame email to the coaches carries "box score, 10 Pack and energy
+  // leaders"): the same card the board shows after the game, one war a row.
+  let packHtml = '', packText = [];
+  const packRows = pack ? pack.items.filter((i) => i.res) : [];
+  if (pack && packRows.length) {
+    const WORD = { win: 'Win', loss: 'Loss', tie: 'Tie', check: 'Check' };
+    const pill = (r) => `<span style="display:inline-block;min-width:38px;padding:2px 6px;border-radius:10px;font:700 11px Arial,Helvetica,sans-serif;text-align:center;${r === 'win' ? 'background:#1a7f37;color:#fff' : r === 'loss' ? 'background:#fff;color:#b42318;border:1px solid #b42318' : 'background:#fff;color:#666;border:1px dashed #888'}">${WORD[r]}</span>`;
+    const tag = (n) => `#${n}${oppNames[n] ? ' ' + short(oppNames[n]) : ''}`;
+    const ddSub = (i) => (i.nums.length ? andList(i.nums.map(tag)) : 'Their top ' + i.size) + ', under ' + i.max + (i.held ? ". Coach's call" : '');
+    const rowOf = (i) => `<tr>${td(pill(i.res), 'left')}${td(`<b>${esc(i.label)}</b>${i.k === 'dd' ? `<div style="font:12px Arial,Helvetica,sans-serif;color:#666">${esc(ddSub(i))}</div>` : ''}`, 'left', 'white-space:normal;')}` +
+      `${td(i.limit ? `<span style="color:#666">${esc(i.limit)}</span>` : `<b>${esc(i.us)}</b>`)}${td(i.goal ? `<span style="color:#666">Goal ${esc(i.goal)}</span>` : esc(i.them))}</tr>`;
+    const notes = ['Energy, Charges and Double Figures are ours only. Energy is the hustle plays total.'];
+    if (pack.open && pack.held) notes.push(`Coach's call: the stop counts as a win. ${pack.open} of their ${pack.open === 1 ? 'baskets has' : 'baskets have'} no number.`);
+    else if (pack.open && packRows.some((i) => i.k === 'dd' && i.res === 'check')) notes.push(`${pack.open} of their ${pack.open === 1 ? 'baskets has' : 'baskets have'} no number, so the stop can't count as a win yet.`);
+    packHtml = h2(`10 Pack: ${pack.won} of ${pack.n}`) + block(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('', 'left')}${th('', 'left')}${th('Aces')}${th(esc(opp))}</tr>${packRows.map(rowOf).join('')}</table>` +
+      `<div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#555;margin-top:6px">${esc(notes.join(' '))}</div>`);
+    packText = [`10 PACK: ${pack.won} of ${pack.n}`, ...packRows.map((i) => `${WORD[i.res]}: ${i.label}${i.k === 'dd' ? ` (${ddSub(i)})` : ''}, ${i.limit ? 'they had ' + i.them : i.goal ? `${i.us}, goal ${i.goal}` : `${i.us} to ${i.them}`}`), ''];
+  }
   const qs = Object.keys(box.quarters).map(Number).sort((a, b) => a - b);
   const qTot = (side) => qs.reduce((a, k) => a + box.quarters[k][side], 0);
   const qTable = qs.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('', 'left')}${qs.map((k) => th(periodName(k))).join('')}${th('Final')}</tr>${[['us', 'Aces'], ['them', opp]].map(([s, n]) => `<tr>${td(`<b>${esc(n)}</b>`, 'left')}${qs.map((k) => { const v = box.quarters[k][s], o = box.quarters[k][s === 'us' ? 'them' : 'us']; return td(v > o ? `<b>${v}</b>` : String(v)); }).join('')}${td(`<b>${qTot(s)}</b>`)}</tr>`).join('')}</table>` : '';
@@ -265,6 +352,7 @@ export function buildBoxEmail({ team, game, box, att = null, oppNames = {}, upda
 ${leaders ? `<div style="font:13px Arial,Helvetica,sans-serif;color:#d9d9d9;margin-top:4px">Leading scorers: ${leaders}</div>` : ''}
 ${updated ? '<div style="font:13px Arial,Helvetica,sans-serif;color:#ffe08a;margin-top:6px">The game was reopened and finalized again. These are the corrected numbers.</div>' : ''}</td></tr>
 ${qTable ? h2('By quarter') + block(qTable) : ''}
+${packHtml}
 ${h2(usName)}${block(ourTable)}
 ${oppTable ? h2(opp) + block(oppTable) : ''}
 ${attHtml}
@@ -275,6 +363,7 @@ ${attHtml}
   const text = [
     `${updated ? 'UPDATED BOX SCORE' : 'BOX SCORE'}: Aces ${us}, ${opp} ${them}`, kicker, '',
     ...(qs.length ? ['BY QUARTER', `Aces: ${qs.map((k) => `${periodName(k)} ${box.quarters[k].us}`).join(', ')}`, `${opp}: ${qs.map((k) => `${periodName(k)} ${box.quarters[k].them}`).join(', ')}`, ''] : []),
+    ...packText,
     usName.toUpperCase(),
     ...box.rows.map((r) => `${r.key === 'team' ? 'Team' : `#${r.num} ${r.name}`}${showMin && r.min != null ? ` (${boxMin(r.min)} min)` : ''}: ${line(r.t)}${r.pm != null ? `, ${fmtPM(r.pm)}` : ''}`),
     `TOTAL: ${line(box.usTot)}`, '',
