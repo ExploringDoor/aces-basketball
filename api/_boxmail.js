@@ -268,8 +268,12 @@ const longDate = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return Numbe
  * { subject, html, text }. team = the board's team doc (name), game = the game doc, box = boxFromBoard(),
  * oppNames = { jersey: name } for their side when we know it (from our Hudl film), updated = a second
  * email after the game was reopened and finalized again.
+ * pics = [{ cid, label }]: the board's own pictures, riding in the email as inline attachments (Adam,
+ * 12/24/26: "better graphics like the pics do when I download them off the site and not just basic
+ * text"). With pictures the email IS the pictures; with none it is the tables, as before. The plain
+ * text part carries every number either way.
  */
-export function buildBoxEmail({ team, game, box, att = null, pack = null, oppNames = {}, updated = false, site = 'https://www.aceshoops.com' }) {
+export function buildBoxEmail({ team, game, box, att = null, pack = null, pics = [], oppNames = {}, updated = false, site = 'https://www.aceshoops.com' }) {
   const usName = String((team && team.name) || 'Lower Merion Aces').slice(0, 60);
   const us = Number(game.us) || 0, them = Number(game.them) || 0;
   const opp = String(game.opponent || 'Opponent').slice(0, 60);
@@ -345,6 +349,7 @@ export function buildBoxEmail({ team, game, box, att = null, pack = null, oppNam
       `<div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#555;margin-top:6px">${esc(notes.join(' '))}</div>`);
     packText = [`10 PACK: ${pack.won} of ${pack.n}`, ...packRows.map((i) => `${WORD[i.res]}: ${i.label}${i.k === 'dd' ? ` (${ddSub(i)})` : ''}, ${i.limit ? 'they had ' + i.them : i.goal ? `${i.us}, goal ${i.goal}` : `${i.us} to ${i.them}`}`), ''];
   }
+  const picList = (Array.isArray(pics) ? pics : []).filter((p) => p && /^[A-Za-z0-9_-]{1,40}$/.test(String(p.cid || ''))).map((p) => ({ cid: String(p.cid), label: String(p.label || 'Picture').slice(0, 60) }));
   const qs = Object.keys(box.quarters).map(Number).sort((a, b) => a - b);
   const qTot = (side) => qs.reduce((a, k) => a + box.quarters[k][side], 0);
   const qTable = qs.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${th('', 'left')}${qs.map((k) => th(periodName(k))).join('')}${th('Final')}</tr>${[['us', 'Aces'], ['them', opp]].map(([s, n]) => `<tr>${td(`<b>${esc(n)}</b>`, 'left')}${qs.map((k) => { const v = box.quarters[k][s], o = box.quarters[k][s === 'us' ? 'them' : 'us']; return td(v > o ? `<b>${v}</b>` : String(v)); }).join('')}${td(`<b>${qTot(s)}</b>`)}</tr>`).join('')}</table>` : '';
@@ -359,12 +364,14 @@ export function buildBoxEmail({ team, game, box, att = null, pack = null, oppNam
 <div style="font:14px Arial,Helvetica,sans-serif;color:#ffffff;margin-top:6px">${esc(kicker)}</div>
 ${leaders ? `<div style="font:13px Arial,Helvetica,sans-serif;color:#d9d9d9;margin-top:4px">Leading scorers: ${leaders}</div>` : ''}
 ${updated ? '<div style="font:13px Arial,Helvetica,sans-serif;color:#ffe08a;margin-top:6px">The game was reopened and finalized again. These are the corrected numbers.</div>' : ''}</td></tr>
+${picList.length ? picList.map((p) => `<tr><td style="padding:10px 0 0;font-size:0;line-height:0"><img src="cid:${esc(p.cid)}" width="700" alt="${esc(p.label)}" style="display:block;width:100%;max-width:700px;height:auto;border:0;outline:none"></td></tr>`).join('\n') + `
+<tr><td style="padding:16px 18px 20px"><div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#666">From the Attitude Board, sent when the game was ended. These are the board's own pictures: press and hold one to save or share it.${scrim ? ' Scrimmages do not count in the season numbers.' : ''} Plays from a phone that lost signal can still land after the game is ended, so the board can change by a few plays.</div></td></tr>` : `
 ${qTable ? h2('By quarter') + block(qTable) : ''}
 ${packHtml}
 ${h2(usName)}${block(ourTable)}
 ${oppTable ? h2(opp) + block(oppTable) : ''}
 ${attHtml}
-<tr><td style="padding:18px 18px 20px"><div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#666;border-top:1px solid #ddd;padding-top:12px">From the Attitude Board, sent when the game was finalized. Shooting is made-tried. 2PT is two point shots only, free throws are their own column.${anyOppNames ? ` ${esc(opp)} names come from our Hudl film and can be off when a player changes numbers.` : ''}${scrim ? ' Scrimmages do not count in the season numbers.' : ''} Plays from a phone that lost signal can still land after Finalize, so the board can change by a few plays.</div></td></tr>
+<tr><td style="padding:18px 18px 20px"><div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#666;border-top:1px solid #ddd;padding-top:12px">From the Attitude Board, sent when the game was finalized. Shooting is made-tried. 2PT is two point shots only, free throws are their own column.${anyOppNames ? ` ${esc(opp)} names come from our Hudl film and can be off when a player changes numbers.` : ''}${scrim ? ' Scrimmages do not count in the season numbers.' : ''} Plays from a phone that lost signal can still land after Finalize, so the board can change by a few plays.</div></td></tr>`}
 </table></td></tr></table></body></html>`;
 
   const line = (t) => `${t.pts} pts, 2PT ${ma(t.fgm - t.fg3m, t.fga - t.fg3a)}, 3PT ${ma(t.fg3m, t.fg3a)}, FT ${ma(t.ftm, t.fta)}, ${t.reb} reb, ${t.ast} ast, ${t.stl} stl, ${t.blk} blk, ${t.to} to, ${t.pf} pf`;

@@ -109,7 +109,12 @@ async function fsCreateHudlMarker(fields) {
   const r = await fsCreate('scouting_meta', fields, HUDL_MAIL_PATH.split('/')[1]);
   return { ok: !!(r && !r.error) };
 }
-const realDeps = { abDoc, abAll, abFinalizedSince, fsGet, fsGetMeta, fsPatchVerified, fsCreateMarker, fsCreateHudlMarker, sendMail, emailConfigured, tenPack: tenPackFromBoard };
+// The board's own pictures (api/_abart/index.js). Loaded only when an email is being built, and inside
+// the try in buildFor: the drawing library is a native add-on, and if it ever fails to load the box score
+// must still go out (as the tables).
+async function gamePicturesReal(args) { return (await import('./_abart/index.js')).gamePictures(args); }
+const realDeps = { abDoc, abAll, abFinalizedSince, fsGet, fsGetMeta, fsPatchVerified, fsCreateMarker, fsCreateHudlMarker, sendMail, emailConfigured, tenPack: tenPackFromBoard, pictures: gamePicturesReal };
+const PIC_MAX_BYTES = 6e6;   // all the pictures of one email together (they are about 0.7 MB)
 
 /** Change one game's entry with a read, then a conditional write; up to 3 tries. fn(cur) -> new entry, or null to leave it. */
 async function setEntry(d, gid, fn) {
@@ -142,11 +147,25 @@ async function buildFor(team, game, d, updated) {
   // the 10 Pack is an extra: if it can't be worked out the box score still goes
   let pack = null;
   try { pack = d.tenPack({ game, lineup, events, team: teamDoc || {}, box }); } catch (e) { console.error('box-email 10 pack', String((e && e.message) || e).slice(0, 160)); }
-  const args = { team: teamDoc || {}, game, box, att, oppNames: oppNamesFrom(boxes, game.opponent), updated, site: siteUrl() };
-  try { return buildBoxEmail({ ...args, pack }); } catch (e) {
+  const oppNames = oppNamesFrom(boxes, game.opponent);
+  const args = { team: teamDoc || {}, game, box, att, oppNames, updated, site: siteUrl() };
+  // The board's pictures: an extra, like the 10 Pack. Whatever goes wrong, the email goes as the tables.
+  let attachments = [], pics = [];
+  try {
+    const made = (await d.pictures({ team: teamDoc || {}, players, game, lineup, events, oppNames })) || [];
+    const ok = made.filter((x) => x && Buffer.isBuffer(x.jpeg) && x.jpeg.length > 1000 && /^[a-z0-9-]{1,30}$/.test(String(x.key || '')));
+    if (ok.length && ok.reduce((n, x) => n + x.jpeg.length, 0) <= PIC_MAX_BYTES) {
+      pics = ok.map((x) => ({ cid: 'pic-' + x.key, label: x.label }));
+      attachments = ok.map((x) => ({ content: x.jpeg.toString('base64'), filename: x.key + '.jpg', type: 'image/jpeg', disposition: 'inline', content_id: 'pic-' + x.key }));
+    }
+  } catch (e) { console.error('box-email pictures', String((e && e.message) || e).slice(0, 200)); pics = []; attachments = []; }
+  if (pics.length) {
+    try { return { ...buildBoxEmail({ ...args, pack, pics }), attachments, pictures: pics.length }; } catch (e) { console.error('box-email picture email', String((e && e.message) || e).slice(0, 160)); }
+  }
+  try { return { ...buildBoxEmail({ ...args, pack }), attachments: [], pictures: 0 }; } catch (e) {
     if (!pack) throw e;
     console.error('box-email 10 pack section', String((e && e.message) || e).slice(0, 160));
-    return buildBoxEmail(args);          // the box score without the 10 Pack rather than no email
+    return { ...buildBoxEmail(args), attachments: [], pictures: 0 };          // the box score without the 10 Pack rather than no email
   }
 }
 
@@ -205,12 +224,16 @@ export async function run(req, res, at, deps = {}) {
     }
     if (!game || game.status !== 'final') return res.status(404).json({ error: 'no_final_game' });
     const email = await buildFor(team, game, d, false);
-    if (preview) return res.status(200).json({ ok: true, preview: true, game: game.id, subject: email.subject, html: email.html, text: email.text });
+    if (preview) {
+      // a preview has no attachments to point at: the pictures go into the page itself
+      const html = email.attachments.reduce((h, a) => h.split('cid:' + a.content_id).join('data:' + a.type + ';base64,' + a.content), email.html);
+      return res.status(200).json({ ok: true, preview: true, game: game.id, pictures: email.pictures, subject: email.subject, html, text: email.text });
+    }
     const to = boxRecipients();
     if (!d.emailConfigured() || !to.length) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
     let delivered = 0;
-    for (const addr of to) if (await d.sendMail({ to: addr, subject: '[TEST] ' + email.subject, html: email.html, text: email.text })) delivered++;
-    console.log('box-email test', JSON.stringify({ game: game.id, delivered, of: to.length, staff_list: postgameRecipients().length, never: neverSet().size }));
+    for (const addr of to) if (await d.sendMail({ to: addr, subject: '[TEST] ' + email.subject, html: email.html, text: email.text, attachments: email.attachments })) delivered++;
+    console.log('box-email test', JSON.stringify({ game: game.id, delivered, of: to.length, pictures: email.pictures, staff_list: postgameRecipients().length, never: neverSet().size }));
     return res.status(delivered ? 200 : 502).json(delivered ? { ok: true, sent: true, test: true, game: game.id, delivered } : { error: 'send_failed' });
   }
 
@@ -253,10 +276,11 @@ export async function run(req, res, at, deps = {}) {
     let delivered = 0;
     if (email) {
       const missed = [];
-      for (const addr of to) { if (await d.sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++; else missed.push(addr); }
+      const mail = (addr) => d.sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text, attachments: email.attachments });
+      for (const addr of to) { if (await mail(addr)) delivered++; else missed.push(addr); }
       // one more try for an address the mail service turned down while others went through (a retry of
       // the whole game would send those others a second copy)
-      if (delivered) for (const addr of missed) if (await d.sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++;
+      if (delivered) for (const addr of missed) if (await mail(addr)) delivered++;
     }
     const done = delivered
       ? { ...entry, state: 'sent', sentKey: key }
@@ -271,7 +295,7 @@ export async function run(req, res, at, deps = {}) {
     }
     sent++;
     if (delivered < to.length) console.error('box-email short', JSON.stringify({ game: game.id, delivered, of: to.length }));
-    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, staff: forStaff, delivered, of: to.length });
+    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, staff: forStaff, pictures: email.pictures, delivered, of: to.length });
   }
   console.log('box-email', JSON.stringify({ at: at.toISOString(), candidates: games.length, sent, never: neverSet().size, out }));
   // the Hudl step first: it takes a moment, the recap can take minutes (and the function has a time limit)

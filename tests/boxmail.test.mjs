@@ -122,6 +122,7 @@ function world({ finals, sendOk = true, claimOk = true }) {
     },
     emailConfigured: () => true,
     sendMail: async (m) => { st.mails.push(m); return sendOk; },
+    pictures: async () => [],            // no pictures: the email is the tables (the picture email has its own tests below)
   } };
 }
 
@@ -515,4 +516,64 @@ test('a play written with "__proto__" as its player or stat changes nothing but 
   assert.ok(pack && pack.items.every((i) => !/NaN|undefined/.test(JSON.stringify(i))));
   const e = buildBoxEmail({ team: {}, game, box, pack });
   assert.ok(!/NaN|undefined/.test(e.html));
+});
+
+// ---------------------------------------------------------------- 12/24/26: the board's pictures in the email
+const JPEG = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 7)]);
+const FOUR = () => [{ key: 'box-score', label: 'Box score', jpeg: JPEG(5000) }, { key: '10-pack', label: '10 Pack', jpeg: JPEG(4000) },
+  { key: 'rate-3', label: 'Rate 3', jpeg: JPEG(3000) }, { key: 'attitude-board', label: 'Attitude Board', jpeg: JPEG(6000) }];
+
+test('with pictures the email is the pictures: four inline, in order, and no tables', async () => {
+  await withEnv(STAFF, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    let asked = null;
+    w.deps.pictures = async (args) => { asked = args; return FOUR(); };
+    const res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.equal(w.st.mails.length, 3); assert.equal(res.body.out[0].pictures, 4);
+    const m = w.st.mails[1];
+    assert.deepEqual(m.attachments.map((a) => [a.content_id, a.filename, a.type, a.disposition]), [['pic-box-score', 'box-score.jpg', 'image/jpeg', 'inline'], ['pic-10-pack', '10-pack.jpg', 'image/jpeg', 'inline'],
+      ['pic-rate-3', 'rate-3.jpg', 'image/jpeg', 'inline'], ['pic-attitude-board', 'attitude-board.jpg', 'image/jpeg', 'inline']]);
+    assert.equal(Buffer.from(m.attachments[0].content, 'base64').length, 5004, 'the picture itself, base64');
+    const at = ['cid:pic-box-score', 'cid:pic-10-pack', 'cid:pic-rate-3', 'cid:pic-attitude-board'].map((c) => m.html.indexOf(c));
+    assert.ok(at.every((i) => i > 0) && at.join() === at.slice().sort((a, b) => a - b).join(), 'each picture once, in the order the board lists them');
+    assert.ok(!m.html.includes('Points and shooting') && !m.html.includes('10 Pack:'), 'no tables under the pictures');
+    assert.match(m.html, /Aces 61, Haverford 50/, 'the score is still the headline');
+    assert.match(m.text, /10 PACK: \d+ of \d+/, 'and the plain text part still has every number');
+    assert.match(m.subject, /^Box score: Aces 61, Haverford 50/);
+    assert.equal(asked.game.id, 'g1'); assert.equal(asked.players.length, PLAYERS.length); assert.ok(asked.lineup.length && asked.events.length, 'the board is handed the game as it was saved');
+    assert.deepEqual(w.st.mails.map((x) => x.attachments.length), [4, 4, 4], 'every copy carries them');
+  });
+});
+
+test('pictures can never stop the box score: none, a throw, junk or too big all send the tables', async () => {
+  for (const [why, pictures] of [
+    ['none', async () => []], ['a throw', async () => { throw new Error('no canvas on this machine'); }], ['not a list', async () => 'nope'],
+    ['junk', async () => [{ key: 'box-score', label: 'x', jpeg: 'not a buffer' }, { key: '../etc', label: 'y', jpeg: JPEG(5000) }, null]],
+    ['too big', async () => [{ key: 'box-score', label: 'Box score', jpeg: JPEG(7e6) }]],
+  ]) {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    w.deps.pictures = pictures;
+    const res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.equal(w.st.mails.length, 1, why); assert.equal(res.body.out[0].pictures, 0, why);
+    assert.ok(w.st.mails[0].html.includes('Points and shooting') && !w.st.mails[0].html.includes('cid:'), why + ': the tables, and no picture that isn\'t there');
+    assert.ok(!(w.st.mails[0].attachments || []).length, why);
+  }
+});
+
+test('a picture id from anywhere but the board never reaches the page', () => {
+  const box = boxFromBoard({ game: GAME, lineup: LINEUP, events: EVENTS, players: PLAYERS });
+  const e = buildBoxEmail({ team: {}, game: GAME, box, pics: [{ cid: 'pic-ok', label: 'A <b>label' }, { cid: 'x" onerror="alert(1)', label: 'bad' }, null, { label: 'no id' }] });
+  assert.equal((e.html.match(/<img /g) || []).length, 1); assert.match(e.html, /cid:pic-ok/); assert.match(e.html, /alt="A &lt;b&gt;label"/);
+  assert.ok(!e.html.includes('onerror'));
+});
+
+test('the admin preview shows the pictures in the page, and a test send carries them', async () => {
+  await withEnv({ ADMIN_PASSWORD: 'admin-pw-for-tests' }, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    w.deps.pictures = async () => FOUR();
+    let res = fakeRes(); await run({ headers: { 'x-admin-key': 'admin-pw-for-tests' }, query: { preview: '1', game: 'g1' } }, res, new Date(NIGHT), w.deps);
+    assert.equal(res.body.pictures, 4); assert.ok(res.body.html.includes('data:image/jpeg;base64,') && !res.body.html.includes('cid:'));
+    res = fakeRes(); await run({ headers: { 'x-admin-key': 'admin-pw-for-tests' }, query: { send: '1', game: 'g1' } }, res, new Date(NIGHT), w.deps);
+    assert.equal(w.st.mails.length, 1); assert.equal(w.st.mails[0].attachments.length, 4); assert.match(w.st.mails[0].html, /cid:pic-box-score/);
+  });
 });
