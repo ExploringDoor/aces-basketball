@@ -1,7 +1,8 @@
 // pages/GameNight.jsx
 // Game night for the coaches (Adam, 12/23/26), opened from the Scouting board: tonight's game read
 // off the Attitude Board, the halftime report (what to change, both teams' numbers, who is hot,
-// foul trouble) and who to foul late with tonight's free throws beside the film numbers.
+// foul trouble), who to foul late with tonight's free throws beside the film numbers, and the
+// timeout board: one phone screen for the 30 to 60 seconds of a timeout.
 // Read only. The numbers come from /api/scouting?night=1 (api/_nightload.js, api/_gamenight.js).
 import { useEffect, useRef, useState } from "react";
 
@@ -16,6 +17,7 @@ const btn = (primary, sm) => ({ fontFamily: OSW, fontSize: sm ? 11 : 13, letterS
 const chip = (on) => ({ fontFamily: OSW, fontSize: 12.5, letterSpacing: 1.5, textTransform: "uppercase", padding: "9px 14px", borderRadius: 999, cursor: "pointer", border: `1px solid ${on ? "rgba(201,164,74,0.7)" : "rgba(255,255,255,0.14)"}`, background: on ? "rgba(201,164,74,0.16)" : "transparent", color: on ? GOLD : "rgba(255,255,255,0.7)" });
 const ERR = { board_not_configured: "The Attitude Board isn't connected to the site yet.", board_unavailable: "Couldn't reach the Attitude Board. Try again in a moment.", board_busy: "Too many games opened in a short time. Wait a few minutes and try again.", too_many_tries: "Too many wrong passwords from this connection. Wait 15 minutes and try again." };
 const POLL_MS = 30000;
+const POLL_TIMEOUT_MS = 15000;     // the timeout board keeps closer to the game
 const POLL_FOR_MS = 4 * 3600e3;   // a page left open stops refreshing itself after 4 hours
 const periodName = (p) => (p <= 4 ? ["1st", "2nd", "3rd", "4th"][p - 1] + " quarter" : p === 5 ? "Overtime" : `Overtime ${p - 4}`);
 const qName = (p) => (p <= 4 ? `Q${p}` : p === 5 ? "OT" : `OT${p - 4}`);
@@ -45,6 +47,107 @@ function FoulRow({ r, tone }) {
         {r.tonight && <div style={{ fontFamily: SANS, fontSize: 13.5, color: "#fff", marginTop: 2 }}>Tonight: <b>{r.tonight}</b></div>}
       </div>
       {r.a ? <div style={{ fontFamily: OSW, fontSize: 26, color: tone || "#fff", minWidth: 58, textAlign: "right" }}>{r.pct}%</div> : null}
+    </div>
+  );
+}
+
+// The seconds left in a timeout the scorer started on the board ("Their timeout · 0:42").
+function TimeoutClock({ clock }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t); }, []);
+  const left = clock ? Math.ceil(clock.len - (Date.now() - clock.at) / 1000) : 0;
+  if (!clock || left <= -15 || left > clock.len + 5) return null;
+  return <>{clock.side === "us" ? "Our" : "Their"} timeout · {left > 0 ? `0:${String(left).padStart(2, "0")}` : "over"}</>;
+}
+
+// The timeout board (api/_timeoutboard.js): everything for a timeout on one phone screen. It takes
+// over the page; the report and the other views are one tap back.
+function TimeoutBoard({ t, g, live, top }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.scrollIntoView({ block: "start" }); }, []);
+  const S = t.stretch, B = t.bonus, TO = t.timeouts;
+  const tone = S.us > S.them ? "rgba(74,222,128,0.45)" : S.us < S.them ? "rgba(248,113,113,0.5)" : "rgba(255,255,255,0.12)";
+  const toneText = S.us > S.them ? "#4ade80" : S.us < S.them ? "#f87171" : "rgba(255,255,255,0.55)";
+  const said = [
+    S.run ? `${S.run.side === "us" ? "We" : "They"} scored the last ${S.run.pts}.` : "",
+    S.theirs ? `#${S.theirs.num}${S.theirs.name ? ` ${S.theirs.name}` : ""} has ${S.theirs.pts} of their ${S.them}.` : "",
+    S.ours && (!S.theirs || S.us >= S.them) ? `#${S.ours.num} ${S.ours.name} has ${S.ours.pts} of our ${S.us}.` : "",
+  ].filter(Boolean).slice(0, 2).join(" ");
+  const state = t.margin > 0 ? `Up ${t.margin}` : t.margin < 0 ? `Down ${-t.margin}` : "Tied";
+  const box = { ...card, padding: "7px 12px" };
+  const foulBox = (title, b, good) => (
+    <div style={{ ...box, borderColor: b.now ? (good ? "rgba(74,222,128,0.45)" : "rgba(248,113,113,0.5)") : box.border.split(" ").pop() }}>
+      <div style={{ ...label, color: b.now ? (good ? "#4ade80" : "#f87171") : label.color }}>{title}</div>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}><span style={{ fontFamily: OSW, fontSize: 24, lineHeight: 1.1, color: "#fff" }}>{b.n}</span>
+      <span style={{ ...small, color: "rgba(255,255,255,0.78)" }}>{b.now ? (good ? `We shoot ${b.now}` : `They shoot ${b.now}`) : b.next ? `Next: ${b.next}` : `${b.toGive} to give`}</span></div>
+    </div>
+  );
+  const grid = "30px minmax(0,1fr) 34px 38px 48px 36px";
+  const hd = { fontFamily: OSW, fontSize: 9, letterSpacing: 1, textTransform: "uppercase", color: "rgba(255,255,255,0.45)", textAlign: "center" };
+  const cell = { fontFamily: OSW, fontSize: 16, textAlign: "center", color: "#fff" };
+  return (
+    <div ref={ref} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 6, scrollMarginTop: 82 }}>
+      {top}
+      <div style={{ borderRadius: 16, border: "1px solid rgba(201,164,74,0.45)", background: "linear-gradient(135deg,#8a0038 0%,#4a0020 55%,#1c000d 100%)", padding: "9px 14px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <span style={{ ...label, color: GOLD, letterSpacing: 3, fontSize: 13 }}>Timeout</span>
+          <span style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", padding: "4px 10px", borderRadius: 999, whiteSpace: "nowrap", background: live && t.clock ? "#dc2626" : "rgba(0,0,0,0.35)", color: "#fff", border: live && t.clock ? "none" : "1px solid rgba(255,255,255,0.2)" }}>
+            {live && t.clock ? <TimeoutClock clock={t.clock} /> : live ? periodName(t.period) : "Final"}
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 4 }}>
+          <span style={{ fontFamily: OSW, fontSize: 40, lineHeight: 1, color: "#fff" }}>{t.us}</span>
+          <span style={{ fontFamily: OSW, fontSize: 13, letterSpacing: 2, color: "rgba(255,255,255,0.65)" }}>ACES</span>
+          <span style={{ flex: 1 }} />
+          <span style={{ fontFamily: OSW, fontSize: 13, letterSpacing: 2, color: "rgba(255,255,255,0.65)", textTransform: "uppercase", minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.opp}</span>
+          <span style={{ fontFamily: OSW, fontSize: 40, lineHeight: 1, color: "rgba(255,255,255,0.85)" }}>{t.them}</span>
+        </div>
+        <div style={{ fontFamily: SANS, fontSize: 14, color: "rgba(255,255,255,0.8)", marginTop: 2 }}>{live ? `${periodName(t.period)} · ` : ""}{state}{t.arrow ? ` · arrow is ${t.arrow === "us" ? "ours" : "theirs"}` : ""}</div>
+      </div>
+
+      <div style={{ ...box, borderColor: tone }}>
+        <div style={{ ...label, color: toneText }}>{S.label}</div>
+        <div style={{ fontFamily: OSW, fontSize: 23, lineHeight: 1.15, color: "#fff", marginTop: 1 }}>Aces {S.us} <span style={{ color: "rgba(255,255,255,0.4)" }}>·</span> Them {S.them}</div>
+        {said && <div style={{ ...small, fontSize: 13.5, color: "rgba(255,255,255,0.78)", marginTop: 2 }}>{said}</div>}
+      </div>
+
+      {(t.doThis || t.keep) && (
+        <div style={{ ...box, borderColor: t.doThis ? "rgba(201,164,74,0.55)" : "rgba(74,222,128,0.35)", background: t.doThis ? "rgba(201,164,74,0.08)" : box.background }}>
+          <div style={{ ...label, color: t.doThis ? GOLD : "#4ade80" }}>{t.doThis ? `Do this · ${t.doThis.span.toLowerCase()}` : "Keep doing this"}</div>
+          <div style={{ fontFamily: OSW, fontSize: 20, letterSpacing: 0.5, textTransform: "uppercase", color: "#fff", marginTop: 1 }}>{(t.doThis || t.keep).t}</div>
+          <div style={{ ...small, fontSize: 13.5, color: "rgba(255,255,255,0.78)", marginTop: 2 }}>{(t.doThis || t.keep).d}</div>
+        </div>
+      )}
+
+      {B && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>{foulBox(`Our fouls · ${B.rule === "quarters" ? "quarter" : "half"}`, B.us, false)}{foulBox(`Their fouls · ${B.rule === "quarters" ? "quarter" : "half"}`, B.them, true)}</div>}
+
+      <div style={{ ...box, padding: "6px 12px" }}>
+        {TO.used > 0
+          ? <div style={{ ...body, fontSize: 14 }}><span style={{ ...label, marginRight: 8 }}>Timeouts left</span><b style={{ color: "#fff" }}>Us</b> {TO.us.full} full, {TO.us.short} short <span style={{ color: "rgba(255,255,255,0.35)" }}>·</span> <b style={{ color: "#fff" }}>Them</b> {TO.them.full} full, {TO.them.short} short</div>
+          : <div style={{ ...small, fontSize: 13 }}><span style={{ ...label, marginRight: 8 }}>Timeouts left</span>None tapped on the board tonight.</div>}
+      </div>
+
+      <div style={box}>
+        <div style={{ display: "grid", gridTemplateColumns: grid, gap: 4, alignItems: "end" }}>
+          <span style={{ ...label, gridColumn: "1 / 3" }}>On the floor</span><span style={hd}>Pts</span><span style={hd}>Fouls</span><span style={hd}>Energy</span><span style={hd}>+/-</span>
+        </div>
+        {t.floor.length ? t.floor.map((p) => (
+          <div key={p.num + p.name} style={{ display: "grid", gridTemplateColumns: grid, gap: 4, alignItems: "center", padding: "3px 0", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+            <span style={{ fontFamily: OSW, color: GOLD }}>{p.num ? `#${p.num}` : ""}</span>
+            <span style={{ ...body, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+            <span style={cell}>{p.pts}</span>
+            <span style={{ ...cell, color: p.pf >= 3 ? "#f87171" : "#fff" }}>{p.pf}</span>
+            <span style={cell}>{p.energy}</span>
+            <span style={{ ...cell, color: p.pm > 0 ? "#4ade80" : p.pm < 0 ? "#f87171" : "rgba(255,255,255,0.7)" }}>{p.pm > 0 ? `+${p.pm}` : p.pm}</span>
+          </div>
+        )) : <div style={{ ...small, padding: "6px 0" }}>The five on the floor show here when subs are entered on the board.</div>}
+        {t.hot && <div style={{ ...small, fontSize: 13.5, color: "rgba(255,255,255,0.78)", marginTop: 6 }}><b style={{ color: "#fff" }}>Their hot hand:</b> #{t.hot.num}{t.hot.name ? ` ${t.hot.name}` : ""}, {t.hot.pts} points{t.hot.threes ? `, ${t.hot.threes} three${t.hot.threes === 1 ? "" : "s"}` : ""}.</div>}
+        {t.late && <div style={{ ...small, fontSize: 13.5, color: "rgba(255,255,255,0.78)", marginTop: 4 }}>
+          {t.late.foul.length > 0 && <span><b style={{ color: "#4ade80" }}>Foul:</b> {t.late.foul.map((r) => `#${r.num} ${r.name} ${r.pct}%`).join(", ")}. </span>}
+          {t.late.never.length > 0 && <span><b style={{ color: "#f87171" }}>Not:</b> {t.late.never.map((r) => `#${r.num} ${r.name} ${r.pct}%`).join(", ")}.</span>}
+        </div>}
+      </div>
+      {!live && <div style={small}>This is the board as the game ended. During a live game it follows the game.</div>}
     </div>
   );
 }
@@ -122,13 +225,13 @@ export default function GameNight({ keyCode, Logo, onBack, onAuthFail }) {
       if (Date.now() - opened.current > POLL_FOR_MS) { setTired(true); return; }
       if (document.visibilityState === "visible") load(false);
     };
-    const t = setInterval(tick, POLL_MS);
+    const t = setInterval(tick, view === "timeout" ? POLL_TIMEOUT_MS : POLL_MS);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
-  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [auto, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const g = data && data.game;
-  const pick = (id) => { setScope("game"); setGameId(id); if (view === "hudl") setView("report"); };
+  const pick = (id) => { setScope("game"); setGameId(id); if (view === "hudl" || view === "timeout") setView("report"); };
   const head = (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
       <button style={btn(false, true)} onClick={onBack}>‹ Scouting board</button>
@@ -160,6 +263,25 @@ export default function GameNight({ keyCode, Logo, onBack, onAuthFail }) {
   const E = data.energy;
   // b.now = what a foul costs already, b.next = what the next one will cost ("two shots", "one and one" or "")
   const bonusLine = (b, who, they) => (b.now ? `${who} ${b.n} team fouls: ${they} ${b.now} on every foul now.` : b.next ? `${who} ${b.n} team fouls: the next one is ${b.next}.` : `${who} ${b.n} team foul${b.n === 1 ? "" : "s"}: ${b.toGive} to give.`);
+
+  if (view === "timeout" && data.timeout) {
+    const top = (
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <button style={btn(false, true)} onClick={() => { setScope("game"); setView("report"); }}>‹ Game night</button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {data.at && <span style={{ ...small, fontSize: 12 }}>{clock(data.at)}</span>}
+          <button style={btn(false, true)} onClick={() => { opened.current = Date.now(); setTired(false); load(true); }} disabled={busy}>{busy ? "…" : "Refresh"}</button>
+        </div>
+      </div>
+    );
+    return (
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 8 }}>
+        <TimeoutBoard t={data.timeout} g={g} live={live} top={top} />
+        {err && <div style={{ ...small, color: "#f87171" }}>{err}</div>}
+        {live && quiet && <div style={small}>No plays on the board for 20 minutes, so this stopped updating itself. Tap Refresh to check again.</div>}
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 14 }}>
@@ -202,6 +324,7 @@ export default function GameNight({ keyCode, Logo, onBack, onAuthFail }) {
       {picker}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {data.timeout && <button style={{ ...chip(false), borderColor: "rgba(220,38,38,0.8)", color: "#fff", background: "rgba(220,38,38,0.25)" }} onClick={() => { setScope("game"); setView("timeout"); }}>Timeout</button>}
         <button style={chip(view === "report")} onClick={() => setView("report")}>{reportName}</button>
         <button style={chip(view === "foul")} onClick={() => setView("foul")}>Who to foul</button>
         {data.hudl && <button style={chip(view === "hudl")} onClick={() => setView("hudl")}>Hudl check{data.hudl.full && data.hudl.n + data.hudl.scoring.length > 0 ? ` · ${data.hudl.n}` : ""}</button>}

@@ -25,6 +25,7 @@ import { SITE_TAG } from './_site.js';
 import { easternParts } from './_college.js';
 import { pickGame, gameList, nightReport, filmTeam } from './_gamenight.js';
 import { CHECK_PATH, checkOf } from './_hudlcheck.js';
+import { timeoutBoard } from './_timeoutboard.js';
 
 export const HOLD_MS = 12e3;              // one answer serves every coach for 12 seconds
 export const FULL_EVERY_MS = 10 * 60e3;   // a live game is re-read whole every 10 minutes
@@ -185,12 +186,16 @@ async function build({ d, wanted, sc, full, at, now, key }) {
   const live = game.status === 'live';
   const film = filmTeam(boxes, game.opponent), usFilm = boxes && boxes.usTeam && typeof boxes.usTeam === 'object' ? boxes.usTeam : null;
   const report = (c, scope) => nightReport({ game, lineup: [...c.lineup.values()], events: [...c.events.values()], players, team: teamDoc, film, usFilm, scope });
-  let rep, quiet = false;
+  let rep, quiet = false, timeout = null;
+  // the timeout board rides along with the whole-game view of a game that has started
+  const board = (c) => { try { return timeoutBoard({ game, lineup: [...c.lineup.values()], events: [...c.events.values()], players, team: teamDoc, rep: sc === 'game' ? rep : report(c, 'game'), nowMs: now }); } catch (e) { console.error('timeout board', String((e && e.message) || e).slice(0, 160)); return null; } };
   try {
     if (game.status === 'upcoming') {
       rep = nightReport({ game, lineup: [], events: [], players, team: teamDoc, film, usFilm, scope: 'game' });
     } else if (!live) {
-      rep = report(await finalPlays(d, team, game, now), sc);
+      const fc = await finalPlays(d, team, game, now);
+      rep = report(fc, sc);
+      timeout = board(fc);
     } else {
       let got = await livePlays(d, team, game.id, now, full);
       quiet = got.quiet;
@@ -204,6 +209,7 @@ async function build({ d, wanted, sc, full, at, now, key }) {
         if (got.full && off(got.c)) got.c.mismatchAt = now;
       }
       rep = report(got.c, sc);
+      timeout = board(got.c);
     }
   } catch (e) {
     if (e instanceof BusyError) return { code: 429, body: { error: 'board_busy' } };
@@ -216,7 +222,7 @@ async function build({ d, wanted, sc, full, at, now, key }) {
     const row = check.games[game.date];
     if (row && (!row.game || row.game === game.id)) hudl = { full: row.full, n: row.n, players: row.players, team: row.team, scoring: row.scoring, more: row.more, hudlFinal: row.hudlFinal };
   }
-  const body = { ok: true, at: at.toISOString(), games: list, ...rep, hudl, quiet };
+  const body = { ok: true, at: at.toISOString(), games: list, ...rep, hudl, quiet, timeout };
   mem.out.set(key, { at: now, body });
   if (mem.out.size > 40) mem.out.delete(mem.out.keys().next().value);
   return { code: 200, body };
