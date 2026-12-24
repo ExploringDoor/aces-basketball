@@ -5,7 +5,7 @@
 //   scouting_meta/aces_trip_phoenix   { site, code_salt, code_hash, json, updated_at }
 // json = the trip below as a JSON string (a string keeps every list in the order it was written).
 // code_hash = sha256(code_salt + "|" + normTripCode(code)). The family code itself is stored nowhere.
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const TRIP_PATH = 'scouting_meta/aces_trip_phoenix';
 
@@ -33,6 +33,39 @@ export const httpsUrl = (v) => { const s = str(v, 300); return /^https:\/\/[a-z0
 export const emailOf = (v) => { const s = str(v, 80); return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s) ? s : ''; };
 const num = (v, lo, hi) => { if (v === '' || v === null || v === undefined) return null; const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 
+// ── Trip photos (Adam, 12/23/26: "make a spot on the password protected parents page for these pics").
+// The pictures are never in this repo and never on a public link. Each one is two Firestore docs,
+//   scouting_meta/aces_trip_photo_<id>_t  { site, type, b64 }   small, for the grid
+//   scouting_meta/aces_trip_photo_<id>_f  { site, type, b64 }   big, for the full screen viewer
+// plus one row in the trip json: photos[{ id, date, caption, w, h }], newest first.
+// /api/trip gives the page each picture's link with a signature made from the family code's hash,
+// so only a phone that opened the page with the code gets working links. A link runs to the end of
+// the next day (UTC) and dies at once when the family code changes. /api/trip-photo checks it.
+export const PHOTO_ID = /^[A-Za-z0-9_-]{8,40}$/;
+export const PHOTO_SIZES = ['t', 'f'];
+export const photoPath = (id, size) => `scouting_meta/aces_trip_photo_${id}_${size}`;
+const DAY_S = 86400;
+/** The same expiry all day, so the links (and the phone's cached pictures) stay put through a visit. */
+export const photoExp = (nowMs = Date.now()) => (Math.floor(nowMs / 1000 / DAY_S) + 2) * DAY_S;
+export const photoSig = (codeHash, id, size, exp) => createHmac('sha256', 'aces-trip-photo|' + codeHash).update(`${id}|${size}|${exp}`).digest('base64url').slice(0, 32);
+export const photoUrl = (codeHash, id, size, exp) => `/api/trip-photo?id=${id}&s=${size}&e=${exp}&g=${photoSig(codeHash, id, size, exp)}`;
+/** Constant time. False for a bad id or size, an expired or too far out date, or a changed code. */
+export function photoSigOk(doc, id, size, exp, sig, nowMs = Date.now()) {
+  if (!doc || typeof doc.code_hash !== 'string' || doc.code_hash.length !== 64) return false;
+  if (!PHOTO_ID.test(String(id || '')) || !PHOTO_SIZES.includes(size)) return false;
+  if (!/^\d{1,12}$/.test(String(exp || ''))) return false;
+  const e = Number(exp), now = Math.floor(nowMs / 1000);
+  if (e < now || e > now + 3 * DAY_S) return false;
+  const want = Buffer.from(photoSig(doc.code_hash, id, size, e)), got = Buffer.from(String(sig || '').slice(0, 64));
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+/** The trip as /api/trip sends it: every photo row carries its two signed links. */
+export function withPhotoLinks(trip, doc, nowMs = Date.now()) {
+  const exp = photoExp(nowMs), h = doc && doc.code_hash;
+  if (typeof h !== 'string' || h.length !== 64) return { ...trip, photos: [] };
+  return { ...trip, photos: trip.photos.map((p) => ({ ...p, thumb: photoUrl(h, p.id, 't', exp), full: photoUrl(h, p.id, 'f', exp) })) };
+}
+
 /** Everything the page can show. Unknown fields are dropped, every string is capped, empty rows go. */
 export function cleanTrip(raw) {
   const t = obj(raw);
@@ -52,6 +85,7 @@ export function cleanTrip(raw) {
     packing: arr(t.packing, 10).map((p) => { p = obj(p); return { group: str(p.group, 40), items: arr(p.items, 50).map((x) => str(x, 120)).filter(Boolean) }; }).filter((p) => p.items.length),
     rules: arr(t.rules, 25).map((x) => str(x, 400)).filter(Boolean),
     contacts: arr(t.contacts, 12).map((c) => { c = obj(c); return { name: str(c.name, 60), role: str(c.role, 60), phone: str(c.phone, 30), email: emailOf(c.email) }; }).filter((c) => c.name),
+    photos: arr(t.photos, 400).map((p) => { p = obj(p); const id = String(p.id || ''); return { id: PHOTO_ID.test(id) ? id : '', date: ymd(p.date), caption: str(p.caption, 200), w: num(p.w, 1, 20000), h: num(p.h, 1, 20000) }; }).filter((p) => p.id),
     info: arr(t.info, 15).map((i) => { i = obj(i); return { title: str(i.title, 80), text: str(i.text, 1500) }; }).filter((i) => i.title && i.text),
     // the Weather box: a live forecast for lat/lon (the page asks Open-Meteo itself), a note, a forecast page
     weather: { place: str(wx.place, 40), lat: num(wx.lat, -90, 90), lon: num(wx.lon, -180, 180), note: str(wx.note, 600), link: httpsUrl(wx.link) },

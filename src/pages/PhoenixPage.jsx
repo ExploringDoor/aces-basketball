@@ -4,7 +4,9 @@
 // remembers. Everything on it (flights, hotel, games, day by day, packing, rules, contacts) comes
 // from /api/trip, never from this file: the site's code is public on GitHub. The page opens on four
 // boxes (Packing list, Weather, Itinerary, Coach contacts), Kevin Grugan's layout from 12/19/26.
-import { useEffect, useMemo, useState } from "react";
+// Trip photos (Adam, 12/23/26) sit under the boxes; the pictures come through signed /api/trip-photo links.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Spade } from "../shared";
 
 const CODE_STORE = "aces-trip-code";
@@ -88,7 +90,7 @@ function Packing({ groups }) {
 
 // Kevin Grugan's layout (12/19/26): the page opens on four boxes, each opens its details.
 // The open box lives in the address (#packing), so the phone's Back button goes back to the boxes.
-const VIEWS = ["packing", "weather", "itinerary", "coaches"];
+const VIEWS = ["packing", "weather", "itinerary", "coaches", "photos"];
 const viewFromHash = () => { const h = (window.location.hash || "").replace(/^#/, "").toLowerCase(); return VIEWS.includes(h) ? h : ""; };
 
 // Open-Meteo daily weather codes in plain words
@@ -309,6 +311,104 @@ function Coaches({ contacts }) {
   );
 }
 
+// ── Trip photos (Adam, 12/23/26). Links come from /api/trip already signed; only those are shown.
+const okPic = (u) => typeof u === "string" && u.startsWith("/api/trip-photo?");
+const tripPics = (trip) => (trip.photos || []).filter((p) => okPic(p.thumb) && okPic(p.full));
+
+/** Full screen, one picture at a time: arrows, swipe, Escape, and the phone's Back button close it. */
+function PhotoViewer({ pics, start, onClose }) {
+  const [i, setI] = useState(start);
+  const touch = useRef(null);
+  const n = pics.length, p = pics[i];
+  const go = (d) => setI((x) => (x + d + n) % n);
+  useEffect(() => {
+    // the viewer is its own history step, so Back closes it instead of leaving the photos
+    const st = window.history.state;
+    if (!(st && st.tripPhoto)) window.history.pushState({ tripView: "photos", tripPhoto: 1 }, "", "#photos");
+    const onPop = () => onClose();
+    const onKey = (e) => { if (e.key === "Escape") window.history.back(); else if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); };
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("keydown", onKey);
+    const was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("keydown", onKey); document.body.style.overflow = was; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the next and previous pictures load in the background, so swiping is instant
+  useEffect(() => { [1, -1].forEach((d) => { if (n > 1) { const im = new Image(); im.src = pics[(i + d + n) % n].full; } }); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => window.history.back();
+  const arrow = (side) => ({ position: "absolute", top: "50%", [side]: 6, transform: "translateY(-50%)", width: 44, height: 64, border: "none", borderRadius: 10, background: "rgba(0,0,0,0.35)", color: "#fff", fontSize: 30, cursor: "pointer" });
+  if (!p) return null;
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Trip photo"
+      onTouchStart={(e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; }}
+      onTouchEnd={(e) => { const s0 = touch.current; touch.current = null; if (!s0) return; const t = e.changedTouches[0]; const dx = t.clientX - s0.x, dy = t.clientY - s0.y; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1); }}
+      style={{ position: "fixed", inset: 0, zIndex: 99999, background: "#000", display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "max(12px, env(safe-area-inset-top)) 14px 10px", gap: 12 }}>
+        <span style={{ ...small, color: "rgba(255,255,255,0.7)" }}>{i + 1} of {n}{p.date ? ` · ${shortDay(p.date)}` : ""}</span>
+        <button onClick={close} aria-label="Close" autoFocus style={{ width: 42, height: 42, borderRadius: "50%", border: "1px solid rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 22, cursor: "pointer", flex: "0 0 auto" }}>×</button>
+      </div>
+      <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <img key={p.id} src={p.full} alt={p.caption || "Trip photo"} style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", display: "block" }} />
+        {n > 1 && <button onClick={() => go(-1)} aria-label="Previous photo" style={arrow("left")}>‹</button>}
+        {n > 1 && <button onClick={() => go(1)} aria-label="Next photo" style={arrow("right")}>›</button>}
+      </div>
+      <div style={{ padding: "10px 16px max(14px, env(safe-area-inset-bottom))", minHeight: 22 }}>
+        {p.caption && <div style={{ ...body, color: "#fff", textAlign: "center" }}>{p.caption}</div>}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/** Every trip photo, newest day first, three across. Square crops lean up (30%) so heads stay in. */
+function Photos({ pics }) {
+  const [at, setAt] = useState(-1);
+  if (!pics.length) return <div style={small}>Photos from the trip will show up here. Check back during the trip.</div>;
+  const days = [];
+  pics.forEach((p, idx) => { const last = days[days.length - 1]; if (last && last.date === p.date) last.items.push({ p, idx }); else days.push({ date: p.date, items: [{ p, idx }] }); });
+  return (
+    <div>
+      <div style={{ ...small, marginBottom: 6 }}>{pics.length} {pics.length === 1 ? "photo" : "photos"}. Tap one to see it big. To save one, open it, then press and hold.</div>
+      {days.map((d, k) => (
+        <div key={`${d.date}-${k}`} style={{ marginTop: 18 }}>
+          {d.date && <div style={{ ...label, color: GOLD, marginBottom: 8 }}>{dayName(d.date)}</div>}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
+            {d.items.map(({ p, idx }) => (
+              <button key={p.id} onClick={() => setAt(idx)} aria-label={p.caption || "Open photo"} style={{ padding: 0, border: "none", background: "rgba(255,255,255,0.05)", aspectRatio: "1 / 1", overflow: "hidden", borderRadius: 4, cursor: "pointer" }}>
+                <img src={p.thumb} alt={p.caption || "Trip photo"} loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 30%", display: "block" }} />
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {at >= 0 && <PhotoViewer pics={pics} start={at} onClose={() => setAt(-1)} />}
+    </div>
+  );
+}
+
+/** The photo box under the four boxes: the newest pictures, then Open. */
+function PhotoBox({ pics, onOpen }) {
+  const peek = pics.slice(0, 4);
+  return (
+    <button onClick={onOpen} style={{ ...card, width: "100%", textAlign: "left", cursor: "pointer", color: "#fff", marginTop: 12, padding: "16px 15px", display: "block" }}>
+      <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+        <span style={{ fontFamily: OSW, fontSize: 21, letterSpacing: 1, textTransform: "uppercase", lineHeight: 1.1 }}>Trip photos</span>
+        <span style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: GOLD, whiteSpace: "nowrap" }}>Open ›</span>
+      </span>
+      {peek.length > 0 ? (
+        <>
+          <span style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4, marginTop: 12 }}>
+            {peek.map((p) => <img key={p.id} src={p.thumb} alt="" loading="lazy" decoding="async" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", objectPosition: "50% 30%", display: "block", borderRadius: 4 }} />)}
+          </span>
+          <span style={{ ...small, color: "rgba(255,255,255,0.68)", display: "block", marginTop: 10 }}>{pics.length} {pics.length === 1 ? "photo" : "photos"} from the trip</span>
+        </>
+      ) : (
+        <span style={{ ...small, color: "rgba(255,255,255,0.68)", display: "block", marginTop: 8 }}>Photos from the trip will show up here.</span>
+      )}
+    </button>
+  );
+}
+
 function Trip({ trip, updatedAt, onForget }) {
   const today = todayAz();
   const [open, setOpen] = useState(-1);
@@ -333,8 +433,9 @@ function Trip({ trip, updatedAt, onForget }) {
   const wx = trip.weather || {};
   const fc = useForecast(wx);
   const dates = useMemo(() => [...new Set([...trip.days.map((d) => d.date), ...trip.games.map((g) => g.date)].filter(Boolean))].sort(), [trip]);
+  const pics = useMemo(() => tripPics(trip), [trip]);
 
-  const TITLES = { packing: "Packing list", weather: "Weather", itinerary: "Itinerary", coaches: "Coach contacts" };
+  const TITLES = { packing: "Packing list", weather: "Weather", itinerary: "Itinerary", coaches: "Coach contacts", photos: "Trip photos" };
   if (view) {
     return (
       <div>
@@ -361,6 +462,7 @@ function Trip({ trip, updatedAt, onForget }) {
         {view === "weather" && <Weather wx={wx} dates={dates} fc={fc} today={today} />}
         {view === "itinerary" && <Itinerary trip={trip} today={today} />}
         {view === "coaches" && (trip.contacts.length > 0 ? <Coaches contacts={trip.contacts} /> : <div style={small}>Coach numbers are on the way.</div>)}
+        {view === "photos" && <Photos pics={pics} />}
         <button onClick={back} style={{ ...btn(false, true), marginTop: 28 }}>‹ All trip info</button>
       </div>
     );
@@ -412,6 +514,7 @@ function Trip({ trip, updatedAt, onForget }) {
         <Box title="Itinerary" sub={itinSub} onOpen={() => openView("itinerary")} />
         <Box title="Coach contacts" sub={nc ? `${nc} coaches. Tap to call or text.` : "Coming soon"} onOpen={() => openView("coaches")} />
       </div>
+      <PhotoBox pics={pics} onOpen={() => openView("photos")} />
 
       {trip.rules.length > 0 && (
         <Section id="rules" title="Team rules">

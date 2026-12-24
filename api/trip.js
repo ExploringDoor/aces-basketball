@@ -3,7 +3,7 @@
 // contacts for the team trip, for players AND parents behind ONE shared family code (Adam, 12/18/26).
 // Nothing about the trip is in this repo (it is public); it all comes from Firestore, see _trip.js.
 //
-// GET  header x-trip-code: <family code>  ->  { trip, updated_at }
+// GET  header x-trip-code: <family code>  ->  { trip, updated_at }   (trip.photos[] carry signed /api/trip-photo links)
 //      401 wrong_code | 429 too_many_tries | 404 not_ready (no trip saved yet) | 503 not_configured
 //
 // Wrong codes have their OWN lock, not the coach one: a whole team of families on one hotel or school
@@ -13,7 +13,7 @@
 import { fbAdminConfigured, fsGet } from './_firestore.js';
 import { hit, peek } from './_ratelimit.js';
 import { missKey } from './_staffauth.js';
-import { TRIP_PATH, normTripCode, tripCodeMatches, tripOf } from './_trip.js';
+import { TRIP_PATH, normTripCode, tripCodeMatches, tripOf, withPhotoLinks } from './_trip.js';
 
 export const TRIP_MISS_LIMIT = 25;
 export const TRIP_MISS_WINDOW = 15 * 60000;
@@ -37,5 +37,6 @@ export default async function handler(req, res) {
     await sleep(400);
     return json(res, 401, { error: 'wrong_code' });
   }
-  return json(res, 200, { trip: tripOf(doc), updated_at: typeof doc.updated_at === 'string' ? doc.updated_at : '' });
+  // the trip photos come with signed links (see _trip.js): they work only for a phone that had the code
+  return json(res, 200, { trip: withPhotoLinks(tripOf(doc), doc), updated_at: typeof doc.updated_at === 'string' ? doc.updated_at : '' });
 }

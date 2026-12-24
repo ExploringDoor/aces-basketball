@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import * as fake from './_fake.js';
 import trip, { TRIP_MISS_LIMIT } from '../api/trip.js';
+import tripPhoto, { PHOTO_MISS_LIMIT } from '../api/trip-photo.js';
 import scouting from '../api/scouting.js';
-import { TRIP_PATH, tripCodeHash, cleanTrip, telOf, normTripCode, tripCodeMatches, httpsUrl, emailOf } from '../api/_trip.js';
+import { TRIP_PATH, tripCodeHash, cleanTrip, telOf, normTripCode, tripCodeMatches, httpsUrl, emailOf, photoPath, photoSigOk, photoExp, photoUrl } from '../api/_trip.js';
 import { SITE_TAG } from '../api/_site.js';
 
 fake.install();
@@ -20,7 +21,7 @@ function mockRes() {
   r.status = (c) => { r.statusCode = c; return r; };
   r.json = (j) => { r.body = j; return r; };
   r.setHeader = (k, v) => { r.headers[k] = v; return r; };
-  r.end = (b) => { if (typeof b === 'string') { try { r.body = JSON.parse(b); } catch { r.body = b; } } return r; };
+  r.end = (b) => { if (typeof b === 'string') { try { r.body = JSON.parse(b); } catch { r.body = b; } } else if (Buffer.isBuffer(b)) r.raw = b; return r; };
   return r;
 }
 async function call(handler, o) { const res = mockRes(); await handler(Object.assign({ method: 'GET', headers: {}, query: {}, body: {} }, o), res); return res; }
@@ -141,6 +142,90 @@ await test('the four boxes: links are https only, emails plain, weather spot in 
   assert.equal(t.bracket.link, '');
   const empty = cleanTrip({});
   assert.deepEqual([empty.pack_notes, empty.bracket.games, empty.weather.lat], [[], [], null]);
+});
+
+console.log('\ntrip photos');
+const PIC = Buffer.from('\xff\xd8\xff\xe0 fake jpeg bytes', 'latin1');
+const PHOTOS = [{ id: 'Pic1aaaaBBBB', date: '2026-12-27', caption: 'Team at the hotel' }, { id: 'Pic2ccccDDDD', date: '2026-12-26', caption: '' }];
+const seedPics = (extra = {}) => {
+  fake.seed(TRIP_PATH, { site: SITE_TAG, code_salt: SALT, code_hash: tripCodeHash(SALT, CODE), json: JSON.stringify({ ...TRIP, photos: [...PHOTOS, { id: 'bad id!', date: '2026-12-26' }] }), updated_at: '2026-12-23T20:00:00.000Z', ...extra });
+  for (const p of PHOTOS) for (const s of ['t', 'f']) fake.seed(photoPath(p.id, s), { site: SITE_TAG, type: 'image/jpeg', b64: PIC.toString('base64') });
+};
+const linkOf = (u) => { const q = new URL('https://x' + u).searchParams; return { id: q.get('id'), s: q.get('s'), e: q.get('e'), g: q.get('g') }; };
+const pic = (query, ip = '203.0.113.9', method = 'GET') => call(tripPhoto, { method, query, headers: { 'x-real-ip': ip } });
+await test('the trip answer carries each photo with two signed links; bad ids are dropped', async () => {
+  fake.reset(); seedPics();
+  const r = await get(CODE);
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(r.body.trip.photos.map((p) => p.id), ['Pic1aaaaBBBB', 'Pic2ccccDDDD']);
+  for (const p of r.body.trip.photos) { assert.ok(p.thumb.startsWith('/api/trip-photo?id=' + p.id + '&s=t&')); assert.ok(p.full.startsWith('/api/trip-photo?id=' + p.id + '&s=f&')); }
+  const s = JSON.stringify(r.body);
+  assert.ok(!s.includes(tripCodeHash(SALT, CODE)) && !s.includes(SALT));
+});
+await test('a signed link gets the picture, cached on the phone only', async () => {
+  fake.reset(); seedPics();
+  const ph = (await get(CODE)).body.trip.photos[0];
+  for (const u of [ph.thumb, ph.full]) {
+    const r = await pic(linkOf(u));
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.headers['Content-Type'], 'image/jpeg');
+    assert.equal(r.headers['Cache-Control'], 'private, max-age=86400');
+    assert.ok(r.raw && r.raw.equals(PIC));
+  }
+});
+await test('no link, a made up link, a swapped size or photo, or a changed code: 403', async () => {
+  fake.reset(); seedPics();
+  const ph = (await get(CODE)).body.trip.photos;
+  const a = linkOf(ph[0].thumb), b = linkOf(ph[1].thumb);
+  for (const q of [{}, { ...a, g: '' }, { ...a, g: a.g.slice(0, -1) + (a.g.endsWith('A') ? 'B' : 'A') }, { ...a, s: 'f' }, { ...a, id: b.id }, { ...a, e: String(Number(a.e) + 86400) }, { ...a, s: 'x' }, { ...a, id: '../admins/x' }]) {
+    const r = await pic(q);
+    assert.equal(r.statusCode, 403, JSON.stringify(q)); assert.equal(r.body.error, 'bad_link'); assert.ok(!r.raw);
+  }
+  // a new family code kills every old link at once
+  fake.seed(TRIP_PATH, { ...fake.doc(TRIP_PATH), code_hash: tripCodeHash(SALT, 'Mesa 1111') });
+  assert.equal((await pic(a)).statusCode, 403);
+});
+await test('links expire: good until the end of the next day (UTC), never earlier than a day', async () => {
+  const h = tripCodeHash(SALT, CODE), doc = { code_hash: h };
+  const made = Date.parse('2026-12-27T23:59:00Z'), exp = photoExp(made);
+  const q = linkOf(photoUrl(h, 'Pic1aaaaBBBB', 'f', exp));
+  assert.equal(photoSigOk(doc, q.id, q.s, q.e, q.g, made), true);
+  assert.equal(photoSigOk(doc, q.id, q.s, q.e, q.g, made + 24 * 3600e3), true);
+  assert.equal(photoSigOk(doc, q.id, q.s, q.e, q.g, Date.parse('2026-12-29T00:00:01Z')), false);
+  assert.equal(photoSigOk(doc, q.id, q.s, '1e10', q.g, made), false);
+  assert.equal(photoSigOk({ code_hash: 'short' }, q.id, q.s, q.e, q.g, made), false);
+});
+await test('a deleted photo: 404', async () => {
+  fake.reset(); seedPics();
+  const ph = (await get(CODE)).body.trip.photos[1];
+  fake.state.docs.delete(photoPath(ph.id, 'f'));
+  const r = await pic(linkOf(ph.full));
+  assert.equal(r.statusCode, 404);
+  assert.equal((await pic(linkOf(ph.thumb))).statusCode, 200);
+});
+await test(`${PHOTO_MISS_LIMIT} bad links lock that connection's photos only, never the family code`, async () => {
+  fake.reset(); seedPics();
+  const ip = '198.51.100.120';
+  const good = linkOf((await get(CODE, ip)).body.trip.photos[0].thumb);
+  for (let i = 0; i < PHOTO_MISS_LIMIT; i++) assert.equal((await pic({ ...good, g: 'x' + i }, ip)).statusCode, 403);
+  const locked = await pic(good, ip);
+  assert.equal(locked.statusCode, 429); assert.equal(locked.body.error, 'too_many_tries');
+  assert.equal((await pic(good, '198.51.100.121')).statusCode, 200);
+  assert.equal((await get(CODE, ip)).statusCode, 200);
+});
+await test('photo rows: ids checked, captions capped, dates kept only when real', async () => {
+  const t = cleanTrip({ photos: [{ id: 'ok_ID-12345', caption: 'c'.repeat(300), date: '2026-12-28', w: 1600, h: 1200 }, { id: 'short' }, { id: '<script>xx</script>' }, 'nope', { id: 'okID12345678', date: 'Monday', w: -4 }] });
+  assert.deepEqual(t.photos.map((p) => p.id), ['ok_ID-12345', 'okID12345678']);
+  assert.equal(t.photos[0].caption.length, 200);
+  assert.deepEqual([t.photos[0].w, t.photos[0].h, t.photos[1].date, t.photos[1].w], [1600, 1200, '', null]);
+  assert.deepEqual(cleanTrip({}).photos, []);
+});
+await test('photos: only GET and HEAD', async () => {
+  fake.reset(); seedPics();
+  const ph = (await get(CODE)).body.trip.photos[0];
+  assert.equal((await pic(linkOf(ph.thumb), undefined, 'POST')).statusCode, 405);
+  const h = await pic(linkOf(ph.thumb), undefined, 'HEAD');
+  assert.equal(h.statusCode, 200); assert.ok(!h.raw);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
