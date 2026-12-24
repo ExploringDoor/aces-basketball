@@ -32,6 +32,7 @@ import { abConfigured, abDoc, abAll, abFinalizedSince, ACES_AB_TEAM } from './_a
 import { boxFromBoard, attFromBoard, buildBoxEmail, oppNamesFrom } from './_boxmail.js';
 import { siteUrl } from './_emailart.js';
 import { easternParts } from './_college.js';
+import { hudlStep, MAIL_PATH as HUDL_MAIL_PATH } from './_hudlcheck.js';
 
 export const SETTLE_MS = 60e3;            // wait a minute after the game's last write for late plays
 export const LOOK_MS = 24 * 3600e3;       // late plays can land for a day after Finalize (board rules)
@@ -76,7 +77,11 @@ async function fsCreateMarker(fields) {
   const r = await fsCreate('scouting_meta', fields, MARKER.split('/')[1]);
   return { ok: !!(r && !r.error) };
 }
-const realDeps = { abDoc, abAll, abFinalizedSince, fsGet, fsGetMeta, fsPatchVerified, fsCreateMarker, sendMail, emailConfigured };
+async function fsCreateHudlMarker(fields) {
+  const r = await fsCreate('scouting_meta', fields, HUDL_MAIL_PATH.split('/')[1]);
+  return { ok: !!(r && !r.error) };
+}
+const realDeps = { abDoc, abAll, abFinalizedSince, fsGet, fsGetMeta, fsPatchVerified, fsCreateMarker, fsCreateHudlMarker, sendMail, emailConfigured };
 
 /** Change one game's entry with a read, then a conditional write; up to 3 tries. fn(cur) -> new entry, or null to leave it. */
 async function setEntry(d, gid, fn) {
@@ -123,6 +128,21 @@ async function recapAfter(team, games, at, deps) {
   }
 }
 
+// The Hudl check email (api/_hudlcheck.js, 12/23/26): when the Hudl pull on Adam's Mac has found
+// differences between Hudl's box score and ours, he gets one email per game. Looked at once every
+// 10 minutes; wrapped, so whatever happens in it the box score work above is untouched.
+async function hudlAfter(at, d, deps) {
+  try {
+    const r = await (deps.hudlStep || hudlStep)({ at, force: deps.hudlForce === true,
+      deps: { fsGet: d.fsGet, fsGetMeta: d.fsGetMeta, fsPatchVerified: d.fsPatchVerified, fsCreateMarker: d.fsCreateHudlMarker, sendMail: d.sendMail, emailConfigured: d.emailConfigured, recipients: boxRecipients, site: siteUrl } });
+    if (r && r.sent) console.log('hudl-check', JSON.stringify(r));
+    return r && r.sent ? r : null;
+  } catch (e) {
+    console.error('hudl check step', String((e && e.message) || e).slice(0, 200));
+    return null;
+  }
+}
+
 export default function handler(req, res) { return run(req, res, new Date()); }
 
 export async function run(req, res, at, deps = {}) {
@@ -159,7 +179,7 @@ export async function run(req, res, at, deps = {}) {
 
   // cron: anything finalized in the last day whose current version hasn't gone out
   const games = (await d.abFinalizedSince(team, now - LOOK_MS)).filter((g) => ready(g, now));
-  if (!games.length) return res.status(200).json({ ok: true, sent: 0 });
+  if (!games.length) { const hudl = await hudlAfter(at, d, deps); return res.status(200).json({ ok: true, sent: 0, ...(hudl ? { hudl } : {}) }); }
   const to = boxRecipients();
   if (!d.emailConfigured() || !to.length) return res.status(200).json({ ok: true, sent: 0, skipped: 'email_not_configured' });
   let sent = 0;
@@ -202,6 +222,8 @@ export async function run(req, res, at, deps = {}) {
     out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, delivered });
   }
   console.log('box-email', JSON.stringify({ at: at.toISOString(), candidates: games.length, sent, out }));
+  // the Hudl step first: it takes a moment, the recap can take minutes (and the function has a time limit)
+  const hudl = await hudlAfter(at, d, deps);
   const recap = await recapAfter(team, games, at, deps);
-  return res.status(200).json({ ok: true, sent, out, ...(recap ? { recap } : {}) });
+  return res.status(200).json({ ok: true, sent, out, ...(recap ? { recap } : {}), ...(hudl ? { hudl } : {}) });
 }

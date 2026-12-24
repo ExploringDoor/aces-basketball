@@ -6,10 +6,13 @@
 // board to text the staff. Open a game to fill in its report: overview, personnel, offense, defense, special
 // situations, keys to win, matchups, film links. Print makes the one-page
 // handout for players. Saves go to /api/scouting (Firestore, staff only).
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Spade, allGames, roster, teamLogos } from "../shared";
 import { playerTags, pctOf, foulList, reportFromFilm } from "../../api/_scoutmail.js";
 import { DEFAULT_STAFF, STATUSES, STATUS_LABEL, SECTIONS, PERSONNEL_FIELDS, LIMITS, gamesFrom, emptyReport, completeness, printHtml } from "../../api/_scouting.js";
+
+// Game night (12/23/26): the halftime report and who to foul, read live off the Attitude Board.
+const GameNight = lazy(() => import("./GameNight.jsx"));
 
 const KEY_STORE = "aces-scouting-key"; // this coach's own password, remembered on this phone
 const readLS = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
@@ -848,7 +851,7 @@ function SignIns({ log, staff }) {
   );
 }
 
-function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
+function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange, onNight }) {
   const games = useMemo(() => gamesFrom(allGames), []);
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
@@ -902,13 +905,15 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
   const nextGame = games.find((g) => !g.past) || null;
   const nextKey = (nextGame || {}).key;
   const boxTeams = (data && data.boxes && data.boxes.teams) || [];
-  const boxFor = (g) => boxTeams.find((t) => t.slug === g.slug || t.team.toLowerCase() === String(g.opp).toLowerCase());
+  // "Tumwater" on the schedule is the film's "Tumwater (WA)": the state in brackets doesn't matter
+  const tk = (x) => String(x || "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const boxFor = (g) => boxTeams.find((t) => t.slug === g.slug || t.team.toLowerCase() === String(g.opp).toLowerCase()) || boxTeams.find((t) => tk(t.team) === tk(g.opp));
   const prevFor = (g) => (data && data.previews && data.previews[g.slug] ? g.slug : "");
   const openReport = (g) => onOpen(g, games.filter((x) => x.slug === g.slug && x.key !== g.key && data && data.reports && data.reports[x.key]));
   // The scout sheet for one team: the next game against them (or the last one) heads the page, and the
   // coaches' own keys from that game's report ride along when there are any.
   const sheetParts = async (t) => {
-    const vs = games.filter((g) => g.slug === t.slug || String(g.opp).toLowerCase() === t.team.toLowerCase());
+    const vs = games.filter((g) => g.slug === t.slug || String(g.opp).toLowerCase() === t.team.toLowerCase() || tk(g.opp) === tk(t.team));
     const game = vs.find((g) => !g.past) || vs[vs.length - 1] || null;
     let keys = [];
     try { if (game && data && data.reports && data.reports[game.key]) { const d = await api(keyCode, user, null, `?opp=${encodeURIComponent(game.key)}`); keys = ((d.report && d.report.keys) || []).filter(Boolean); } } catch { /* the sheet goes without them */ }
@@ -967,6 +972,14 @@ function Board({ keyCode, user, onOpen, onAuthFail, onKeyChange }) {
           </div>
         </div>
       )}
+
+      <button onClick={onNight} style={{ ...card, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer", color: "#fff", borderColor: "rgba(201,164,74,0.45)", padding: "14px 16px" }}>
+        <span style={{ minWidth: 0 }}>
+          <span style={{ fontFamily: OSW, fontSize: 19, letterSpacing: 1, textTransform: "uppercase", display: "block" }}>Game night</span>
+          <span style={{ fontFamily: SANS, fontSize: 13.5, color: "rgba(255,255,255,0.65)", display: "block", marginTop: 2 }}>The halftime report and who to foul, live from the Attitude Board.</span>
+        </span>
+        <span style={{ fontFamily: OSW, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", color: "var(--gold)", whiteSpace: "nowrap" }}>Open ›</span>
+      </button>
 
       <div role="tablist" style={{ display: "grid", gridTemplateColumns: `repeat(${TABS.length}, 1fr)`, borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
         {TABS.map(([k, t]) => (
@@ -1570,6 +1583,15 @@ export default function ScoutingPage() {
   const [entry, setEntry] = useState("");
   const [err, setErr] = useState("");
   const [open, setOpen] = useState(null);
+  // Game night is its own step in the phone's history (#night), so Back returns to the board
+  const [night, setNight] = useState(() => typeof window !== "undefined" && window.location.hash === "#night");
+  useEffect(() => {
+    const on = () => setNight(window.location.hash === "#night");
+    window.addEventListener("popstate", on); window.addEventListener("hashchange", on);
+    return () => { window.removeEventListener("popstate", on); window.removeEventListener("hashchange", on); };
+  }, []);
+  const openNight = () => { window.history.pushState({ night: 1 }, "", "#night"); setNight(true); window.scrollTo(0, 0); };
+  const closeNight = () => { if (window.history.state && window.history.state.night) window.history.back(); else { window.history.replaceState(null, "", window.location.pathname + window.location.search); setNight(false); } };
   // A remembered password is checked on load, so a coach whose password was
   // changed is asked for the new one instead of seeing errors on every save.
   useEffect(() => {
@@ -1605,7 +1627,8 @@ export default function ScoutingPage() {
               <span style={{ ...label, color: "rgba(255,255,255,0.6)" }}>Signed in as <span style={{ color: "var(--gold)" }}>{user}</span></span>
               <button style={btn(false, true)} onClick={signOut}>Sign out</button>
             </div>
-            {open ? <Report keyCode={keyCode} user={user} game={open.game} earlier={open.earlier} onBack={() => setOpen(null)} onAuthFail={signOut} /> : <Board keyCode={keyCode} user={user} onKeyChange={(k) => { writeLS(KEY_STORE, k); setKeyCode(k); }} onOpen={(game, earlier) => setOpen({ game, earlier })} onAuthFail={signOut} />}
+            {night ? <Suspense fallback={<div style={{ fontFamily: SANS, color: "rgba(255,255,255,0.5)" }}>Loading…</div>}><GameNight keyCode={keyCode} Logo={Logo} onBack={closeNight} onAuthFail={signOut} /></Suspense>
+              : open ? <Report keyCode={keyCode} user={user} game={open.game} earlier={open.earlier} onBack={() => setOpen(null)} onAuthFail={signOut} /> : <Board keyCode={keyCode} user={user} onNight={openNight} onKeyChange={(k) => { writeLS(KEY_STORE, k); setKeyCode(k); }} onOpen={(game, earlier) => setOpen({ game, earlier })} onAuthFail={signOut} />}
           </div>
         )}
       </div>

@@ -186,4 +186,26 @@ export async function abFinalizedSince(team, sinceMs) {
   return (Array.isArray(rows) ? rows : []).filter((x) => x && x.document).map((x) => decode(x.document)).filter((g) => safeId(g.id));
 }
 
+/**
+ * Docs of one collection under teams/{team}/{parent} whose number field is greater than `after`,
+ * oldest first (up to 500). The game night page uses it to read only the plays that are new since
+ * its last look: the board is on a free database plan with a daily read limit, so a page that
+ * re-read every play on every refresh could use the limit up during a game.
+ */
+export async function abNewer(team, parent, coll, field, after) {
+  if (!abConfigured() || !safeTeam(team) || !/^[A-Za-z0-9_/-]{1,200}$/.test(parent) || !/^[A-Za-z0-9_]{1,40}$/.test(coll) || !/^[A-Za-z0-9_]{1,40}$/.test(field)) return [];
+  const r = await viewerFetch(team, `${AB_DOCS}/teams/${encodeURIComponent(team)}/${parent}:runQuery`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: coll }],
+      where: { fieldFilter: { field: { fieldPath: field }, op: 'GREATER_THAN', value: { integerValue: String(Math.max(0, Math.floor(Number(after) || 0))) } } },
+      orderBy: [{ field: { fieldPath: field }, direction: 'ASCENDING' }],
+      limit: 500,
+    } }),
+  });
+  if (!r.ok) throw new Error('ab_newer_' + r.status);
+  const rows = await r.json();
+  return (Array.isArray(rows) ? rows : []).filter((x) => x && x.document).map((x) => decode(x.document)).filter((g) => safeId(g.id));
+}
+
 export function _resetForTests() { lastForce = 0; tok = null; tokExp = 0; signing = null; myUid = ''; teamMemo.clear(); passMemo.clear(); finMemo = null; viewerPass = ''; }

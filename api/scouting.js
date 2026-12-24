@@ -20,6 +20,7 @@
 // password", replacing the shared scores passcode here.
 //
 // GET  ?opp=<game>  -> { report, preview }        one game's report, and that team's season preview
+// GET  ?night=1[&game=<board game id>][&scope=half][&full=1]  -> game night (api/_nightload.js)
 // GET               -> { me, staff, assignments, reports: { [slug]: { updated_at, updated_by, pct } }, previews, boxes }
 //                      staff carries codes only for the admin; signins (coach sign in log) only for
 //                      the admin password or Adam's own
@@ -35,6 +36,8 @@ import { LIMITS, normCode, codeKey, validCode, cleanAssignment, cleanReport, com
 // The staff list and the per-coach sign-in live in _staffauth.js, shared with
 // /api/practice so one password opens both coach tools.
 import { resolveAuth, newCode, saveStaff, staffFor, seesSignIns, loadSignIns, isOwner, OWNER_CODE_MIN } from './_staffauth.js';
+import { nightPayload } from './_nightload.js';
+import { createHash } from 'node:crypto';
 
 const ASSIGN = `scouting_meta/${SITE_TAG}_assignments`;
 const reportPath = (slug) => `scouting_reports/${SITE_TAG}_${slug}`;
@@ -70,14 +73,37 @@ const stripReport = (d) => {
   return { ...r, updated_at: d.updated_at || '', updated_by: d.updated_by || '' };
 };
 
+// Game night refreshes itself every 30 seconds during a game. Checking a coach's password costs
+// several reads of this site's (free plan) database, so a password that just passed is remembered by
+// this server copy for a minute, for the game night request only. A changed or removed password
+// stops working there within that minute; everything else on this page checks every time.
+const NIGHT_AUTH_MS = 60e3;
+const nightOk = new Map();   // sha256(password) -> when it last passed
+const keyHash = (k) => createHash('sha256').update('night|' + k).digest('hex');
+export function _resetNightAuthForTests() { nightOk.clear(); }
+
 export default async function handler(req, res) {
   if (!fbAdminConfigured()) return json(res, 503, { error: 'not_configured' });
-  const auth = await resolveAuth(req);
+  const rawKey = String((req.headers && req.headers['x-scouting-key']) || '');
+  const isNight = req.method === 'GET' && new URL(req.url, 'http://x').searchParams.get('night') === '1';
+  const remembered = isNight && rawKey && Date.now() - (nightOk.get(keyHash(rawKey)) || 0) < NIGHT_AUTH_MS;
+  const auth = remembered ? { role: 'coach', name: '', staff: [] } : await resolveAuth(req);
   if (auth && auth.role === 'blocked') return json(res, 429, { error: 'too_many_tries' });
   if (!auth) return json(res, 401, { error: 'wrong_passcode' });
+  if (isNight && rawKey && !remembered) { if (nightOk.size > 200) nightOk.clear(); nightOk.set(keyHash(rawKey), Date.now()); }
 
   if (req.method === 'GET') {
     const url = new URL(req.url, 'http://x');
+    // Game night (12/23/26): tonight's game off the Attitude Board, the halftime report and who to foul
+    if (isNight) {
+      try {
+        const out = await nightPayload({ wanted: url.searchParams.get('game') || '', scope: url.searchParams.get('scope') === 'half' ? 'half' : 'game', full: url.searchParams.get('full') === '1' });
+        return json(res, out.code, out.body);
+      } catch (e) {
+        console.error('game night', String((e && e.message) || e).slice(0, 200));
+        return json(res, 502, { error: 'board_unavailable' });
+      }
+    }
     const slug = url.searchParams.get('opp') || '';
     if (slug) {
       if (!SLUG_RE.test(slug)) return json(res, 400, { error: 'bad_opp' });
