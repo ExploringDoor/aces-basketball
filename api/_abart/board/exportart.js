@@ -358,7 +358,9 @@
     const named = (D.oppRows || []).slice(0, Math.max(0, Math.floor((H - 90 - y2) / 40) - 1));
     named.forEach((r) => oppLine(r.label, r.t, false));
     oppLine("TEAM", D.themTot, true);
-    if (!named.length) T(x, "Their players' numbers weren't kept, so their box is the team line.", 44, Math.min(H - 24, y2 + 40), { f: fnt(500, 18, F.s), c: "#8A8386", max: W - 88 });
+    // no room for their players under a long bench of ours is not the same as no numbers kept (12/24/26:
+    // the picture said their numbers weren't kept in a game where they were)
+    if (!named.length) T(x, (D.oppRows || []).length ? "Their players are in the full box score on the board." : "Their players' numbers weren't kept, so their box is the team line.", 44, Math.min(H - 24, y2 + 40), { f: fnt(500, 18, F.s), c: "#8A8386", max: W - 88 });
   }
 
   /* =================== the season box score (Adam, 12/11: "a save button as a really nice pic with logo

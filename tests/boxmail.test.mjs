@@ -523,7 +523,7 @@ const JPEG = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer
 const FOUR = () => [{ key: 'box-score', label: 'Box score', jpeg: JPEG(5000) }, { key: '10-pack', label: '10 Pack', jpeg: JPEG(4000) },
   { key: 'rate-3', label: 'Rate 3', jpeg: JPEG(3000) }, { key: 'attitude-board', label: 'Attitude Board', jpeg: JPEG(6000) }];
 
-test('with pictures the email is the pictures: four inline, in order, and no tables', async () => {
+test('with pictures the email is the pictures: four inline, in order, then only their box player by player', async () => {
   await withEnv(STAFF, async () => {
     const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
     let asked = null;
@@ -536,7 +536,10 @@ test('with pictures the email is the pictures: four inline, in order, and no tab
     assert.equal(Buffer.from(m.attachments[0].content, 'base64').length, 5004, 'the picture itself, base64');
     const at = ['cid:pic-box-score', 'cid:pic-10-pack', 'cid:pic-rate-3', 'cid:pic-attitude-board'].map((c) => m.html.indexOf(c));
     assert.ok(at.every((i) => i > 0) && at.join() === at.slice().sort((a, b) => a - b).join(), 'each picture once, in the order the board lists them');
-    assert.ok(!m.html.includes('Points and shooting') && !m.html.includes('10 Pack:'), 'no tables under the pictures');
+    assert.ok(!m.html.includes('10 Pack:') && !m.html.includes('By quarter') && !m.html.includes('Attitude Board</div>'), 'our tables are gone: the pictures have them');
+    assert.equal((m.html.match(/Points and shooting/g) || []).length, 1, 'one box table left: theirs');
+    assert.ok(m.html.indexOf('Haverford, player by player') > at[3], 'under the pictures, every one of their players (the picture has room for only a few)');
+    assert.match(m.html, /room for only a few of their players/);
     assert.match(m.html, /Aces 61, Haverford 50/, 'the score is still the headline');
     assert.match(m.text, /10 PACK: \d+ of \d+/, 'and the plain text part still has every number');
     assert.match(m.subject, /^Box score: Aces 61, Haverford 50/);
@@ -576,4 +579,41 @@ test('the admin preview shows the pictures in the page, and a test send carries 
     res = fakeRes(); await run({ headers: { 'x-admin-key': 'admin-pw-for-tests' }, query: { send: '1', game: 'g1' } }, res, new Date(NIGHT), w.deps);
     assert.equal(w.st.mails.length, 1); assert.equal(w.st.mails[0].attachments.length, 4); assert.match(w.st.mails[0].html, /cid:pic-box-score/);
   });
+});
+
+test('the real picture step runs end to end from the cron: the board\'s own four pictures on the email', async () => {
+  await withEnv(STAFF, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    delete w.deps.pictures;                                  // nothing injected: api/_abart draws them
+    const res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.equal(res.body.out[0].pictures, 4);
+    const m = w.st.mails[0];
+    assert.deepEqual(m.attachments.map((a) => a.content_id), ['pic-box-score', 'pic-10-pack', 'pic-rate-3', 'pic-attitude-board']);
+    for (const a of m.attachments) { const b = Buffer.from(a.content, 'base64'); assert.ok(b[0] === 0xff && b[1] === 0xd8 && b.length > 40e3, a.filename + ' is a real JPEG'); }
+    for (const a of m.attachments) assert.ok(m.html.includes('cid:' + a.content_id));
+  });
+});
+
+test('the mail service turns the picture email down for everyone: the tables go in the same run', async () => {
+  await withEnv(STAFF, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    w.deps.pictures = async () => FOUR();
+    w.deps.sendMail = async (m) => { w.st.mails.push(m); return !(m.attachments || []).length; };   // anything with pictures is refused
+    const res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.equal(w.st.mails.length, 6, 'three refused with pictures, then three with the tables');
+    assert.ok(w.st.mails.slice(3).every((m) => !(m.attachments || []).length && m.html.includes('Points and shooting') && !m.html.includes('cid:')));
+    assert.deepEqual(w.st.mails.slice(3).map((m) => m.to), ALL);
+    assert.equal(res.body.out[0].delivered, 3); assert.equal(res.body.out[0].pictures, 0); assert.equal(w.st.marker.sent.g1.state, 'sent');
+    const again = fakeRes(); await run(cronReq, again, new Date(NIGHT + 150e3), w.deps);
+    assert.equal(w.st.mails.length, 6, 'and it is done');
+  });
+});
+
+test('a picture step that never finishes is given up on, and the tables go', async () => {
+  const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+  w.deps.pictures = () => new Promise(() => {});              // hangs for ever
+  w.deps.picMs = 40;
+  const res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+  assert.equal(w.st.mails.length, 1); assert.equal(res.body.out[0].pictures, 0);
+  assert.ok(w.st.mails[0].html.includes('Points and shooting') && !w.st.mails[0].html.includes('cid:'));
 });

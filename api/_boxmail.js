@@ -270,8 +270,9 @@ const longDate = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return Numbe
  * email after the game was reopened and finalized again.
  * pics = [{ cid, label }]: the board's own pictures, riding in the email as inline attachments (Adam,
  * 12/24/26: "better graphics like the pics do when I download them off the site and not just basic
- * text"). With pictures the email IS the pictures; with none it is the tables, as before. The plain
- * text part carries every number either way.
+ * text"). With pictures the email is the pictures, then their box score player by player (the one thing
+ * the pictures don't always have room for); with none it is the tables, as before. The plain text part
+ * carries every number either way.
  */
 export function buildBoxEmail({ team, game, box, att = null, pack = null, pics = [], oppNames = {}, updated = false, site = 'https://www.aceshoops.com' }) {
   const usName = String((team && team.name) || 'Lower Merion Aces').slice(0, 60);
@@ -365,7 +366,8 @@ export function buildBoxEmail({ team, game, box, att = null, pack = null, pics =
 ${leaders ? `<div style="font:13px Arial,Helvetica,sans-serif;color:#d9d9d9;margin-top:4px">Leading scorers: ${leaders}</div>` : ''}
 ${updated ? '<div style="font:13px Arial,Helvetica,sans-serif;color:#ffe08a;margin-top:6px">The game was reopened and finalized again. These are the corrected numbers.</div>' : ''}</td></tr>
 ${picList.length ? picList.map((p) => `<tr><td style="padding:10px 0 0;font-size:0;line-height:0"><img src="cid:${esc(p.cid)}" width="700" alt="${esc(p.label)}" style="display:block;width:100%;max-width:700px;height:auto;border:0;outline:none"></td></tr>`).join('\n') + `
-<tr><td style="padding:16px 18px 20px"><div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#666">From the Attitude Board, sent when the game was ended. These are the board's own pictures: press and hold one to save or share it.${scrim ? ' Scrimmages do not count in the season numbers.' : ''} Plays from a phone that lost signal can still land after the game is ended, so the board can change by a few plays.</div></td></tr>` : `
+${oppTable ? h2(opp + ', player by player') + block(oppTable) : ''}
+<tr><td style="padding:16px 18px 20px"><div style="font:12px/1.5 Arial,Helvetica,sans-serif;color:#666${oppTable ? ';border-top:1px solid #ddd;padding-top:12px' : ''}">From the Attitude Board, sent when the game was ended. These are the board's own pictures: press and hold one to save or share it.${oppTable ? ' The box score picture has room for only a few of their players, so all of them are in the table under the pictures.' : ''}${anyOppNames ? ` ${esc(opp)} names come from our Hudl film and can be off when a player changes numbers.` : ''}${scrim ? ' Scrimmages do not count in the season numbers.' : ''} Plays from a phone that lost signal can still land after the game is ended, so the board can change by a few plays.</div></td></tr>` : `
 ${qTable ? h2('By quarter') + block(qTable) : ''}
 ${packHtml}
 ${h2(usName)}${block(ourTable)}

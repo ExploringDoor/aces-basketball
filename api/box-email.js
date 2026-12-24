@@ -115,6 +115,7 @@ async function fsCreateHudlMarker(fields) {
 async function gamePicturesReal(args) { return (await import('./_abart/index.js')).gamePictures(args); }
 const realDeps = { abDoc, abAll, abFinalizedSince, fsGet, fsGetMeta, fsPatchVerified, fsCreateMarker, fsCreateHudlMarker, sendMail, emailConfigured, tenPack: tenPackFromBoard, pictures: gamePicturesReal };
 const PIC_MAX_BYTES = 6e6;   // all the pictures of one email together (they are about 0.7 MB)
+const PIC_MS = 30e3;         // the picture step gets this long (it takes about a second), then the email goes as the tables
 
 /** Change one game's entry with a read, then a conditional write; up to 3 tries. fn(cur) -> new entry, or null to leave it. */
 async function setEntry(d, gid, fn) {
@@ -151,22 +152,29 @@ async function buildFor(team, game, d, updated) {
   const args = { team: teamDoc || {}, game, box, att, oppNames, updated, site: siteUrl() };
   // The board's pictures: an extra, like the 10 Pack. Whatever goes wrong, the email goes as the tables.
   let attachments = [], pics = [];
+  let clock = null;
   try {
-    const made = (await d.pictures({ team: teamDoc || {}, players, game, lineup, events, oppNames })) || [];
+    const late = new Promise((_, no) => { clock = setTimeout(() => no(new Error('the pictures took too long')), d.picMs || PIC_MS); });
+    const made = (await Promise.race([d.pictures({ team: teamDoc || {}, players, game, lineup, events, oppNames }), late])) || [];
     const ok = made.filter((x) => x && Buffer.isBuffer(x.jpeg) && x.jpeg.length > 1000 && /^[a-z0-9-]{1,30}$/.test(String(x.key || '')));
     if (ok.length && ok.reduce((n, x) => n + x.jpeg.length, 0) <= PIC_MAX_BYTES) {
       pics = ok.map((x) => ({ cid: 'pic-' + x.key, label: x.label }));
       attachments = ok.map((x) => ({ content: x.jpeg.toString('base64'), filename: x.key + '.jpg', type: 'image/jpeg', disposition: 'inline', content_id: 'pic-' + x.key }));
     }
   } catch (e) { console.error('box-email pictures', String((e && e.message) || e).slice(0, 200)); pics = []; attachments = []; }
-  if (pics.length) {
-    try { return { ...buildBoxEmail({ ...args, pack, pics }), attachments, pictures: pics.length }; } catch (e) { console.error('box-email picture email', String((e && e.message) || e).slice(0, 160)); }
-  }
-  try { return { ...buildBoxEmail({ ...args, pack }), attachments: [], pictures: 0 }; } catch (e) {
-    if (!pack) throw e;
+  finally { clearTimeout(clock); }
+  // the tables email: what goes when there are no pictures, and what is tried next if the mail service
+  // turns the picture email down for everyone
+  let plain = null;
+  try { plain = { ...buildBoxEmail({ ...args, pack }), attachments: [], pictures: 0 }; } catch (e) {
     console.error('box-email 10 pack section', String((e && e.message) || e).slice(0, 160));
-    return { ...buildBoxEmail(args), attachments: [], pictures: 0 };          // the box score without the 10 Pack rather than no email
+    try { plain = { ...buildBoxEmail(args), attachments: [], pictures: 0 }; } catch (e2) { if (!pics.length) throw e2; }   // the box score without the 10 Pack rather than no email
   }
+  if (pics.length) {
+    try { return { ...buildBoxEmail({ ...args, pack, pics }), attachments, pictures: pics.length, plain }; } catch (e) { console.error('box-email picture email', String((e && e.message) || e).slice(0, 160)); }
+  }
+  if (!plain) throw new Error('no email could be built');
+  return plain;
 }
 
 // The recap draft for the News page (api/_recapstep.js), after the box score work is done. It is
@@ -273,14 +281,23 @@ export async function run(req, res, at, deps = {}) {
     if (!claim.ok) { out.push({ game: game.id, skipped: 'claim_lost' }); continue; }
     let email = null, why = '';
     try { email = await buildFor(team, game, d, updated); } catch (e) { why = String((e && e.message) || e).slice(0, 120); }
-    let delivered = 0;
+    let delivered = 0, pictures = email ? email.pictures : 0;
     if (email) {
-      const missed = [];
-      const mail = (addr) => d.sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text, attachments: email.attachments });
-      for (const addr of to) { if (await mail(addr)) delivered++; else missed.push(addr); }
-      // one more try for an address the mail service turned down while others went through (a retry of
-      // the whole game would send those others a second copy)
-      if (delivered) for (const addr of missed) if (await mail(addr)) delivered++;
+      const pass = async (em) => {
+        const missed = []; let n = 0;
+        const mail = (addr) => d.sendMail({ to: addr, subject: em.subject, html: em.html, text: em.text, attachments: em.attachments });
+        for (const addr of to) { if (await mail(addr)) n++; else missed.push(addr); }
+        // one more try for an address the mail service turned down while others went through (a retry of
+        // the whole game would send those others a second copy)
+        if (n) for (const addr of missed) if (await mail(addr)) n++;
+        return n;
+      };
+      delivered = await pass(email);
+      // nobody got the picture email: the tables, right now, rather than the same refusal five times over
+      if (!delivered && email.pictures && email.plain) {
+        console.error('box-email pictures refused', JSON.stringify({ game: game.id }));
+        delivered = await pass(email.plain); pictures = 0;
+      }
     }
     const done = delivered
       ? { ...entry, state: 'sent', sentKey: key }
@@ -295,7 +312,7 @@ export async function run(req, res, at, deps = {}) {
     }
     sent++;
     if (delivered < to.length) console.error('box-email short', JSON.stringify({ game: game.id, delivered, of: to.length }));
-    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, staff: forStaff, pictures: email.pictures, delivered, of: to.length });
+    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, staff: forStaff, pictures, delivered, of: to.length });
   }
   console.log('box-email', JSON.stringify({ at: at.toISOString(), candidates: games.length, sent, never: neverSet().size, out }));
   // the Hudl step first: it takes a moment, the recap can take minutes (and the function has a time limit)

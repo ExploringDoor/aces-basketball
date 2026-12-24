@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-const { gamePictures, loadBoard } = await import('../api/_abart/index.js');
+const { gamePictures, loadBoard, imageSize, MAX_SIDE } = await import('../api/_abart/index.js');
 
 let ts = 1_800_000_000_000;
 const shot = (side, who, kind, made, period = 1) => ({ id: 's' + ts, kind: 'shot', side, ...(side === 'us' ? { pid: who } : { onum: who }), shot: kind, made, period, ts: ts += 1000, by: 'u' });
@@ -73,4 +73,77 @@ test('the board code here is the copy sync.sh made, and it never reaches Firebas
   const { run } = loadBoard();
   assert.equal(run('DEMO_MODE'), true, 'practice mode: its database is in memory');
   assert.throws(() => run('firebase.firestore()'), /never reach the real Firebase/);
+});
+
+// ---- from the cold review of the first version
+const png = (w, h, color) => { const c = createCanvas(w, h), x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.fillRect(w / 4, h / 4, w / 2, h / 2); return c.toBuffer('image/png'); };
+const dataUrl = (buf, type = 'png') => `data:image/${type};base64,` + buf.toString('base64');
+const same = (a, b) => a.length === b.length && a.every((p, i) => p.key === b[i].key && p.jpeg.equals(b[i].jpeg));
+
+test('each font weight the board asks for draws as its own weight', () => {
+  loadBoard();
+  const x = createCanvas(10, 10).getContext('2d');
+  const w = (font) => { x.font = font; return x.measureText('Lower Merion Aces 0123456789').width; };
+  const cond = [500, 600, 700, 800].map((t) => w(`${t} 100px 'Barlow Condensed'`));
+  assert.ok(cond[0] < cond[1] && cond[1] < cond[2] && cond[2] < cond[3], 'Barlow Condensed 500 < 600 < 700 < 800: ' + cond.map((v) => v.toFixed(0)).join(' '));
+  assert.ok(w("400 100px Barlow") < w("600 100px Barlow"), 'Barlow Regular and SemiBold are two faces');
+  assert.notEqual(w("400 100px Anton"), w("400 100px Barlow"), 'Anton is its own face');
+  // the glyphs the pictures use beyond plain letters and digits are in the fonts (no blank boxes on a server with no system fonts)
+  for (const fam of ["'Barlow Condensed'", 'Barlow', 'Anton']) for (const ch of ['−', '·', '%', '#', '+', '/']) assert.ok(w(`600 100px ${fam}`.replace('600 100px Anton', '400 100px Anton')) > 0 && (() => { x.font = `600 40px ${fam}`; return x.measureText(ch).width > 4; })(), fam + ' has ' + JSON.stringify(ch));
+});
+
+test('a logo and head shots are drawn into the pictures', async () => {
+  const bare = await gamePictures({ team: TEAM, players: PLAYERS, game: GAME, lineup: LINEUP, events: EVENTS });
+  const logo = dataUrl(png(300, 300, '#00aa55'));
+  const withArt = await gamePictures({ team: { ...TEAM, logo }, players: PLAYERS.map((p) => ({ ...p, photo: dataUrl(png(200, 200, '#2244ff')) })), game: GAME, lineup: LINEUP, events: EVENTS });
+  assert.equal(withArt.length, 4);
+  for (const k of ['box-score', '10-pack', 'rate-3', 'attitude-board']) assert.ok(!withArt.find((p) => p.key === k).jpeg.equals(bare.find((p) => p.key === k).jpeg), k + ' changes when the team has a logo');
+  const noPhoto = await gamePictures({ team: { ...TEAM, logo }, players: PLAYERS, game: GAME, lineup: LINEUP, events: EVENTS });
+  assert.ok(!withArt[3].jpeg.equals(noPhoto[3].jpeg), 'the head shots are on the Attitude Board picture');
+});
+
+test('one game after another: the second is exactly what it is on its own', async () => {
+  const other = { ...GAME, id: 'gB', opponent: 'Radnor', us: 12, them: 4, minutes: { p1: 5 } };
+  const otherLog = [...['p1', 'p2', 'p3', 'p4', 'p5'].map((p) => sub(p, true)), ...rep(4, () => [shot('us', 'p5', '3', true), shot('them', '9', '2', false)]), shot('them', '9', '2', true), shot('them', '9', '2', true)];
+  const alone = await gamePictures({ team: TEAM, players: PLAYERS, game: other, lineup: otherLog, events: [] });
+  await gamePictures({ team: { ...TEAM, logo: dataUrl(png(300, 300, '#00aa55')) }, players: PLAYERS, game: GAME, lineup: LINEUP, events: EVENTS, oppNames: { 5: 'Sam Stone' } });
+  const after = await gamePictures({ team: TEAM, players: PLAYERS, game: other, lineup: otherLog, events: [] });
+  assert.ok(same(alone, after), 'nothing of the game before it is left on the pictures');
+});
+
+test('a long bench and a full opponent box still draw', async () => {
+  const many = Array.from({ length: 14 }, (_, i) => ({ id: 'q' + i, name: 'Player Number' + i, num: i + 1, active: true }));
+  const log = [...many.slice(0, 5).map((p) => sub(p.id, true)), ...many.flatMap((p) => [shot('us', p.id, '2', true), shot('us', p.id, 'ft', false)]), ...Array.from({ length: 9 }, (_, i) => shot('them', String(i + 1), '2', true))];
+  const g = { ...GAME, id: 'gC', us: 28, them: 18, minutes: Object.fromEntries(many.map((p) => [p.id, 8])) };
+  const pics = await gamePictures({ team: TEAM, players: many, game: g, lineup: log, events: [] });
+  assert.deepEqual(pics.map((p) => p.key), ['box-score', '10-pack', 'rate-3', 'attitude-board']);
+});
+
+test('picture sizes are read from the first bytes, and anything huge is never decoded', async () => {
+  const c = createCanvas(40, 30); c.getContext('2d').fillRect(0, 0, 40, 30);
+  assert.deepEqual(imageSize(c.toBuffer('image/png')), { w: 40, h: 30 });
+  assert.deepEqual(imageSize(c.toBuffer('image/jpeg', 80)), { w: 40, h: 30 });
+  assert.deepEqual(imageSize(c.toBuffer('image/webp', 80)), { w: 40, h: 30 });
+  assert.deepEqual(imageSize(Buffer.concat([Buffer.from('GIF89a'), Buffer.from([40, 0, 30, 0]), Buffer.alloc(20)])), { w: 40, h: 30 });
+  assert.equal(imageSize(Buffer.from('not a picture at all, just words')), null); assert.equal(imageSize(Buffer.alloc(4)), null);
+  // a small file that says it is 15,000 pixels a side (it would be most of a gigabyte decoded): a PNG header and nothing else
+  const huge = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]), Buffer.from('IHDR'), Buffer.from([0, 0, 0x3a, 0x98, 0, 0, 0x3a, 0x98, 8, 3, 0, 0, 0]), Buffer.alloc(20)]);
+  assert.deepEqual(imageSize(huge), { w: 15000, h: 15000 }); assert.ok(15000 > MAX_SIDE);
+  const before = process.memoryUsage().rss;
+  const real = png(MAX_SIDE + 400, MAX_SIDE + 400, '#123456');                         // a real one just over the line
+  const pics = await gamePictures({ team: { ...TEAM, logo: dataUrl(huge) }, players: PLAYERS.map((p) => ({ ...p, photo: dataUrl(real) })), game: GAME, lineup: LINEUP, events: EVENTS });
+  const plainPics = await gamePictures({ team: TEAM, players: PLAYERS, game: GAME, lineup: LINEUP, events: EVENTS });
+  assert.ok(same(pics, plainPics), 'drawn as if the team had no logo and no head shots');
+  assert.ok(process.memoryUsage().rss - before < 300e6, 'and nothing big was ever decoded');
+});
+
+test('a play or a total named like something every object has ("toString") is left out, and nothing reads NaN', async () => {
+  const events = EVENTS.concat([{ id: 'x1', pid: 'p1', stat: 'toString', ts: ts += 1, period: 1, by: 'u' }, { id: 'x2', pid: 'constructor', stat: 'dreb', ts: ts += 1, period: 1, by: 'u' }]);
+  const game = { ...GAME, totals: JSON.parse('{"p1":{"toString":3,"valueOf":2},"__proto__":{"dreb":9},"hasOwnProperty":{"dreb":1}}') };
+  const pics = await gamePictures({ team: TEAM, players: PLAYERS, game, lineup: LINEUP, events });
+  assert.equal(pics.length, 4);
+  const { run } = loadBoard();
+  const T = JSON.parse(run('JSON.stringify(tenPackData())')), R = JSON.parse(run('JSON.stringify(rate3Data())'));
+  assert.equal(T.items.find((i) => i.k === 'energy').us, '18', 'the same 18 as without them'); assert.equal(R.items.find((i) => i.k === 'energy').us, 18);
+  assert.equal({}.dreb, undefined);
 });

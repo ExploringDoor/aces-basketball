@@ -12,21 +12,28 @@
 // Everything here is an extra to the email: api/box-email.js catches whatever goes wrong and sends the
 // email without pictures.
 import vm from 'node:vm';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas';
 
 const DIR = join(process.cwd(), 'api', '_abart');     // bundled with the function (vercel.json includeFiles)
 const FILES = ['config.js', 'fakedb.js', 'app.js', 'exportart.js', 'box.js'];
-// file -> [family the board asks for, weight]. Where the board asks for a weight that isn't here
-// (Barlow Condensed 900 and 500, Barlow 500) the nearest one is used.
-const FONTS = [['Anton-Regular.ttf', 'Anton'], ['BarlowCondensed-600.ttf', 'Barlow Condensed'], ['BarlowCondensed-700.ttf', 'Barlow Condensed'],
-  ['BarlowCondensed-800.ttf', 'Barlow Condensed'], ['Barlow-Regular.ttf', 'Barlow'], ['Barlow-SemiBold.ttf', 'Barlow']];
+// [file, the family the board asks for, its weight]. Each file is registered WITH its weight: several
+// files given one family name and no weight all draw as the last one registered (the first version of
+// this drew every number ExtraBold). The board also asks for Barlow Condensed 900 and Barlow 500, which
+// are not here: those draw as the nearest weight (800, and Regular).
+const FONTS = [['Anton-Regular.ttf', 'Anton', 400], ['BarlowCondensed-500.woff2', 'Barlow Condensed', 500], ['BarlowCondensed-600.ttf', 'Barlow Condensed', 600],
+  ['BarlowCondensed-700.ttf', 'Barlow Condensed', 700], ['BarlowCondensed-800.ttf', 'Barlow Condensed', 800], ['Barlow-Regular.ttf', 'Barlow', 400], ['Barlow-SemiBold.ttf', 'Barlow', 600]];
 let fontsDone = false;
+/* Every font or no pictures: a picture drawn with a font missing has blank or wrong text, and the
+   email's tables are better than that. */
 function fonts() {
   if (fontsDone) return;
-  const have = new Set(readdirSync(join(DIR, 'fonts')));
-  for (const [f, fam] of FONTS) if (have.has(f)) GlobalFonts.registerFromPath(join(DIR, 'fonts', f), fam);
+  for (const [f, family, weight] of FONTS) {
+    const key = GlobalFonts.registerFromPath(join(DIR, 'fonts', f), family, { weight });
+    if (!key) throw new Error('font not loaded: ' + f);
+  }
+  for (const fam of ['Anton', 'Barlow Condensed', 'Barlow']) if (!GlobalFonts.has(fam)) throw new Error('font family missing: ' + fam);
   fontsDone = true;
 }
 
@@ -80,11 +87,49 @@ export function loadBoard() {
   return board;
 }
 
+/* A picture's size from its first bytes (PNG, JPEG, GIF, WebP), or null. Read BEFORE decoding: a logo or
+   a head shot is a few hundred pixels, but a file can be small on disk and 15,000 pixels a side, which
+   decoded is most of a gigabyte and would take the whole function down with it. */
+export function imageSize(b) {
+  if (!Buffer.isBuffer(b) || b.length < 24) return null;
+  if (b.readUInt32BE(0) === 0x89504e47 && b.toString('latin1', 12, 16) === 'IHDR') return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+  if (b.toString('latin1', 0, 3) === 'GIF') return { w: b.readUInt16LE(6), h: b.readUInt16LE(8) };
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' && b.length >= 30) {
+    const k = b.toString('latin1', 12, 16);
+    if (k === 'VP8X') return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+    if (k === 'VP8 ') return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+    if (k === 'VP8L') { const v = b.readUInt32LE(21); return { w: 1 + (v & 0x3fff), h: 1 + ((v >> 14) & 0x3fff) }; }
+    return null;
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) return null;
+      const m = b[i + 1];
+      if (m === 0xff) { i++; continue; }
+      if ((m >= 0xd0 && m <= 0xd9) || m === 0x01) { i += 2; continue; }
+      const len = b.readUInt16BE(i + 2);
+      if (len < 2) return null;
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: b.readUInt16BE(i + 7), h: b.readUInt16BE(i + 5) };
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+export const MAX_SIDE = 2000;                       // the board saves logos and head shots far smaller than this
 const dataUrlImage = async (src) => {
   const m = /^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(String(src || ''));
-  if (!m) return null;
-  try { return await loadImage(Buffer.from(m[2], 'base64')); } catch (e) { return null; }
+  if (!m) return null;                               // (an SVG logo is left out: the picture is drawn without it)
+  try {
+    const buf = Buffer.from(m[2], 'base64'), size = imageSize(buf);
+    if (!size || !(size.w >= 1 && size.h >= 1 && size.w <= MAX_SIDE && size.h <= MAX_SIDE)) return null;
+    return await loadImage(buf);
+  } catch (e) { return null; }
 };
+// A name that every object already answers to ("toString", "constructor", "__proto__"...) can't be a
+// player or a stat: as a key it reads as a function, and the board's sums turn into NaN.
+const plainKey = (k) => typeof k === 'string' && !(k in Object.prototype);
+const VM_MS = 12000;                                 // the board's own code, per step (a normal game takes well under a second)
+const finiteAll = (v, depth = 0) => (typeof v === 'number' ? Number.isFinite(v) : !v || typeof v !== 'object' || depth > 6 || Object.values(v).every((x) => finiteAll(x, depth + 1)));
 
 /**
  * The four pictures for one finished game. team: the board's team doc; players, lineup, events: the docs
@@ -92,8 +137,16 @@ const dataUrlImage = async (src) => {
  * -> [{ key, label, width, height, jpeg: Buffer }]  (a picture the board has nothing for is left out)
  */
 export async function gamePictures({ team, players, game, lineup, events, oppNames = {}, quality = 88 }) {
-  const { run, ctx, S } = loadBoard();
-  ctx.__in = { team: team || {}, players: players || [], game, lineup: lineup || [], events: events || [], opp: oppNames || {} };
+  const { ctx, S } = loadBoard();
+  const run = (code) => vm.runInContext(code, ctx, { timeout: VM_MS });
+  // only plays and totals with real player and stat names go in
+  const okPlay = (d) => d && typeof d === 'object' && (d.pid == null || plainKey(String(d.pid))) && (d.stat == null || plainKey(String(d.stat)));
+  const totals = {};
+  for (const [pid, t] of Object.entries((game && game.totals && typeof game.totals === 'object' && game.totals) || {})) {
+    if (plainKey(pid) && t && typeof t === 'object') totals[pid] = Object.fromEntries(Object.entries(t).filter(([k, v]) => plainKey(k) && typeof v === 'number' && Number.isFinite(v)));
+  }
+  ctx.__in = { team: team || {}, players: (players || []).filter((p) => p && plainKey(String(p.id))), game: { ...game, totals },
+    lineup: (lineup || []).filter(okPlay), events: (events || []).filter(okPlay), opp: oppNames || {} };
   // the game goes in through the board's own cleaners, exactly as a phone would hold it
   run(`(function () {
     const I = __in;
@@ -117,13 +170,16 @@ export async function gamePictures({ team, players, game, lineup, events, oppNam
     if (Team && Team.rows.length) out.push(["everyone", Team, "attitude-board", "Attitude Board"]);
     return out;
   })()`);
+  // a number that isn't a number anywhere in what is about to be drawn: no pictures (the tables go instead)
+  for (const [look, data] of D) if (!finiteAll(look === 'clean' ? [data.usTot, data.themTot, data.rows.map((r) => r.t), data.teamAtt] : look === 'everyone' ? [data.energy, data.teamTot, data.rows.map((r) => [r.sum, r.t])] : data)) throw new Error('not a number in the ' + look + ' picture');
   const [logo, mark] = await Promise.all([dataUrlImage(S.team && S.team.logo), dataUrlImage(S.team && S.team.mark)]);
-  const render = run('ExportArt.render');
   const out = [];
   for (const [look, data, key, label] of D) {
     if (look === 'everyone') for (const r of data.rows || []) if (r.photo && !r.img) r.img = await dataUrlImage(r.photo);
-    const cv = render(look, data, { logo, mark });
+    ctx.__draw = { look, data, assets: { logo, mark } };
+    const cv = run('ExportArt.render(__draw.look, __draw.data, __draw.assets)');
     out.push({ key, label, width: cv.width, height: cv.height, jpeg: cv.toBuffer('image/jpeg', quality) });
   }
+  ctx.__draw = null; ctx.__in = null;
   return out;
 }
