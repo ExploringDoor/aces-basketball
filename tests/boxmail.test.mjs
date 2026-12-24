@@ -10,7 +10,7 @@ process.env.AB_SITE_EMAIL = 'server@example.test';
 process.env.AB_SITE_PASSWORD = 'not-a-real-password';
 for (const k of ['BOX_EMAIL_TO', 'SCOUT_EMAIL_TO', 'GAMEDAY_EMAIL_TO', 'COLLEGE_EMAIL_TO']) delete process.env[k];
 for (const k of ['BOX_EMAIL_ALSO', 'SCOUT_EMAIL_ALSO', 'GAMEDAY_EMAIL_ALSO', 'COLLEGE_EMAIL_ALSO', 'MAIL_NEVER']) delete process.env[k];
-const { boxFromBoard, buildBoxEmail, oppNamesFrom, boxMin, tenPackFromBoard } = await import('../api/_boxmail.js');
+const { boxFromBoard, buildBoxEmail, oppNamesFrom, boxMin, tenPackFromBoard, oppKey, boardOppNames } = await import('../api/_boxmail.js');
 const { run, ready, boxRecipients, postgameRecipients, scoreOf, staffGame, SETTLE_MS, PENDING_MS } = await import('../api/box-email.js');
 const { dropNever, neverSet } = await import('../api/_email.js');
 
@@ -634,4 +634,26 @@ test('pictures only: an updated box says so in one line above the pictures, and 
   const first = buildBoxEmail({ team: {}, game: GAME, box, pics });
   assert.ok(!first.html.includes('Updated:'));
   for (const h of [e.html, first.html]) for (const t of ['table', 'tr', 'td', 'div']) assert.equal((h.match(new RegExp('<' + t + '[ >]', 'g')) || []).length, (h.match(new RegExp('</' + t + '>', 'g')) || []).length, t + ' tags balance');
+});
+
+test('their names come from the board\'s own roster for that opponent, then from our film', async () => {
+  assert.equal(oppKey('University (WA)'), 'university-wa'); assert.equal(oppKey("St. Joseph's & Mary"), 'st-joseph-s-and-mary'); assert.equal(oppKey(''), 'opponent');
+  assert.deepEqual(boardOppNames({ name: 'X', players: { 5: ' Sam Stone ', 11: 'Lee Long', abc: 'no', 123: 'no', 7: 9, 8: '  ' }, at: 1 }), { 5: 'Sam Stone', 11: 'Lee Long' });
+  assert.deepEqual(boardOppNames(null), {}); assert.deepEqual(boardOppNames({ players: ['a'] }), {});
+  const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+  const base = w.deps.abDoc; const asked = [];
+  w.deps.abDoc = async (t, path) => { asked.push(path); return path === 'opponents/haverford' ? { name: 'Haverford', players: { 5: 'Board Name', 11: 'Typed Byamanager' }, at: 1 } : base(t, path); };
+  w.deps.fsGet = async () => ({ json: JSON.stringify({ teams: [{ slug: 'haverford', team: 'Haverford', players: [['5', 'Film Name', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4], ['30', 'Only Onfilm', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]] }] }) });
+  let got = null;
+  w.deps.pictures = async (args) => { got = args.oppNames; return []; };
+  const res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+  assert.ok(asked.includes('opponents/haverford'));
+  assert.deepEqual(got, { 5: 'Board Name', 11: 'Typed Byamanager', 30: 'Only Onfilm' }, 'the board wins a number both have; film fills the rest');
+  assert.match(w.st.mails[0].html, /B\. Name/, 'and the tables email uses them too');
+  // the board refusing the read (or having no roster) is not a problem: film names only
+  const w2 = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+  const base2 = w2.deps.abDoc;
+  w2.deps.abDoc = async (t, path) => { if (path.startsWith('opponents/')) throw new Error('ab_doc_403'); return base2(t, path); };
+  const res2 = fakeRes(); await run(cronReq, res2, new Date(NIGHT + 90e3), w2.deps);
+  assert.equal(w2.st.mails.length, 1); assert.equal(res2.body.sent, 1);
 });

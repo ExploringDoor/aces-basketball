@@ -401,6 +401,14 @@ ${attHtml}
   return { subject, html, text };
 }
 
+/** The board's id for an opponent's roster doc (attitude-board js/box.js oppKey): teams/<team>/opponents/<this>. */
+export const oppKey = (name) => String(name || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'opponent';
+/** { jersey: name } from the board's own roster doc for an opponent (what the managers see when they tap a number). */
+export function boardOppNames(doc) {
+  const out = {}, p = doc && doc.players && typeof doc.players === 'object' && !Array.isArray(doc.players) ? doc.players : {};
+  for (const n of Object.keys(p)) if (/^\d{1,2}$/.test(n) && typeof p[n] === 'string' && p[n].trim()) out[n] = p[n].trim().slice(0, 40);
+  return out;
+}
 /** Their jersey number -> name from our Hudl box score doc (scouting_meta/<site>_boxscores), when we have film on them. */
 export function oppNamesFrom(boxes, opponent) {
   const key = String(opponent || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');

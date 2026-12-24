@@ -38,7 +38,7 @@ import { keyGate } from './_staffauth.js';
 import { fsGet, fsGetMeta, fsPatchVerified, fsCreate } from './_firestore.js';
 import { SITE_TAG } from './_site.js';
 import { abConfigured, abDoc, abAll, abFinalizedSince, ACES_AB_TEAM } from './_attitude.js';
-import { boxFromBoard, attFromBoard, tenPackFromBoard, buildBoxEmail, oppNamesFrom } from './_boxmail.js';
+import { boxFromBoard, attFromBoard, tenPackFromBoard, buildBoxEmail, oppNamesFrom, oppKey, boardOppNames } from './_boxmail.js';
 import { siteUrl } from './_emailart.js';
 import { easternParts } from './_college.js';
 import { hudlStep, MAIL_PATH as HUDL_MAIL_PATH } from './_hudlcheck.js';
@@ -139,16 +139,22 @@ async function buildFor(team, game, d, updated) {
     const r = await d.abDoc(team, 'public/roster').catch(() => null);
     return r && r.players && typeof r.players === 'object' ? Object.entries(r.players).map(([id, p]) => ({ id, ...(p || {}) })) : [];
   });
-  const [lineup, events, teamDoc, boxes] = await Promise.all([
+  const [lineup, events, teamDoc, boxes, oppDoc] = await Promise.all([
     d.abAll(team, `games/${game.id}/lineup`), d.abAll(team, `games/${game.id}/events`), d.abDoc(team, ''),
     d.fsGet(`scouting_meta/${SITE_TAG}_boxscores`).then((x) => (x && typeof x.json === 'string' ? JSON.parse(x.json) : null)).catch(() => null),
+    // the roster the board itself shows for this opponent (typed by a manager, or loaded by the Hudl pull)
+    d.abDoc(team, `opponents/${oppKey(game.opponent)}`).catch(() => null),
   ]);
   const box = boxFromBoard({ game, lineup, events, players });
   const att = attFromBoard({ game, events, players, team: teamDoc || {} });
   // the 10 Pack is an extra: if it can't be worked out the box score still goes
   let pack = null;
   try { pack = d.tenPack({ game, lineup, events, team: teamDoc || {}, box }); } catch (e) { console.error('box-email 10 pack', String((e && e.message) || e).slice(0, 160)); }
-  const oppNames = oppNamesFrom(boxes, game.opponent);
+  // their names: the board's own roster first (the pictures then match what the board shows), our film
+  // names for any number the board has none for
+  const fromBoard = boardOppNames(oppDoc);
+  const oppNames = { ...oppNamesFrom(boxes, game.opponent), ...fromBoard };
+  const oppCount = { board: Object.keys(fromBoard).length, all: Object.keys(oppNames).length };
   const args = { team: teamDoc || {}, game, box, att, oppNames, updated, site: siteUrl() };
   // The board's pictures: an extra, like the 10 Pack. Whatever goes wrong, the email goes as the tables.
   let attachments = [], pics = [];
@@ -171,10 +177,10 @@ async function buildFor(team, game, d, updated) {
     try { plain = { ...buildBoxEmail(args), attachments: [], pictures: 0 }; } catch (e2) { if (!pics.length) throw e2; }   // the box score without the 10 Pack rather than no email
   }
   if (pics.length) {
-    try { return { ...buildBoxEmail({ ...args, pack, pics }), attachments, pictures: pics.length, plain }; } catch (e) { console.error('box-email picture email', String((e && e.message) || e).slice(0, 160)); }
+    try { return { ...buildBoxEmail({ ...args, pack, pics }), attachments, pictures: pics.length, plain, oppCount }; } catch (e) { console.error('box-email picture email', String((e && e.message) || e).slice(0, 160)); }
   }
   if (!plain) throw new Error('no email could be built');
-  return plain;
+  return { ...plain, oppCount };
 }
 
 // The recap draft for the News page (api/_recapstep.js), after the box score work is done. It is
@@ -241,7 +247,7 @@ export async function run(req, res, at, deps = {}) {
     if (!d.emailConfigured() || !to.length) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
     let delivered = 0;
     for (const addr of to) if (await d.sendMail({ to: addr, subject: '[TEST] ' + email.subject, html: email.html, text: email.text, attachments: email.attachments })) delivered++;
-    console.log('box-email test', JSON.stringify({ game: game.id, delivered, of: to.length, pictures: email.pictures, staff_list: postgameRecipients().length, never: neverSet().size }));
+    console.log('box-email test', JSON.stringify({ game: game.id, delivered, of: to.length, pictures: email.pictures, opp_names: email.oppCount, staff_list: postgameRecipients().length, never: neverSet().size }));
     return res.status(delivered ? 200 : 502).json(delivered ? { ok: true, sent: true, test: true, game: game.id, delivered } : { error: 'send_failed' });
   }
 
@@ -312,7 +318,7 @@ export async function run(req, res, at, deps = {}) {
     }
     sent++;
     if (delivered < to.length) console.error('box-email short', JSON.stringify({ game: game.id, delivered, of: to.length }));
-    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, staff: forStaff, pictures, delivered, of: to.length });
+    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, staff: forStaff, pictures, opp_names: email ? email.oppCount : null, delivered, of: to.length });
   }
   console.log('box-email', JSON.stringify({ at: at.toISOString(), candidates: games.length, sent, never: neverSet().size, out }));
   // the Hudl step first: it takes a moment, the recap can take minutes (and the function has a time limit)
