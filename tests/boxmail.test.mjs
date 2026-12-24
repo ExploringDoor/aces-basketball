@@ -523,7 +523,7 @@ const JPEG = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer
 const FOUR = () => [{ key: 'box-score', label: 'Box score', jpeg: JPEG(5000) }, { key: '10-pack', label: '10 Pack', jpeg: JPEG(4000) },
   { key: 'rate-3', label: 'Rate 3', jpeg: JPEG(3000) }, { key: 'attitude-board', label: 'Attitude Board', jpeg: JPEG(6000) }];
 
-test('with pictures the email is the pictures: four inline, in order, then only their box player by player', async () => {
+test('with pictures the email is pictures only: four inline, in order, no header block and no tables', async () => {
   await withEnv(STAFF, async () => {
     const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
     let asked = null;
@@ -536,10 +536,14 @@ test('with pictures the email is the pictures: four inline, in order, then only 
     assert.equal(Buffer.from(m.attachments[0].content, 'base64').length, 5004, 'the picture itself, base64');
     const at = ['cid:pic-box-score', 'cid:pic-10-pack', 'cid:pic-rate-3', 'cid:pic-attitude-board'].map((c) => m.html.indexOf(c));
     assert.ok(at.every((i) => i > 0) && at.join() === at.slice().sort((a, b) => a - b).join(), 'each picture once, in the order the board lists them');
-    assert.ok(!m.html.includes('10 Pack:') && !m.html.includes('By quarter') && !m.html.includes('Attitude Board</div>'), 'our tables are gone: the pictures have them');
-    assert.equal((m.html.match(/Points and shooting/g) || []).length, 1, 'one box table left: theirs');
-    assert.ok(m.html.indexOf('Haverford, player by player') > at[3], 'under the pictures, every one of their players (the picture has room for only a few)');
-    assert.match(m.html, /room for only a few of their players/);
+    // Adam, 12/24/26, asked whether to keep tables under the pictures: "pictures only"
+    for (const gone of ['10 Pack:', 'By quarter', 'Points and shooting', 'Rebounds and the rest', 'player by player', 'Leading scorers:</', '<th ']) assert.ok(!m.html.includes(gone), 'no ' + gone);
+    assert.equal((m.html.match(/<img /g) || []).length, 4);
+    const seen = m.html.replace(/<div style="display:none[^>]*>[^<]*<\/div>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    assert.equal(seen, 'From the Attitude Board. Press and hold a picture to save or share it.', 'the only words on the page are the one line under the pictures');
+    assert.match(m.html, /<div style="display:none[^>]*>Aces 61, Haverford 50\. Final/, 'the line an inbox shows under the subject is there, unseen');
+    assert.ok(m.html.indexOf('display:none') < at[0]);
+    assert.equal((m.html.match(/<table/g) || []).length, (m.html.match(/<\/table>/g) || []).length); assert.equal((m.html.match(/<tr/g) || []).length, (m.html.match(/<\/tr>/g) || []).length); assert.equal((m.html.match(/<td/g) || []).length, (m.html.match(/<\/td>/g) || []).length);
     assert.match(m.html, /Aces 61, Haverford 50/, 'the score is still the headline');
     assert.match(m.text, /10 PACK: \d+ of \d+/, 'and the plain text part still has every number');
     assert.match(m.subject, /^Box score: Aces 61, Haverford 50/);
@@ -616,4 +620,18 @@ test('a picture step that never finishes is given up on, and the tables go', asy
   const res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
   assert.equal(w.st.mails.length, 1); assert.equal(res.body.out[0].pictures, 0);
   assert.ok(w.st.mails[0].html.includes('Points and shooting') && !w.st.mails[0].html.includes('cid:'));
+});
+
+test('pictures only: an updated box says so in one line above the pictures, and a name with a $ in it is just a name', () => {
+  const box = boxFromBoard({ game: GAME, lineup: LINEUP, events: EVENTS, players: PLAYERS });
+  const pics = [{ cid: 'pic-box-score', label: 'Box score' }, { cid: 'pic-10-pack', label: '10 Pack' }];
+  const e = buildBoxEmail({ team: {}, game: { ...GAME, opponent: "St. $& <Joe's> $1" }, box, pics, updated: true });
+  assert.match(e.html, /Updated: the game was reopened and ended again\. These are the corrected pictures\./);
+  assert.ok(e.html.indexOf('Updated: the game') < e.html.indexOf('cid:pic-box-score'));
+  assert.match(e.html, /Aces 8, St\. \$&amp; &lt;Joe's&gt; \$1 5\./, 'the opponent name lands as text, once, where it belongs');
+  assert.equal((e.html.match(/<body /g) || []).length, 1); assert.ok(!e.html.includes("<Joe's>"));
+  assert.match(e.subject, /^Updated box score: /);
+  const first = buildBoxEmail({ team: {}, game: GAME, box, pics });
+  assert.ok(!first.html.includes('Updated:'));
+  for (const h of [e.html, first.html]) for (const t of ['table', 'tr', 'td', 'div']) assert.equal((h.match(new RegExp('<' + t + '[ >]', 'g')) || []).length, (h.match(new RegExp('</' + t + '>', 'g')) || []).length, t + ' tags balance');
 });
