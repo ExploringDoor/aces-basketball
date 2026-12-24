@@ -16,7 +16,7 @@ import { SITE_TAG } from './_site.js';
 import { abDoc, abAll, attitudeFinals } from './_attitude.js';
 import { boxFromBoard, oppNamesFrom } from './_boxmail.js';
 import { loadAcesSchedule, siteUrl } from './_emailart.js';
-import { sendMail, emailConfigured, ADMIN_EMAIL } from './_email.js';
+import { sendMail, emailConfigured, ADMIN_EMAIL, dropNever } from './_email.js';
 import { RECAPS_PATH, ID_RE, recapsOf, recapFacts, recapToken, recapOk } from './_recap.js';
 
 export const RECAP_TRIES = 4;
@@ -28,7 +28,7 @@ const versionOf = (g) => `${Number(g.finalAt)}:${Number(g.us) || 0}-${Number(g.t
 
 export function recapRecipients(env = process.env, adminEmail = ADMIN_EMAIL) {
   const split = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
-  return [...new Set(split(env.RECAP_EMAIL_TO || env.BOX_EMAIL_TO || adminEmail))];
+  return dropNever([...new Set(split(env.RECAP_EMAIL_TO || env.BOX_EMAIL_TO || adminEmail))], env);
 }
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -46,8 +46,11 @@ const normAddr = (a) => {
   if (dom === 'gmail.com' || dom === 'googlemail.com') local = local.replace(/\+.*$/, '').replace(/\./g, '');   // Gmail ignores dots and +tags
   return local + '@' + (dom === 'googlemail.com' ? 'gmail.com' : dom);
 };
+// However it was typed: "a@b.com, c@d.com", "Name <a@b.com>", quoted, mailto:, one a line. An entry that
+// is not an address can only be a typing slip, so the addresses are pulled out rather than split on commas.
 export function neverSet(env = process.env) {
-  return new Set(String((env && env.MAIL_NEVER) || '').split(/[,;\s]+/).map(normAddr).filter((x) => x.includes('@')));
+  const found = String((env && env.MAIL_NEVER) || '').match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g) || [];
+  return new Set(found.map(normAddr));
 }
 export function dropNever(list, env = process.env) {
   const n = neverSet(env);

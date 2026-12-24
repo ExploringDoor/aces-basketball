@@ -11,7 +11,7 @@ process.env.AB_SITE_PASSWORD = 'not-a-real-password';
 for (const k of ['BOX_EMAIL_TO', 'SCOUT_EMAIL_TO', 'GAMEDAY_EMAIL_TO', 'COLLEGE_EMAIL_TO']) delete process.env[k];
 for (const k of ['BOX_EMAIL_ALSO', 'SCOUT_EMAIL_ALSO', 'GAMEDAY_EMAIL_ALSO', 'COLLEGE_EMAIL_ALSO', 'MAIL_NEVER']) delete process.env[k];
 const { boxFromBoard, buildBoxEmail, oppNamesFrom, boxMin, tenPackFromBoard } = await import('../api/_boxmail.js');
-const { run, ready, boxRecipients, postgameRecipients, scoreOf, SETTLE_MS, PENDING_MS } = await import('../api/box-email.js');
+const { run, ready, boxRecipients, postgameRecipients, scoreOf, staffGame, SETTLE_MS, PENDING_MS } = await import('../api/box-email.js');
 const { dropNever, neverSet } = await import('../api/_email.js');
 
 let ts = 1000;
@@ -344,16 +344,34 @@ test('the other coach emails drop the never list too', async () => {
   assert.deepEqual(collegeRecipients(env, 'adam@example.com'), ['adam@example.com', 'c1@example.com']);
 });
 
-test('cron: the coaches get the first box score, and a corrected one only when the score changed', async () => {
-  process.env.COLLEGE_EMAIL_ALSO = 'c1@example.com, gone@aol.com, c2@example.com';
-  process.env.MAIL_NEVER = 'gone@aol.com';
-  try {
-    let fin = 2_000_000_000, score = { us: 8, them: 5 };
-    const w = world({ finals: () => [{ ...GAME, ...score, finalAt: fin }] });
+// A real game night for the staff tests: Monday 12/28/26, the game ends at 11:30 PM Eastern.
+const NIGHT = Date.parse('2026-12-29T04:30:00Z');
+const REAL = { ...GAME, date: '2026-12-28', us: 61, them: 50 };
+const withEnv = async (env, fn) => { for (const [k, v] of Object.entries(env)) process.env[k] = v; try { await fn(); } finally { for (const k of Object.keys(env)) delete process.env[k]; } };
+const STAFF = { COLLEGE_EMAIL_ALSO: 'c1@example.com, gone@aol.com, c2@example.com', MAIL_NEVER: 'gone@aol.com' };
+const ALL = ['adam@example.com', 'c1@example.com', 'c2@example.com'];
+
+test('staffGame: today or yesterday Eastern, and a game that was really played', () => {
+  const at = new Date(NIGHT + 90e3);                                   // 11:31 PM Eastern on the 28th
+  assert.equal(staffGame(REAL, at), true);
+  assert.equal(staffGame({ ...REAL, date: '2026-12-27' }, at), true, 'yesterday: a late game, or one ended the next morning');
+  assert.equal(staffGame({ ...REAL, date: '2026-12-26' }, at), false, 'older: a game reopened to fix a stat');
+  assert.equal(staffGame({ ...REAL, date: '2026-12-29' }, at), false, 'a future date is not tonight');
+  assert.equal(staffGame({ ...REAL, us: 4, them: 2 }, at), false, 'a test game with a few taps');
+  assert.equal(staffGame({ ...REAL, us: 18, them: 12 }, at), true);
+  assert.equal(staffGame({ ...REAL, date: '2026-12-28' }, new Date(NIGHT + 2 * 3600e3)), true, 'after midnight Eastern it is yesterday');
+  assert.equal(staffGame({ ...REAL, date: undefined }, at), false);
+});
+
+test('cron: the coaches get a game once per score; the same score again is Adam only', async () => {
+  await withEnv(STAFF, async () => {
+    let fin = NIGHT, score = { us: 61, them: 50 };
+    const w = world({ finals: () => [{ ...REAL, ...score, finalAt: fin }] });
     const to = () => w.st.mails.map((m) => m.to);
     let res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
-    assert.deepEqual(to(), ['adam@example.com', 'c1@example.com', 'c2@example.com'], 'the staff, one copy each, never the address on the never list');
-    assert.equal(res.body.out[0].delivered, 3); assert.equal(res.body.out[0].of, 3);
+    assert.deepEqual(to(), ALL, 'the staff, one copy each, never the address on the never list');
+    assert.equal(res.body.out[0].delivered, 3); assert.equal(res.body.out[0].of, 3); assert.equal(res.body.out[0].staff, true);
+    assert.equal(w.st.marker.sent.g1.staffScore, '61-50');
     assert.match(w.st.mails[1].html, /10 Pack: \d+ of \d+/, 'the 10 Pack is in it');
     res = fakeRes(); await run(cronReq, res, new Date(fin + 150e3), w.deps);
     assert.equal(w.st.mails.length, 3, 'nothing more the next minute');
@@ -361,24 +379,140 @@ test('cron: the coaches get the first box score, and a corrected one only when t
     res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
     assert.deepEqual(to().slice(3), ['adam@example.com'], 'the same score again: Adam only');
     assert.match(w.st.mails[3].subject, /^Updated box score/);
-    fin += 600e3; score = { us: 10, them: 5 };                              // a late basket moved the score
+    fin += 600e3; score = { us: 63, them: 50 };                             // a late basket moved the score
     res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
-    assert.deepEqual(to().slice(4), ['adam@example.com', 'c1@example.com', 'c2@example.com'], 'a new score: everyone gets the corrected box');
-    // a test send is Adam only
-    const before = w.st.mails.length;
-    res = fakeRes(); await run({ headers: { authorization: 'Bearer test-cron-secret' }, query: { test: 'g1', on: new Date(fin).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) } }, res, new Date(fin), w.deps);
-    assert.deepEqual(to().slice(before), ['adam@example.com']); assert.match(w.st.mails[before].subject, /^\[TEST\]/);
-  } finally { delete process.env.COLLEGE_EMAIL_ALSO; delete process.env.MAIL_NEVER; }
+    assert.deepEqual(to().slice(4), ALL, 'a new score: everyone gets the corrected box');
+    fin += 600e3; score = { us: 61, them: 50 };                             // and it was taken off again: 61-50 is a score they were sent, but not the one they hold now
+    res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
+    assert.deepEqual(to().slice(7), ALL, 'back to the first score: the staff is told, so the box they hold is the right one');
+    fin += 600e3;
+    res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
+    assert.deepEqual(to().slice(10), ['adam@example.com'], 'and that score once only');
+  });
 });
 
-test('cron: one coach address failing does not stop the others, and the game is still marked sent', async () => {
-  process.env.BOX_EMAIL_ALSO = 'c1@example.com, c2@example.com';
-  try {
-    const fin = 3_000_000_000;
-    const w = world({ finals: () => [{ ...GAME, finalAt: fin }] });
-    w.deps.sendMail = async (m) => { w.st.mails.push(m); return m.to !== 'c1@example.com'; };
-    const res = fakeRes(); await run(cronReq, res, new Date(fin + 90e3), w.deps);
-    assert.equal(w.st.mails.length, 3); assert.equal(res.body.out[0].delivered, 2); assert.equal(res.body.out[0].of, 3);
+test('cron: an old game ended again, and a test game, never reach the coaches', async () => {
+  await withEnv(STAFF, async () => {
+    for (const g of [{ ...REAL, date: '2026-12-01' }, { ...REAL, us: 4, them: 2 }, { ...REAL, type: 'scrimmage', us: 6, them: 0 }]) {
+      const w = world({ finals: () => [{ ...g, finalAt: NIGHT }] });
+      const res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+      assert.deepEqual(w.st.mails.map((m) => m.to), ['adam@example.com'], JSON.stringify([g.date, g.us, g.them]));
+      assert.equal(res.body.out[0].staff, false); assert.equal(w.st.marker.sent.g1.staffScore, '');
+    }
+  });
+});
+
+test('cron: a run that dies after reaching the staff is taken over for Adam only, never a second copy to the coaches', async () => {
+  await withEnv(STAFF, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    // the sends go out, then every write of "sent" is lost: the claim stays pending
+    const patch = w.deps.fsPatchVerified; let claims = 0;
+    w.deps.fsPatchVerified = async (p, fields, n, opts) => (fields.sent.g1.state === 'pending' ? (claims++, patch(p, fields, n, opts)) : { ok: false, status: 500 });
+    let res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.deepEqual(w.st.mails.map((m) => m.to), ALL);
+    assert.equal(w.st.marker.sent.g1.state, 'pending'); assert.equal(w.st.marker.sent.g1.staffScore, '61-50', 'the claim already says the staff has this score');
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3 + 60e3), w.deps);
+    assert.equal(w.st.mails.length, 3, 'a minute later the claim is still fresh: nothing');
+    w.deps.fsPatchVerified = patch;
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3 + PENDING_MS + 1e3), w.deps);
+    assert.deepEqual(w.st.mails.map((m) => m.to).slice(3), ['adam@example.com'], 'the takeover: Adam only');
     assert.equal(w.st.marker.sent.g1.state, 'sent');
-  } finally { delete process.env.BOX_EMAIL_ALSO; }
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3 + PENDING_MS + 61e3), w.deps);
+    assert.equal(w.st.mails.length, 4, 'and that is the end of it');
+  });
+});
+
+test('cron: a send that reaches nobody is tried again for the whole staff, once', async () => {
+  await withEnv(STAFF, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    let ok = false; w.deps.sendMail = async (m) => { w.st.mails.push(m); return ok; };
+    let res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.equal(w.st.marker.sent.g1.state, 'failed'); assert.equal(w.st.marker.sent.g1.staffScore, '', 'nobody got it: the staff is still owed it');
+    assert.equal(w.st.mails.length, 3, 'one try each, no pointless second try when the service is down');
+    ok = true; w.st.mails.length = 0;
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3 + 61e3), w.deps);
+    assert.deepEqual(w.st.mails.map((m) => m.to), ALL);
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3 + 125e3), w.deps);
+    assert.equal(w.st.mails.length, 3);
+  });
+});
+
+test('cron: an address the mail service turns down gets one more try; the others are never sent twice', async () => {
+  await withEnv({ BOX_EMAIL_ALSO: 'c1@example.com, c2@example.com' }, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    let c1 = 0; w.deps.sendMail = async (m) => { w.st.mails.push(m); return m.to !== 'c1@example.com' || ++c1 > 1; };
+    let res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.deepEqual(w.st.mails.map((m) => m.to), ['adam@example.com', 'c1@example.com', 'c2@example.com', 'c1@example.com'], 'c1 again, after the others');
+    assert.equal(res.body.out[0].delivered, 3); assert.equal(w.st.marker.sent.g1.state, 'sent');
+    // turned down both times: the game is still done (the others have it), and it is logged, not sent round again
+    const w2 = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    w2.deps.sendMail = async (m) => { w2.st.mails.push(m); return m.to !== 'c1@example.com'; };
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w2.deps);
+    assert.equal(w2.st.mails.length, 4); assert.equal(res.body.out[0].delivered, 2); assert.equal(res.body.out[0].of, 3);
+    assert.equal(w2.st.marker.sent.g1.state, 'sent');
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 150e3), w2.deps);
+    assert.equal(w2.st.mails.length, 4);
+  });
+});
+
+test('Adam only, whatever the staff list says: a test send, an admin send, and the Hudl check', async () => {
+  await withEnv({ ...STAFF, ADMIN_PASSWORD: 'admin-pw-for-tests', BOX_EMAIL_TO: 'gone@aol.com, adam@example.com' }, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    let hudlTo = null;
+    w.deps.hudlStep = async ({ deps }) => { hudlTo = deps.recipients(); return null; };
+    const day = new Date(NIGHT).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    let res = fakeRes(); await run({ headers: { authorization: 'Bearer test-cron-secret' }, query: { test: 'g1', on: day } }, res, new Date(NIGHT), w.deps);
+    assert.deepEqual(w.st.mails.map((m) => m.to), ['adam@example.com'], 'the one-off test send: not the coaches, and not the never list even when it sits in BOX_EMAIL_TO');
+    assert.match(w.st.mails[0].subject, /^\[TEST\]/); assert.equal(w.st.marker, null);
+    res = fakeRes(); await run({ headers: { 'x-admin-key': 'admin-pw-for-tests' }, query: { send: '1', game: 'g1' } }, res, new Date(NIGHT), w.deps);
+    assert.deepEqual(w.st.mails.map((m) => m.to), ['adam@example.com', 'adam@example.com'], 'the admin send');
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.deepEqual(hudlTo, ['adam@example.com'], 'the Hudl check is handed the Adam only list');
+    assert.deepEqual(w.st.mails.map((m) => m.to).slice(2), ALL, 'while the real box score that same minute went to the staff');
+  });
+});
+
+test('the 10 Pack can never stop the box score: if it throws, the email goes without it', async () => {
+  await withEnv(STAFF, async () => {
+    const w = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    w.deps.tenPack = () => { throw new Error('boom'); };
+    let res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w.deps);
+    assert.equal(w.st.mails.length, 3); assert.ok(!w.st.mails[0].html.includes('10 Pack'));
+    assert.match(w.st.mails[0].subject, /^Box score: Aces 61, Haverford 50/);
+    // a card the email can't draw: same
+    const w2 = world({ finals: () => [{ ...REAL, finalAt: NIGHT }] });
+    w2.deps.tenPack = () => ({ won: 1, n: 1, items: [{ k: 'dd', label: 'Daily Double', res: 'win' }] });   // a Daily Double row with no numbers on it
+    res = fakeRes(); await run(cronReq, res, new Date(NIGHT + 90e3), w2.deps);
+    assert.equal(w2.st.mails.length, 3); assert.ok(!w2.st.mails[0].html.includes('10 Pack'));
+  });
+});
+
+test('BOX_EMAIL_ALSO: its own list, or none to switch the coaches off', () => {
+  assert.deepEqual(postgameRecipients({ BOX_EMAIL_ALSO: 'none', COLLEGE_EMAIL_ALSO: 'c1@example.com' }, 'adam@example.com'), ['adam@example.com']);
+  assert.deepEqual(postgameRecipients({ BOX_EMAIL_ALSO: ' OFF ', COLLEGE_EMAIL_ALSO: 'c1@example.com' }, 'adam@example.com'), ['adam@example.com']);
+  assert.deepEqual(postgameRecipients({ BOX_EMAIL_ALSO: '', COLLEGE_EMAIL_ALSO: 'c1@example.com' }, 'adam@example.com'), ['adam@example.com', 'c1@example.com'], 'empty means not set: the scouting list');
+});
+
+test('the never list reads addresses however they were typed', () => {
+  const has = (v, a = 'gone@aol.com') => dropNever([a, 'keep@example.com'], { MAIL_NEVER: v }).length === 1;
+  for (const v of ['gone@aol.com', ' GONE@AOL.COM ', '<gone@aol.com>', '"gone@aol.com"', 'Gone Person <gone@aol.com>', 'mailto:gone@aol.com', 'gone@aol.com.', 'x@example.org|gone@aol.com', 'x@example.org\ngone@aol.com', 'gone@aol.com;x@example.org']) assert.ok(has(v), v);
+  assert.ok(has('g.one43@gmail.com', 'gone43@gmail.com')); assert.ok(has('gone43@gmail.com', 'G.One43+hoops@googlemail.com'));
+  assert.ok(!has('gone@aol.co'), 'a different address is a different address');
+  assert.ok(!has('one@aol.com'), 'no partial matches');
+  assert.equal(neverSet({}).size, 0); assert.equal(neverSet({ MAIL_NEVER: 'nobody here' }).size, 0);
+});
+
+test('a play written with "__proto__" as its player or stat changes nothing but that play', () => {
+  const bad = [
+    { kind: 'shot', side: 'us', pid: '__proto__', shot: '3', made: true, period: 1, ts: 1 }, { kind: 'stat', side: 'us', pid: 'constructor', stat: 'ast', period: 1, ts: 2 },
+    shot('us', 'p1', '2', true), shot('them', '5', '2', true),
+  ];
+  const game = { ...GAME, us: 5, them: 2, totals: JSON.parse('{"__proto__":{"oreb":5},"p3":{"dreb":2}}') };
+  const box = boxFromBoard({ game, lineup: bad, events: [{ pid: '__proto__', stat: 'oreb', ts: 1 }, { pid: 'p3', stat: '__proto__', ts: 2 }], players: PLAYERS });
+  const pack = tenPackFromBoard({ game, lineup: bad, events: [], team: {}, box });
+  assert.equal({}.pts, undefined); assert.equal({}.fga, undefined); assert.equal({}.oreb, undefined, 'nothing landed on Object.prototype');
+  assert.equal(box.usTot.pts, 5, 'the basket with no real player counts for the team'); assert.equal(box.rows.find((r) => r.key === 'team').t.pts, 3);
+  assert.ok(pack && pack.items.every((i) => !/NaN|undefined/.test(JSON.stringify(i))));
+  const e = buildBoxEmail({ team: {}, game, box, pack });
+  assert.ok(!/NaN|undefined/.test(e.html));
 });

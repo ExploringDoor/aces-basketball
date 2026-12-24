@@ -12,10 +12,15 @@
 //
 // Who gets it (Adam, 12/23/26: the postgame email "to all coaches"): Adam (BOX_EMAIL_TO, else the same
 // address the scouting email uses) and the coaches (BOX_EMAIL_ALSO, else the scouting email's coaches:
-// SCOUT_EMAIL_ALSO, GAMEDAY_EMAIL_ALSO, COLLEGE_EMAIL_ALSO). The coaches get the first box score of a
-// game, and a corrected one only when the SCORE changed; a Reopen and End game that leaves the score
-// alone goes to Adam only, so the staff isn't sent the same box twice. Test sends are Adam only.
-// Nobody in MAIL_NEVER is ever sent it. Addresses live only in Vercel env (this repo is public).
+// SCOUT_EMAIL_ALSO, GAMEDAY_EMAIL_ALSO, COLLEGE_EMAIL_ALSO; BOX_EMAIL_ALSO=none turns the coaches off).
+// The coaches are sent a game ONCE PER SCORE, and only a real game from today or yesterday (staffGame):
+//  - an old game reopened to fix a stat, or a test game with a few taps, is Adam's only;
+//  - a Reopen and End game that leaves the score alone is Adam's only (the staff has that box);
+//  - when a run died holding a game, the run that takes it over sends to Adam only: the staff may
+//    already have it, and one missed copy is better than the same email to six coaches twice.
+// The score the staff was sent is kept on the marker (staffScore), written BEFORE the sends for the same
+// reason. Test sends and the Hudl check are Adam only. Nobody in MAIL_NEVER is ever sent any of it.
+// Addresses live only in Vercel env (this repo is public).
 //
 // Sent marker: scouting_meta/<site>_boxmail { sent: { <gameId>: { key, state, at, tries, next, sentKey } } }
 // in the site's own Firestore. A run claims a game (state pending) with a precondition before sending, so
@@ -28,7 +33,7 @@
 // ?send=1&game=<id> to send it to Adam only. Neither marks the game as sent.
 // A one-off cron entry can say ?test=<board game id>&on=<today YYYY-MM-DD, Eastern> to send that game's
 // email to Adam right away with [TEST] on the subject (honored only on that date; never marks it sent).
-import { sendMail, emailConfigured, ADMIN_EMAIL, dropNever } from './_email.js';
+import { sendMail, emailConfigured, ADMIN_EMAIL, dropNever, neverSet } from './_email.js';
 import { keyGate } from './_staffauth.js';
 import { fsGet, fsGetMeta, fsPatchVerified, fsCreate } from './_firestore.js';
 import { SITE_TAG } from './_site.js';
@@ -54,10 +59,21 @@ const splitList = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().to
 export function boxRecipients(env = process.env, adminEmail = ADMIN_EMAIL) {
   return dropNever([...new Set(splitList(env.BOX_EMAIL_TO || env.SCOUT_EMAIL_TO || env.GAMEDAY_EMAIL_TO || env.COLLEGE_EMAIL_TO || adminEmail))], env);
 }
-/** The postgame email: Adam first, then the coaches, no repeats. */
+/** The postgame email: Adam first, then the coaches, no repeats. BOX_EMAIL_ALSO=none (or off) means no coaches. */
 export function postgameRecipients(env = process.env, adminEmail = ADMIN_EMAIL) {
-  const coaches = splitList(env.BOX_EMAIL_ALSO || env.SCOUT_EMAIL_ALSO || env.GAMEDAY_EMAIL_ALSO || env.COLLEGE_EMAIL_ALSO);
+  const own = String(env.BOX_EMAIL_ALSO || '').trim();
+  const coaches = /^(none|off|no)$/i.test(own) ? [] : splitList(own || env.SCOUT_EMAIL_ALSO || env.GAMEDAY_EMAIL_ALSO || env.COLLEGE_EMAIL_ALSO);
   return dropNever([...new Set(boxRecipients(env, adminEmail).concat(coaches))], env);
+}
+export const STAFF_MIN_POINTS = 30;
+/** Is this a game to send the coaches: played today or yesterday (Eastern), and really played (the two
+ *  teams scored 30 between them, so a test game with a few taps never reaches the staff). */
+export function staffGame(game, at) {
+  const today = easternParts(at).date;
+  const yest = new Date(Date.parse(today + 'T12:00:00Z') - 86400e3).toISOString().slice(0, 10);
+  const d = String((game && game.date) || '');
+  if (d !== today && d !== yest) return false;
+  return (Number(game.us) || 0) + (Number(game.them) || 0) >= STAFF_MIN_POINTS;
 }
 /** The score part of a version ("<finalAt>:<us>-<them>"). */
 export const scoreOf = (key) => String(key || '').split(':')[1] || '';
@@ -93,7 +109,7 @@ async function fsCreateHudlMarker(fields) {
   const r = await fsCreate('scouting_meta', fields, HUDL_MAIL_PATH.split('/')[1]);
   return { ok: !!(r && !r.error) };
 }
-const realDeps = { abDoc, abAll, abFinalizedSince, fsGet, fsGetMeta, fsPatchVerified, fsCreateMarker, fsCreateHudlMarker, sendMail, emailConfigured };
+const realDeps = { abDoc, abAll, abFinalizedSince, fsGet, fsGetMeta, fsPatchVerified, fsCreateMarker, fsCreateHudlMarker, sendMail, emailConfigured, tenPack: tenPackFromBoard };
 
 /** Change one game's entry with a read, then a conditional write; up to 3 tries. fn(cur) -> new entry, or null to leave it. */
 async function setEntry(d, gid, fn) {
@@ -125,8 +141,13 @@ async function buildFor(team, game, d, updated) {
   const att = attFromBoard({ game, events, players, team: teamDoc || {} });
   // the 10 Pack is an extra: if it can't be worked out the box score still goes
   let pack = null;
-  try { pack = tenPackFromBoard({ game, lineup, events, team: teamDoc || {}, box }); } catch (e) { console.error('box-email 10 pack', String((e && e.message) || e).slice(0, 160)); }
-  return buildBoxEmail({ team: teamDoc || {}, game, box, att, pack, oppNames: oppNamesFrom(boxes, game.opponent), updated, site: siteUrl() });
+  try { pack = d.tenPack({ game, lineup, events, team: teamDoc || {}, box }); } catch (e) { console.error('box-email 10 pack', String((e && e.message) || e).slice(0, 160)); }
+  const args = { team: teamDoc || {}, game, box, att, oppNames: oppNamesFrom(boxes, game.opponent), updated, site: siteUrl() };
+  try { return buildBoxEmail({ ...args, pack }); } catch (e) {
+    if (!pack) throw e;
+    console.error('box-email 10 pack section', String((e && e.message) || e).slice(0, 160));
+    return buildBoxEmail(args);          // the box score without the 10 Pack rather than no email
+  }
 }
 
 // The recap draft for the News page (api/_recapstep.js), after the box score work is done. It is
@@ -189,6 +210,7 @@ export async function run(req, res, at, deps = {}) {
     if (!d.emailConfigured() || !to.length) return res.status(200).json({ ok: true, sent: false, skipped: 'email_not_configured' });
     let delivered = 0;
     for (const addr of to) if (await d.sendMail({ to: addr, subject: '[TEST] ' + email.subject, html: email.html, text: email.text })) delivered++;
+    console.log('box-email test', JSON.stringify({ game: game.id, delivered, of: to.length, staff_list: postgameRecipients().length, never: neverSet().size }));
     return res.status(delivered ? 200 : 502).json(delivered ? { ok: true, sent: true, test: true, game: game.id, delivered } : { error: 'send_failed' });
   }
 
@@ -213,10 +235,15 @@ export async function run(req, res, at, deps = {}) {
     const tries = (same ? Number(e0.tries) || 0 : 0) + 1;
     const sentKey = (e0 && e0.sentKey) || '';
     const updated = !!sentKey && sentKey !== key;
-    // the coaches: the first box score of the game, and a corrected one only when the score changed
-    const to = !updated || scoreOf(sentKey) !== scoreOf(key) ? toStaff : toMe;
-    // claim first, conditionally: only the run whose write lands sends
-    const entry = { key, state: 'pending', at: now, tries, next: 0, sentKey };
+    // The coaches: once per score, a real game from today or yesterday, and never from a run that is
+    // taking over a claim another run died holding (that run may have reached them already).
+    const score = scoreOf(key), staffHad = (e0 && typeof e0.staffScore === 'string' && e0.staffScore) || '';
+    const takeover = same && e0.state === 'pending';
+    const forStaff = staffGame(game, at) && !takeover && staffHad !== score;
+    const to = forStaff ? toStaff : toMe;
+    // claim first, conditionally: only the run whose write lands sends. The claim already says the staff
+    // is being sent this score, so no later run sends it to them again whatever happens to this one.
+    const entry = { key, state: 'pending', at: now, tries, next: 0, sentKey, staffScore: forStaff ? score : staffHad };
     const claim = meta
       ? await d.fsPatchVerified(MARKER, { site: SITE_TAG, sent: { ...map, [game.id]: entry } }, 1, { ifUpdateTime: meta.updateTime })
       : await d.fsCreateMarker({ site: SITE_TAG, sent: { [game.id]: entry } });
@@ -224,10 +251,17 @@ export async function run(req, res, at, deps = {}) {
     let email = null, why = '';
     try { email = await buildFor(team, game, d, updated); } catch (e) { why = String((e && e.message) || e).slice(0, 120); }
     let delivered = 0;
-    if (email) for (const addr of to) if (await d.sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++;
+    if (email) {
+      const missed = [];
+      for (const addr of to) { if (await d.sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++; else missed.push(addr); }
+      // one more try for an address the mail service turned down while others went through (a retry of
+      // the whole game would send those others a second copy)
+      if (delivered) for (const addr of missed) if (await d.sendMail({ to: addr, subject: email.subject, html: email.html, text: email.text })) delivered++;
+    }
     const done = delivered
       ? { ...entry, state: 'sent', sentKey: key }
-      : { ...entry, state: 'failed', next: now + BACKOFF_MS[Math.min(tries, BACKOFF_MS.length) - 1], err: email ? 'send_failed' : 'build_failed: ' + why };
+      // nobody got it: the staff is still owed this score on the next try
+      : { ...entry, state: 'failed', staffScore: staffHad, next: now + BACKOFF_MS[Math.min(tries, BACKOFF_MS.length) - 1], err: email ? 'send_failed' : 'build_failed: ' + why };
     const saved = await setEntry(d, game.id, (cur) => (cur && cur.key === key && cur.at === now ? done : null));
     if (!saved) console.error('box-email marker', JSON.stringify({ game: game.id, wanted: done.state }));
     if (!delivered) {
@@ -237,9 +271,9 @@ export async function run(req, res, at, deps = {}) {
     }
     sent++;
     if (delivered < to.length) console.error('box-email short', JSON.stringify({ game: game.id, delivered, of: to.length }));
-    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, delivered, of: to.length });
+    out.push({ game: game.id, opp: String(game.opponent || '').slice(0, 40), updated, staff: forStaff, delivered, of: to.length });
   }
-  console.log('box-email', JSON.stringify({ at: at.toISOString(), candidates: games.length, sent, out }));
+  console.log('box-email', JSON.stringify({ at: at.toISOString(), candidates: games.length, sent, never: neverSet().size, out }));
   // the Hudl step first: it takes a moment, the recap can take minutes (and the function has a time limit)
   const hudl = await hudlAfter(at, d, deps);
   const recap = await recapAfter(team, games, at, deps);

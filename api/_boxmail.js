@@ -13,6 +13,11 @@ const KINDS = new Set(['sub', 'clock', 'shot', 'stat', 'foul', 'timeout', 'perio
 
 export const emptyLine = () => ({ min: 0, pts: 0, fgm: 0, fga: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, reb: 0, ast: 0, stl: 0, blk: 0, fb: 0, to: 0, pf: 0 });
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+// "__proto__" passes the id pattern, and as a key of a plain object it IS Object.prototype: a play doc
+// written with that as its player would have its numbers land on every object in the function. Ids like
+// that are dropped, and the maps keyed by ids have no prototype at all.
+const PROTO = new Set(['__proto__', 'constructor', 'prototype']);
+const okId = (v) => typeof v === 'string' && ID_RE.test(v) && !PROTO.has(v);
 const int = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? Math.floor(n) : null; };
 
 /** One lineup doc from Firestore, trimmed to what the box uses (the board's cleanLineup, loosely). */
@@ -20,7 +25,7 @@ export function cleanPlay(l) {
   if (!l || typeof l !== 'object' || !KINDS.has(l.kind)) return null;
   const side = l.side === 'them' ? 'them' : 'us';
   const o = { kind: l.kind, side, ts: Number(l.ts) || 0, period: int(l.period, 1, 9) || 1 };
-  if (typeof l.pid === 'string' && ID_RE.test(l.pid)) o.pid = l.pid;
+  if (okId(l.pid)) o.pid = l.pid;
   if (l.onum != null && /^[0-9]{1,2}$|^unk$/.test(String(l.onum))) o.onum = String(l.onum);
   if (l.kind === 'shot') { o.shot = ['2', '3', 'ft'].includes(String(l.shot)) ? String(l.shot) : '2'; o.made = l.made === true; }
   if (l.kind === 'stat') { if (!STATS[l.stat]) return null; o.stat = l.stat; }
@@ -28,11 +33,11 @@ export function cleanPlay(l) {
   return o;
 }
 export function cleanHustle(e) {
-  if (!e || typeof e !== 'object' || typeof e.pid !== 'string' || !ID_RE.test(e.pid) || typeof e.stat !== 'string' || !/^[A-Za-z0-9_]{1,40}$/.test(e.stat)) return null;
+  if (!e || typeof e !== 'object' || !okId(e.pid) || typeof e.stat !== 'string' || !/^[A-Za-z0-9_]{1,40}$/.test(e.stat) || PROTO.has(e.stat)) return null;
   return { pid: e.pid, stat: e.stat, ts: Number(e.ts) || 0, period: int(e.period, 1, 9) || 1 };
 }
 
-function lineupBox(side, docs, out = {}) {
+function lineupBox(side, docs, out = Object.create(null)) {
   const get = (k) => (out[k] = out[k] || emptyLine());
   for (const l of docs) {
     if (l.side !== side) continue;
@@ -48,11 +53,14 @@ function lineupBox(side, docs, out = {}) {
 // mergedTotals: once the game has hustle events they are the truth; else the totals saved at Finalize
 function hustleTotals(game, events) {
   if (game.source !== 'import' && events.length) {
-    const t = {};
-    for (const e of events) { t[e.pid] = t[e.pid] || {}; t[e.pid][e.stat] = (t[e.pid][e.stat] || 0) + 1; }
+    const t = Object.create(null);
+    for (const e of events) { t[e.pid] = t[e.pid] || Object.create(null); t[e.pid][e.stat] = (t[e.pid][e.stat] || 0) + 1; }
     return t;
   }
-  return game.totals && typeof game.totals === 'object' ? game.totals : {};
+  // the totals saved on the game: only real ids, each a plain map of numbers
+  const out = Object.create(null), saved = game.totals && typeof game.totals === 'object' ? game.totals : {};
+  for (const pid of Object.keys(saved)) if (okId(pid) && saved[pid] && typeof saved[pid] === 'object') out[pid] = saved[pid];
+  return out;
 }
 function boxTotals(side, game, docs, events) {
   const out = lineupBox(side, docs);
